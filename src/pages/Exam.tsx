@@ -378,7 +378,7 @@ const Exam = () => {
 
     window.addEventListener("keydown", handleExamKeyDown);
     return () => window.removeEventListener("keydown", handleExamKeyDown);
-  }, [currentQuestion, currentIndex, totalQuestions, answers, isPractice, showResult, showConfirmSubmit, showSubscription, submitting, isFirstExamQuestion, isLastExamQuestion]);
+  }, [currentQuestion, currentIndex, totalQuestions, answers, isPractice, showResult, showConfirmSubmit, showSubscription, submitting, isFirstExamQuestion, isLastExamQuestion, activeSubject, subjects, questionsBySubject]);
 
   const handleShare = async () => {
     if (!sessionId || !user) return;
