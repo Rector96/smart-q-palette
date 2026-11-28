@@ -242,7 +242,7 @@ const Exam = () => {
     const now = Date.now();
     const previous = activeQuestionTimingRef.current;
     if (previous.id) {
-      const elapsed = Math.max(0, Math.floor((now - previous.startedAt) / 1000));
+      const elapsed = Math.max(0, now - previous.startedAt);
       questionTimeSpentRef.current[previous.id] = (questionTimeSpentRef.current[previous.id] || 0) + elapsed;
     }
     activeQuestionTimingRef.current = { id: currentQuestion?.id ?? null, startedAt: now };
@@ -435,7 +435,7 @@ const Exam = () => {
     const submissionTime = Date.now();
     const activeTiming = activeQuestionTimingRef.current;
     if (activeTiming.id) {
-      const elapsed = Math.max(0, Math.floor((submissionTime - activeTiming.startedAt) / 1000));
+      const elapsed = Math.max(0, submissionTime - activeTiming.startedAt);
       questionTimeSpentRef.current[activeTiming.id] = (questionTimeSpentRef.current[activeTiming.id] || 0) + elapsed;
       activeQuestionTimingRef.current = { ...activeTiming, startedAt: submissionTime };
     }
@@ -443,12 +443,12 @@ const Exam = () => {
       ? questions.map((q) => ({
           position: Number(q.id.replace("sdashapi:", "")),
           selectedAnswer: answersRef.current[q.id] || null,
-          timeSpentSeconds: questionTimeSpentRef.current[q.id] || 0,
+          timeSpentSeconds: Math.floor((questionTimeSpentRef.current[q.id] || 0) / 1000),
         }))
       : questions.map((q) => ({
           question_id: q.id,
           selected_answer: answersRef.current[q.id] || "X",
-          time_spent_seconds: questionTimeSpentRef.current[q.id] || 0,
+          time_spent_seconds: Math.floor((questionTimeSpentRef.current[q.id] || 0) / 1000),
         }));
     const { data: submitData, error: submitError } = useSdashApi
       ? await supabase.functions.invoke("sdashapi-submit", { body: { sessionId, answers: submission } })
