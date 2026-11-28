@@ -262,7 +262,7 @@ const Exam = () => {
       }).then(({ data, error }) => {
         if (error || !data?.feedback) {
           toast({ title: "Answer saved", description: "Explanation could not be loaded. You can continue practising." });
-          setShowResult(true);
+          if (activeQuestionIdRef.current === questionId) setShowResult(true);
           return;
         }
         setQuestions((current) => current.map((question) => question.id === questionId
