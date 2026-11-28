@@ -189,7 +189,7 @@ const Exam = () => {
           exam_hint: null,
         }))
       : data.questions as QuestionWithShuffledOptions[];
-    setQuestions(preparedQuestions);
+    questionTimeSpentRef.current = {};\n    activeQuestionTimingRef.current = { id: null, startedAt: Date.now() };\n    setQuestions(preparedQuestions);
     setSessionId(startedSessionId);
     const serverStartedAt = !useSdashApi && data.session?.started_at ? new Date(data.session.started_at).getTime() : Date.now();
     const savedDurationSeconds = useSdashApi ? Number(data.durationSeconds) : (Number(data.session?.allowed_duration_seconds) || customDuration);
@@ -236,6 +236,17 @@ const Exam = () => {
 
   const currentQuestion = hasMultipleSubjects ? displayedQuestions[currentIndex] : questions[currentIndex];
   const activeQuestionIdRef = useRef<string | null>(null);
+  const questionTimeSpentRef = useRef<Record<string, number>>({});
+  const activeQuestionTimingRef = useRef<{ id: string | null; startedAt: number }>({ id: null, startedAt: Date.now() });
+  useEffect(() => {
+    const now = Date.now();
+    const previous = activeQuestionTimingRef.current;
+    if (previous.id) {
+      const elapsed = Math.max(0, Math.floor((now - previous.startedAt) / 1000));
+      questionTimeSpentRef.current[previous.id] = (questionTimeSpentRef.current[previous.id] || 0) + elapsed;
+    }
+    activeQuestionTimingRef.current = { id: currentQuestion?.id ?? null, startedAt: now };
+  }, [currentQuestion?.id]);
   activeQuestionIdRef.current = currentQuestion?.id ?? null;
   const navigatorQuestions = hasMultipleSubjects ? displayedQuestions : questions;
   const totalQuestions = navigatorQuestions.length;
@@ -421,16 +432,23 @@ const Exam = () => {
     setSubmitting(true);
     if (timerRef.current) window.clearInterval(timerRef.current);
     timerRef.current = null;
+    const submissionTime = Date.now();
+    const activeTiming = activeQuestionTimingRef.current;
+    if (activeTiming.id) {
+      const elapsed = Math.max(0, Math.floor((submissionTime - activeTiming.startedAt) / 1000));
+      questionTimeSpentRef.current[activeTiming.id] = (questionTimeSpentRef.current[activeTiming.id] || 0) + elapsed;
+      activeQuestionTimingRef.current = { ...activeTiming, startedAt: submissionTime };
+    }
     const submission = useSdashApi
       ? questions.map((q) => ({
           position: Number(q.id.replace("sdashapi:", "")),
           selectedAnswer: answersRef.current[q.id] || null,
-          timeSpentSeconds: 0,
+          timeSpentSeconds: questionTimeSpentRef.current[q.id] || 0,
         }))
       : questions.map((q) => ({
           question_id: q.id,
           selected_answer: answersRef.current[q.id] || "X",
-          time_spent_seconds: 0,
+          time_spent_seconds: questionTimeSpentRef.current[q.id] || 0,
         }));
     const { data: submitData, error: submitError } = useSdashApi
       ? await supabase.functions.invoke("sdashapi-submit", { body: { sessionId, answers: submission } })
