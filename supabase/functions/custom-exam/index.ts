@@ -106,7 +106,7 @@ Deno.serve(async (req: Request) => {
 
     const answers: Record<string, string> = {};
     for (const [position, selected] of Object.entries(rawAnswers as Record<string, unknown>)) {
-      if (!/^\\d+$/.test(position) || Number(position) < 0 || Number(position) >= questions.length ||
+      if (!/^\d+$/.test(position) || Number(position) < 0 || Number(position) >= questions.length ||
           !["A", "B", "C", "D"].includes(String(selected))) {
         return respond({ ok: false, message: "The submitted answers contain invalid entries." }, 400);
       }
