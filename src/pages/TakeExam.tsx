@@ -312,16 +312,16 @@ const TakeExam = () => {
       </main>
 
       <footer className="border-t border-border bg-card/80 p-4">
-        <div className="max-w-3xl mx-auto flex justify-between">
-          <Button variant="outline" size="sm" disabled={currentIdx === 0} onClick={() => setCurrentIdx(currentIdx - 1)}>
+        <div className="max-w-3xl mx-auto flex flex-wrap justify-between gap-3">
+          <Button variant="outline" className="min-h-11 min-w-24 rounded-xl" disabled={currentIdx === 0} onClick={() => setCurrentIdx(currentIdx - 1)}>
             <ArrowLeft className="h-4 w-4 mr-1" /> Prev
           </Button>
           {currentIdx < exam.questions.length - 1 ? (
-            <Button size="sm" onClick={() => setCurrentIdx(currentIdx + 1)}>
+            <Button className="min-h-11 min-w-24 rounded-xl" onClick={() => setCurrentIdx(currentIdx + 1)}>
               Next <ArrowRight className="h-4 w-4 ml-1" />
             </Button>
           ) : (
-            <Button size="sm" onClick={handleSubmit} className="gap-1">
+            <Button onClick={handleSubmit} className="min-h-11 min-w-24 rounded-xl gap-1">
               <Send className="h-4 w-4" /> Submit
             </Button>
           )}
