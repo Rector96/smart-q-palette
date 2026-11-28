@@ -53,7 +53,7 @@ Deno.serve(async (req: Request) => {
     const body = await req.json();
     const action = String(body.action ?? "");
     const code = String(body.code ?? "").trim().toUpperCase();
-    if (!/^[A-Z0-9]{6,12}$/.test(code)) return respond({ ok: false, message: "Invalid exam link." }, 400);
+    if (!/^[A-Z0-9]{6,32}$/.test(code)) return respond({ ok: false, message: "Invalid exam link." }, 400);
 
     const admin = createClient(url, serviceKey);
     const { data: exam, error } = await admin
