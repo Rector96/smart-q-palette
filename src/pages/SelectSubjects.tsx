@@ -218,7 +218,11 @@ const SelectSubjects = () => {
                 return (
                   <motion.div key={exam} whileTap={{ scale: 0.98 }}>
                     <Card
-                      className={cn("h-full border-2 transition-all cursor-pointer shadow-sm", isSelected ? "border-primary bg-primary/5 shadow-md" : "border-border/50 hover:border-primary/30", !hasContent && "opacity-60")}
+                      role="button"
+                      tabIndex={0}
+                      aria-pressed={isSelected}
+                      onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); handleExamChange(exam); } }}
+                      className={cn("h-full border-2 transition-all cursor-pointer shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2", isSelected ? "border-primary bg-primary/5 shadow-md" : "border-border/50 hover:border-primary/30", !hasContent && "opacity-60")}
                       onClick={() => handleExamChange(exam)}
                     >
                       <CardContent className="p-4 text-center">
@@ -297,7 +301,15 @@ const SelectSubjects = () => {
                       const isSelected = selected.includes(name);
                       return (
                         <motion.div key={name} whileTap={{ scale: 0.97 }}>
-                          <Card className={cn("cursor-pointer transition-all border-2 shadow-sm hover:shadow-md", isSelected ? "border-primary bg-primary/5 shadow-md" : "border-border/50 hover:border-primary/30")} onClick={() => toggleSubject(name)}>
+                          <Card
+                            role="button"
+                            tabIndex={0}
+                            aria-pressed={isSelected}
+                            aria-label={`Select ${getSubjectLabel(name)}`}
+                            onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); toggleSubject(name); } }}
+                            className={cn("cursor-pointer transition-all border-2 shadow-sm hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2", isSelected ? "border-primary bg-primary/5 shadow-md" : "border-border/50 hover:border-primary/30")}
+                            onClick={() => toggleSubject(name)}
+                          >
                             <CardContent className="p-4 text-center relative">
                               {isSelected && <div className="absolute top-2 right-2 h-5 w-5 rounded-full bg-primary flex items-center justify-center"><Check className="h-3 w-3 text-primary-foreground" /></div>}
                               <Icon className="h-6 w-6 mx-auto mb-2 text-primary" />
