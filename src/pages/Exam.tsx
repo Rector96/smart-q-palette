@@ -318,6 +318,32 @@ const Exam = () => {
     setShowNav(false);
   };
 
+  const moveQuestion = (direction: -1 | 1) => {
+    if (direction === 1 && currentIndex < totalQuestions - 1) {
+      goToQuestion(currentIndex + 1);
+      return;
+    }
+    if (direction === -1 && currentIndex > 0) {
+      goToQuestion(currentIndex - 1);
+      return;
+    }
+
+    const subjectIndex = subjects.indexOf(activeSubject);
+    const adjacentSubject = subjects[subjectIndex + direction];
+    const adjacentQuestions = adjacentSubject ? questionsBySubject[adjacentSubject] || [] : [];
+    if (!adjacentSubject || !adjacentQuestions.length) return;
+
+    questionStartRef[1](Date.now());
+    setActiveSubject(adjacentSubject);
+    setCurrentIndex(direction === 1 ? 0 : adjacentQuestions.length - 1);
+    setShowResult(false);
+    setShowNav(false);
+  };
+
+  const isFirstExamQuestion = subjects.indexOf(activeSubject) === 0 && currentIndex === 0;
+  const isLastExamQuestion = subjects.indexOf(activeSubject) === subjects.length - 1
+    && currentIndex === totalQuestions - 1;
+
   useEffect(() => {
     if (!currentQuestion || showConfirmSubmit || showSubscription || submitting) return;
 
@@ -330,15 +356,15 @@ const Exam = () => {
 
       if (event.altKey || event.ctrlKey || event.metaKey) return;
 
-      if (event.key === "ArrowLeft" && currentIndex > 0) {
+      if (event.key === "ArrowLeft" && !isFirstExamQuestion) {
         event.preventDefault();
-        goToQuestion(currentIndex - 1);
+        moveQuestion(-1);
         return;
       }
 
-      if (event.key === "ArrowRight" && currentIndex < totalQuestions - 1) {
+      if (event.key === "ArrowRight" && !isLastExamQuestion) {
         event.preventDefault();
-        goToQuestion(currentIndex + 1);
+        moveQuestion(1);
         return;
       }
 
@@ -352,7 +378,7 @@ const Exam = () => {
 
     window.addEventListener("keydown", handleExamKeyDown);
     return () => window.removeEventListener("keydown", handleExamKeyDown);
-  }, [currentQuestion, currentIndex, totalQuestions, answers, isPractice, showResult, showConfirmSubmit, showSubscription, submitting]);
+  }, [currentQuestion, currentIndex, totalQuestions, answers, isPractice, showResult, showConfirmSubmit, showSubscription, submitting, isFirstExamQuestion, isLastExamQuestion]);
 
   const handleShare = async () => {
     if (!sessionId || !user) return;
@@ -863,20 +889,20 @@ const Exam = () => {
       <div className="exam-desktop-controls">
         <div className="exam-desktop-controls-inner">
           <div className="exam-desktop-controls-actions">
-            <Button variant="outline" className="h-10 rounded-xl" disabled={currentIndex === 0} onClick={() => goToQuestion(currentIndex - 1)}>
+            <Button variant="outline" className="h-10 rounded-xl" disabled={isFirstExamQuestion} onClick={() => moveQuestion(-1)}>
               <ArrowLeft className="mr-2 h-4 w-4" /> Previous
             </Button>
             <Button variant="outline" className={cn("h-10 rounded-xl", flagged.has(currentQuestion.id) && "border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100")} onClick={toggleFlag}>
               <Flag className={cn("mr-2 h-4 w-4", flagged.has(currentQuestion.id) && "fill-current")} />{flagged.has(currentQuestion.id) ? "Flagged" : "Flag for Review"}
             </Button>
             <span className="flex-1" />
-            {currentIndex === totalQuestions - 1 ? (
+            {isLastExamQuestion ? (
               <Button className="h-10 rounded-xl bg-primary px-5" onClick={confirmAndSubmit} disabled={submitting}>
                 Submit Exam <Send className="ml-2 h-4 w-4" />
               </Button>
             ) : (
-              <Button className="h-10 rounded-xl px-5" onClick={() => goToQuestion(currentIndex + 1)}>
-                Next Question <ArrowRight className="ml-2 h-4 w-4" />
+              <Button className="h-10 rounded-xl px-5" onClick={() => moveQuestion(1)}>
+                {currentIndex === totalQuestions - 1 ? "Next Subject" : "Next Question"} <ArrowRight className="ml-2 h-4 w-4" />
               </Button>
             )}
           </div>
@@ -887,16 +913,16 @@ const Exam = () => {
       {/* Footer */}
       <footer data-tour="exam-bottom-nav" className="exam-mobile-footer border-t border-border bg-card/95 backdrop-blur-xl sticky bottom-0 z-20 safe-area-bottom shadow-[0_-8px_24px_rgba(15,23,42,0.06)] lg:hidden">
         <div className="max-w-4xl mx-auto w-full px-3 sm:px-4 py-3 flex items-center justify-between gap-3">
-          <Button variant="ghost" size="sm" className="h-8 text-xs" disabled={currentIndex === 0} onClick={() => goToQuestion(currentIndex - 1)}>
+          <Button variant="ghost" size="sm" className="h-8 text-xs" disabled={isFirstExamQuestion} onClick={() => moveQuestion(-1)}>
             <ArrowLeft className="h-3.5 w-3.5 mr-1" /> Prev
           </Button>
-          {currentIndex === totalQuestions - 1 ? (
+          {isLastExamQuestion ? (
             <Button size="sm" className="h-11 min-w-28 rounded-xl text-xs" onClick={confirmAndSubmit} disabled={submitting}>
               {submitting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5 mr-1" />} Submit
             </Button>
           ) : (
-            <Button size="sm" className="h-8 text-xs" onClick={() => goToQuestion(currentIndex + 1)}>
-              Next <ArrowRight className="h-3.5 w-3.5 ml-1" />
+            <Button size="sm" className="h-8 text-xs" onClick={() => moveQuestion(1)}>
+              {currentIndex === totalQuestions - 1 ? "Next Subject" : "Next"} <ArrowRight className="h-3.5 w-3.5 ml-1" />
             </Button>
           )}
         </div>
@@ -918,7 +944,7 @@ const Exam = () => {
               </div>
               <h3 className="text-base font-bold">Submit Exam?</h3>
               <p className="text-xs text-muted-foreground">
-                {profileName || "Student"}, are you sure you want to submit? You've answered {Object.keys(answers).length} of {questions.length} questions.
+                {profileName || "Student"}, are you sure you want to submit? You've answered {Object.keys(answers).length} of {questions.length} questions across all selected subjects.
               </p>
               <div className="flex gap-3 pt-2">
                 <Button variant="outline" className="flex-1 h-10 text-sm rounded-xl" onClick={() => setShowConfirmSubmit(false)}>
