@@ -285,6 +285,7 @@ Deno.serve(async (req: Request) => {
       {
         p_user_id: userData.user.id,
         p_request_id: reservation.requestId,
+      p_claim_token: reservation.claimToken,
         p_mode: mode,
         p_examination: examination,
         p_exam_year: year,
