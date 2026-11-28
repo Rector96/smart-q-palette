@@ -216,6 +216,18 @@ const Exam = () => {
   };
 
   useEffect(() => {
+    if (!sessionId || submitting || submissionComplete) return;
+
+    const warnBeforeLeaving = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+
+    window.addEventListener("beforeunload", warnBeforeLeaving);
+    return () => window.removeEventListener("beforeunload", warnBeforeLeaving);
+  }, [sessionId, submitting, submissionComplete]);
+
+  useEffect(() => {
     if (!isTimed || loading || trialBlocked || !sessionId || !deadlineRef.current) return;
 
     const updateCountdown = () => {
