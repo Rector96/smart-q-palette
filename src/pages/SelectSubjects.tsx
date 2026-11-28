@@ -76,16 +76,22 @@ const SelectSubjects = () => {
       setCatalogLoading(true);
       const { data: providerData, error: providerError } = await supabase.functions.invoke("sdashapi-catalog", { body: {} });
       if (!active) return;
-      if (providerError || providerData?.ok === false) {
-        setCatalogError(providerData?.message || providerError?.message || "We could not load available examinations.");
-      } else if (providerData?.active === true && Array.isArray(providerData.catalog)) {
+      if (!providerError && providerData?.active === true && Array.isArray(providerData.catalog)) {
         setCatalogProvider("sdashapi");
         applyCatalog(providerData.catalog as CatalogItem[]);
       } else {
+        // The SdashAPI catalogue function may not be deployed until provider activation.
+        // Keep the unified setup usable with the existing local question bank in the meantime.
         const { data, error } = await supabase.functions.invoke("cbt-catalog", { body: {} });
         if (!active) return;
         if (error || !Array.isArray(data?.catalog)) {
-          setCatalogError(data?.error || error?.message || "We could not load available examinations.");
+          setCatalogError(
+            data?.error ||
+            error?.message ||
+            providerData?.message ||
+            providerError?.message ||
+            "We could not load available examinations."
+          );
         } else {
           setCatalogProvider("local");
           applyCatalog(data.catalog as CatalogItem[]);
