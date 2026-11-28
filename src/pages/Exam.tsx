@@ -137,71 +137,80 @@ const Exam = () => {
     if (!user || startRequestPendingRef.current) return;
     startRequestPendingRef.current = true;
     setLoading(true);
-    const { data, error } = useSdashApi
-      ? await supabase.functions.invoke("sdashapi-start", {
-          body: {
-            subjects,
-            mode: mode === "revision" ? "practice" : mode,
-            subjectQuestionCounts,
-            durationSeconds: isTimed ? customDuration : 0,
-            examination,
+    try {
+      const { data, error } = useSdashApi
+        ? await supabase.functions.invoke("sdashapi-start", {
+            body: {
+              subjects,
+              mode: mode === "revision" ? "practice" : mode,
+              subjectQuestionCounts,
+              durationSeconds: isTimed ? customDuration : 0,
+              examination,
+              year: selectedYear,
+            },
+          })
+        : await supabase.functions.invoke("cbt-start", {
+            body: { subjects, mode, count: requestedCount, counts: subjectQuestionCounts, duration_seconds: customDuration, examination, year: selectedYear, adaptive: adaptivePractice },
+          });
+      let responseData = data;
+      if (error && !responseData && error.context instanceof Response) {
+        try {
+          responseData = await error.context.clone().json();
+        } catch {
+          // Use the SDK error message when the response body is not valid JSON.
+        }
+      }
+      const startedSessionId = useSdashApi ? responseData?.sessionId : responseData?.session?.id;
+      if (error || !startedSessionId || !Array.isArray(responseData?.questions)) {
+        const message = responseData?.error || responseData?.message || error?.message || "We could not prepare your exam. Please try again.";
+        if (message === "TRIAL_LIMIT_REACHED") {
+          setTrialBlocked(true);
+          setShowSubscription(true);
+        } else {
+          toast({ title: "Unable to start exam", description: message, variant: "destructive" });
+        }
+        setQuestions([]);
+        return;
+      }
+      const preparedQuestions: QuestionWithShuffledOptions[] = useSdashApi
+        ? responseData.questions.map((question: { position: number; subject: string; question: string; passage?: string | null; options: Record<string, string>; image?: string | null }) => ({
+            id: `sdashapi:${question.position}`,
+            subject: question.subject,
+            topic: "Past Questions",
             year: selectedYear,
-          },
-        })
-      : await supabase.functions.invoke("cbt-start", {
-          body: { subjects, mode, count: requestedCount, counts: subjectQuestionCounts, duration_seconds: customDuration, examination, year: selectedYear, adaptive: adaptivePractice },
-        });
-    let responseData = data;
-    if (error && !responseData && error.context instanceof Response) {
-      try {
-        responseData = await error.context.clone().json();
-      } catch {
-        // Use the SDK error message when the response body is not valid JSON.
-      }
-    }
-    const startedSessionId = useSdashApi ? responseData?.sessionId : responseData?.session?.id;
-    if (error || !startedSessionId || !Array.isArray(responseData.questions)) {
-      const message = responseData?.error || responseData?.message || error?.message || "We could not prepare your exam. Please try again.";
-      if (message === "TRIAL_LIMIT_REACHED") {
-        setTrialBlocked(true);
-        setShowSubscription(true);
-      } else {
-        toast({ title: "Unable to start exam", description: message, variant: "destructive" });
-      }
+            difficulty: "standard",
+            question_text: question.question,
+            options: Object.entries(question.options || {}).map(([label, text]) => ({ label, text, originalLabel: label })),
+            explanation: null,
+            passage: question.passage || null,
+            diagram_url: question.image || null,
+            question_type: "objective",
+            exam_hint: null,
+          }))
+        : responseData.questions as QuestionWithShuffledOptions[];
+      questionTimeSpentRef.current = {};
+      activeQuestionTimingRef.current = { id: null, startedAt: Date.now() };
+      setQuestions(preparedQuestions);
+      setSessionId(startedSessionId);
+      const serverStartedAt = !useSdashApi && responseData.session?.started_at ? new Date(responseData.session.started_at).getTime() : Date.now();
+      const savedDurationSeconds = useSdashApi ? Number(responseData.durationSeconds) : (Number(responseData.session?.allowed_duration_seconds) || customDuration);
+      deadlineRef.current = serverStartedAt + savedDurationSeconds * 1000;
+      oneMinuteWarningShownRef.current = false;
+      setTimeLeft(Math.max(0, Math.ceil((deadlineRef.current - Date.now()) / 1000)));
+      startTimeRef[1](Date.now());
+      questionStartRef[1](Date.now());
+    } catch (error) {
+      console.error("Unable to start exam request:", error);
       setQuestions([]);
+      toast({
+        title: "Connection problem",
+        description: "We could not reach the exam service. Check your connection and try again.",
+        variant: "destructive",
+      });
+    } finally {
       setLoading(false);
       startRequestPendingRef.current = false;
-      return;
     }
-    const preparedQuestions: QuestionWithShuffledOptions[] = useSdashApi
-      ? data.questions.map((question: { position: number; subject: string; question: string; passage?: string | null; options: Record<string, string>; image?: string | null }) => ({
-          id: `sdashapi:${question.position}`,
-          subject: question.subject,
-          topic: "Past Questions",
-          year: selectedYear,
-          difficulty: "standard",
-          question_text: question.question,
-          options: Object.entries(question.options || {}).map(([label, text]) => ({ label, text, originalLabel: label })),
-          explanation: null,
-          passage: question.passage || null,
-          diagram_url: question.image || null,
-          question_type: "objective",
-          exam_hint: null,
-        }))
-      : data.questions as QuestionWithShuffledOptions[];
-    questionTimeSpentRef.current = {};
-    activeQuestionTimingRef.current = { id: null, startedAt: Date.now() };
-    setQuestions(preparedQuestions);
-    setSessionId(startedSessionId);
-    const serverStartedAt = !useSdashApi && data.session?.started_at ? new Date(data.session.started_at).getTime() : Date.now();
-    const savedDurationSeconds = useSdashApi ? Number(data.durationSeconds) : (Number(data.session?.allowed_duration_seconds) || customDuration);
-    deadlineRef.current = serverStartedAt + savedDurationSeconds * 1000;
-    oneMinuteWarningShownRef.current = false;
-    setTimeLeft(Math.max(0, Math.ceil((deadlineRef.current - Date.now()) / 1000)));
-    setLoading(false);
-    startRequestPendingRef.current = false;
-    startTimeRef[1](Date.now());
-    questionStartRef[1](Date.now());
   };
 
   useEffect(() => {
