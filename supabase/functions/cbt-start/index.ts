@@ -304,6 +304,7 @@ Deno.serve(async (req: Request) => {
     const { data: responsePayload, error: sessionError } = await admin.rpc("create_idempotent_cbt_exam_session", {
       p_user_id: user.id,
       p_request_id: reservation.requestId,
+      p_claim_token: reservation.claimToken,
       p_mode: mode,
       p_subjects: subjects,
       p_examination: examination,
