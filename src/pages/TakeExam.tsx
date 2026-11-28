@@ -18,7 +18,6 @@ interface ExamQuestion {
   option_b: string;
   option_c: string;
   option_d: string;
-  correct_answer: string;
 }
 
 interface ExamData {
@@ -33,7 +32,7 @@ interface ExamData {
 const isExamQuestion = (value: unknown): value is ExamQuestion => {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
   const question = value as Record<string, unknown>;
-  return ["question_text", "option_a", "option_b", "option_c", "option_d", "correct_answer"]
+  return ["question_text", "option_a", "option_b", "option_c", "option_d"]
     .every((key) => typeof question[key] === "string") &&
     (question.passage === undefined || question.passage === null || typeof question.passage === "string");
 };
@@ -52,6 +51,7 @@ const TakeExam = () => {
   const [timeLeft, setTimeLeft] = useState(0);
   const [submitted, setSubmitted] = useState(false);
   const [score, setScore] = useState(0);
+  const [review, setReview] = useState<Array<{ passage?: string | null; question_text: string; selected_answer: string | null; correct_answer: string }>>([]);
   const answersRef = useRef<Record<number, string>>({});
   const deadlineRef = useRef<number | null>(null);
   const submitRef = useRef<() => Promise<void>>(async () => {});
@@ -61,8 +61,9 @@ const TakeExam = () => {
   useEffect(() => {
     const load = async () => {
       if (!code) return;
-      const { data } = await supabase.from("custom_exams").select("*").eq("share_code", code).single();
-      if (!data) { setLoading(false); return; }
+      const { data: response, error } = await supabase.functions.invoke("custom-exam", { body: { action: "get", code } });
+      const data = response?.exam;
+      if (error || !response?.ok || !data) { setLoading(false); return; }
       if (!Array.isArray(data.questions) || !data.questions.every(isExamQuestion)) {
         toast({ title: "Unable to load exam", description: "This exam contains invalid question data.", variant: "destructive" });
         setLoading(false);
@@ -121,21 +122,18 @@ const TakeExam = () => {
   const handleSubmit = async () => {
     if (!exam || submittedRef.current) return;
     submittedRef.current = true;
-    setSubmitted(true);
     const finalAnswers = answersRef.current;
-    let correct = 0;
-    exam.questions.forEach((q, i) => {
-      if (finalAnswers[i] === q.correct_answer) correct++;
+    const { data, error } = await supabase.functions.invoke("custom-exam", {
+      body: { action: "submit", code, studentName, answers: finalAnswers },
     });
-    setScore(correct);
-
-    await supabase.from("custom_exam_results").insert({
-      exam_id: exam.id,
-      student_name: studentName || "Anonymous",
-      score: correct,
-      total_questions: exam.questions.length,
-      answers: finalAnswers,
-    });
+    if (error || !data?.ok) {
+      submittedRef.current = false;
+      toast({ title: "Submission failed", description: data?.message || error?.message || "Please try again.", variant: "destructive" });
+      return;
+    }
+    setScore(Number(data.score) || 0);
+    setReview(Array.isArray(data.review) ? data.review : []);
+    setSubmitted(true);
   };
   submitRef.current = handleSubmit;
 
@@ -189,8 +187,8 @@ const TakeExam = () => {
           
           {/* Review answers */}
           <div className="text-left space-y-2 max-h-60 overflow-y-auto">
-            {exam.questions.map((q, i) => {
-              const isCorrect = answers[i] === q.correct_answer;
+            {review.map((q, i) => {
+              const isCorrect = q.selected_answer === q.correct_answer;
               return (
                 <div key={i} className={`p-2.5 rounded-lg border text-xs ${isCorrect ? "bg-[hsl(var(--success))]/5 border-[hsl(var(--success))]/20" : "bg-destructive/5 border-destructive/20"}`}>
                   {q.passage?.trim() && (
@@ -201,7 +199,7 @@ const TakeExam = () => {
                   )}
                   <p className="font-medium">{i + 1}. {q.question_text}</p>
                   <p className={isCorrect ? "text-[hsl(var(--success))]" : "text-destructive"}>
-                    {isCorrect ? "✓ Correct" : `✗ Your answer: ${answers[i] || "—"} · Correct: ${q.correct_answer}`}
+                    {isCorrect ? "✓ Correct" : `✗ Your answer: ${q.selected_answer || "—"} · Correct: ${q.correct_answer}`}
                   </p>
                 </div>
               );
