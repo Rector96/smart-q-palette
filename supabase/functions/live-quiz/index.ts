@@ -124,13 +124,14 @@ const examContext = quizType === "examination"
   ? `This is a ${examination} examination quiz for the year ${examYear}. Questions must reflect that examination board and year. Do not mix questions from other examination boards or years.`
   : "This is a general knowledge quiz. Do not restrict questions to JAMB, WAEC, NECO or any examination year.";
 
-const prompt = `Create exactly ${count} original multiple-choice quiz questions for the subject "${subject}" on the topic "${topic}". ${examContext} Difficulty: ${difficulty}. Use clear Nigerian secondary-school level language. Return ONLY a JSON array. Every item must contain question_text, option_a, option_b, option_c, option_d, optional option_e, correct_answer (A, B, C, D or E), explanation, and exam_hint. Options must be plausible, and exactly one answer must be correct. If correct_answer is E, option_e must be provided. Do not include markdown or explanations outside JSON.`;
+const prompt = `Create exactly ${count} original multiple-choice quiz questions for the subject "${subject}" on the topic "${topic}". ${examContext} Difficulty: ${difficulty}. Use clear Nigerian secondary-school level language. Return ONLY a JSON array. Every item must contain question_text, optional passage (shared reading passage for comprehension questions), option_a, option_b, option_c, option_d, optional option_e, correct_answer (A, B, C, D or E), explanation, and exam_hint. Options must be plausible, and exactly one answer must be correct. If correct_answer is E, option_e must be provided. Do not include markdown or explanations outside JSON.`;
       const providers = [
         groqKey && { name: "Groq", url: "https://api.groq.com/openai/v1/chat/completions", key: groqKey, model: "openai/gpt-oss-120b" },
         geminiKey && { name: "Gemini", url: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", key: geminiKey, model: "gemini-3.8-flash" },
       ].filter(Boolean) as { name: string; url: string; key: string; model: string }[];
       type GeneratedQuizQuestion = {
         question_text: string;
+        passage?: string | null;
         option_a: string;
         option_b: string;
         option_c: string;
@@ -207,6 +208,7 @@ let questions: GeneratedQuizQuestion[] | null = null;
           )
           .map((q) => ({
             question_text: String(q.question_text ?? "").trim(),
+            passage: typeof q.passage === "string" ? q.passage.trim() || null : null,
             option_a: String(q.option_a ?? "").trim(),
             option_b: String(q.option_b ?? "").trim(),
             option_c: String(q.option_c ?? "").trim(),
@@ -284,6 +286,7 @@ let questions: GeneratedQuizQuestion[] | null = null;
         option_d: string;
         option_e?: string | null;
         diagram_url?: string | null;
+        passage?: string | null;
         topic?: string | null;
         correct_answer: string;
         explanation?: string | null;
@@ -306,6 +309,7 @@ let questions: GeneratedQuizQuestion[] | null = null;
           .map((question, index): LiveQuizQuestion => ({
             id: `ai-${index + 1}`,
             question_text: String(question.question_text ?? "").trim(),
+            passage: typeof question.passage === "string" ? question.passage.trim() || null : null,
             option_a: String(question.option_a ?? "").trim(),
             option_b: String(question.option_b ?? "").trim(),
             option_c: String(question.option_c ?? "").trim(),
@@ -335,7 +339,7 @@ let questions: GeneratedQuizQuestion[] | null = null;
         }
       } else {
         let bankQuery = admin.from("questions")
-          .select("id,subject,topic,question_text,option_a,option_b,option_c,option_d,option_e,diagram_url:diagram_file,correct_answer,explanation,exam_hint")
+          .select("id,subject,topic,question_text,passage,option_a,option_b,option_c,option_d,option_e,diagram_url:diagram_file,correct_answer,explanation,exam_hint")
           .ilike("subject", subject)
           .eq("is_published", true);
 
@@ -367,6 +371,7 @@ let questions: GeneratedQuizQuestion[] | null = null;
       const publicQuestions = selected.map((q) => ({
         id: q.id,
         question_text: q.question_text,
+        passage: typeof q.passage === "string" ? q.passage : null,
         option_a: q.option_a,
         option_b: q.option_b,
         option_c: q.option_c,
