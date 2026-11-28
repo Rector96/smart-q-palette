@@ -289,7 +289,7 @@ Deno.serve(async (req: Request) => {
       mode, subjects, examination, examYear, subjectQuestionCounts, allowedDurationSeconds, adaptive,
     });
     if (reservation.response) return respond(reservation.response, reservation.status);
-    if (reservation.status !== 200 || !reservation.requestId) {
+    if (reservation.status !== 200 || !reservation.requestId || !reservation.claimToken) {
       return respond(reservation.response ?? { error: "Could not safely prepare this exam." }, reservation.status);
     }
 
