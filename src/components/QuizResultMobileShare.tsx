@@ -28,6 +28,7 @@ interface Props {
   onRematch: () => void;
   onCreateAnother: () => void;
   onDashboard: () => void;
+  sharingEnabled?: boolean;
 }
 
 const QuizResultMobileShare = ({
@@ -50,6 +51,7 @@ const QuizResultMobileShare = ({
   onRematch,
   onCreateAnother,
   onDashboard,
+  sharingEnabled = true,
 }: Props) => {
   const { toast } = useToast();
   const navigate = useNavigate();
@@ -104,7 +106,7 @@ const QuizResultMobileShare = ({
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas || !referralCode) return;
+    if (!sharingEnabled || !canvas || !referralCode) return;
     try {
       drawResultShareCard(canvas, {
         firstName: getFirstName(firstName) || "Your name",
@@ -125,7 +127,7 @@ const QuizResultMobileShare = ({
         variant: "destructive",
       });
     }
-  }, [bestScoreThisWeek, correct, firstName, participantCount, rank, referralCode, subject, toast, total]);
+  }, [bestScoreThisWeek, correct, firstName, participantCount, rank, referralCode, sharingEnabled, subject, toast, total]);
 
   const validateName = () => {
     const safeName = getFirstName(firstName);
@@ -381,70 +383,74 @@ const QuizResultMobileShare = ({
         </button>
       )}
 
-      <section className="quiz-results-mobile-share" aria-label="Share your score">
-        <div className="quiz-results-mobile-card-preview">
-          <canvas
-            ref={canvasRef}
-            className="quiz-results-mobile-card-canvas"
-            aria-label={`${getFirstName(firstName)} scored ${correct} out of ${total} in ${subject}. Referral code ${referralCode}.`}
-          />
-        </div>
-        <div className="quiz-results-mobile-share-details">
-          <p className="quiz-results-mobile-referral-heading">
-            Friends who join earn you <strong>₦500</strong> each
-          </p>
-          <div className="quiz-results-mobile-referral-field">
-            <label htmlFor="quiz-share-first-name">Your name:</label>
-            <Input
-              id="quiz-share-first-name"
-              value={firstName}
-              maxLength={32}
-              autoComplete="given-name"
-              onChange={(event) => {
-                setNameEdited(true);
-                setFirstName(event.target.value);
-              }}
-              placeholder="Enter your first name"
-              aria-label="First name shown on the share card"
+      {sharingEnabled && (
+        <>
+        <section className="quiz-results-mobile-share" aria-label="Share your score">
+          <div className="quiz-results-mobile-card-preview">
+            <canvas
+              ref={canvasRef}
+              className="quiz-results-mobile-card-canvas"
+              aria-label={`${getFirstName(firstName)} scored ${correct} out of ${total} in ${subject}. Referral code ${referralCode}.`}
             />
           </div>
-          <div className="quiz-results-mobile-referral-field">
-            <label htmlFor="quiz-share-referral-code">Referral code:</label>
-            <Input id="quiz-share-referral-code" value={referralCode} readOnly aria-label="Your account referral code" />
+          <div className="quiz-results-mobile-share-details">
+            <p className="quiz-results-mobile-referral-heading">
+              Friends who join earn you <strong>₦500</strong> each
+            </p>
+            <div className="quiz-results-mobile-referral-field">
+              <label htmlFor="quiz-share-first-name">Your name:</label>
+              <Input
+                id="quiz-share-first-name"
+                value={firstName}
+                maxLength={32}
+                autoComplete="given-name"
+                onChange={(event) => {
+                  setNameEdited(true);
+                  setFirstName(event.target.value);
+                }}
+                placeholder="Enter your first name"
+                aria-label="First name shown on the share card"
+              />
+            </div>
+            <div className="quiz-results-mobile-referral-field">
+              <label htmlFor="quiz-share-referral-code">Referral code:</label>
+              <Input id="quiz-share-referral-code" value={referralCode} readOnly aria-label="Your account referral code" />
+            </div>
           </div>
-        </div>
-      </section>
-
-      <nav className="quiz-results-mobile-share-actions" aria-label="Share your score">
-        <Button type="button" className="quiz-share-button" disabled={shareDisabled} onClick={() => void handleWhatsAppShare()}>
-          <MessageCircle aria-hidden="true" />
-          {shareBusy ? "Preparing..." : <><span className="quiz-share-label-full">Share to WhatsApp</span><span className="quiz-share-label-short">WhatsApp</span></>}
-        </Button>
-        <Button type="button" variant="outline" className="quiz-share-copy" disabled={shareDisabled} onClick={() => void handleCopyLink()}>
-          <Copy aria-hidden="true" /> Copy link
-        </Button>
-        <Button
-          type="button"
-          className="quiz-share-save"
-          disabled={shareDisabled}
-          onClick={() => void handleSaveImage()}
-          aria-label="Save share image"
-          title="Save share image"
-        >
-          <ImageIcon aria-hidden="true" />
-        </Button>
-        {rematchAvailable && (
+        </section>
+  
+        <nav className="quiz-results-mobile-share-actions" aria-label="Share your score">
+          <Button type="button" className="quiz-share-button" disabled={shareDisabled} onClick={() => void handleWhatsAppShare()}>
+            <MessageCircle aria-hidden="true" />
+            {shareBusy ? "Preparing..." : <><span className="quiz-share-label-full">Share to WhatsApp</span><span className="quiz-share-label-short">WhatsApp</span></>}
+          </Button>
+          <Button type="button" variant="outline" className="quiz-share-copy" disabled={shareDisabled} onClick={() => void handleCopyLink()}>
+            <Copy aria-hidden="true" /> Copy link
+          </Button>
           <Button
             type="button"
-            variant="outline"
-            className="quiz-share-rematch"
-            disabled={shareBusy || rematchLoading}
-            onClick={onRematch}
+            className="quiz-share-save"
+            disabled={shareDisabled}
+            onClick={() => void handleSaveImage()}
+            aria-label="Save share image"
+            title="Save share image"
           >
-            <Share2 aria-hidden="true" /> {rematchLoading ? "Preparing..." : "Rematch"}
+            <ImageIcon aria-hidden="true" />
           </Button>
-        )}
-      </nav>
+          {rematchAvailable && (
+            <Button
+              type="button"
+              variant="outline"
+              className="quiz-share-rematch"
+              disabled={shareBusy || rematchLoading}
+              onClick={onRematch}
+            >
+              <Share2 aria-hidden="true" /> {rematchLoading ? "Preparing..." : "Rematch"}
+            </Button>
+          )}
+        </nav>
+        </>
+      )}
     </section>
   );
 };
