@@ -254,6 +254,13 @@ begin
     return jsonb_build_object('status', 'completed', 'session_id', v_request.session_id,
       'response', v_request.response);
   end if;
+  -- The row may have been inserted by this call. Its fresh token proves
+  -- this invocation owns the initial claim; do not mistake it for another worker.
+  if v_request.status = 'preparing'
+     and v_request.claim_token = p_claim_token then
+    return jsonb_build_object('status', 'claimed', 'claim_token', p_claim_token);
+  end if;
+
   if v_request.status = 'preparing' and v_request.lease_expires_at > now() then
     return jsonb_build_object('status', 'in_progress');
   end if;
