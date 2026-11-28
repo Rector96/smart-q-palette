@@ -86,6 +86,7 @@ const Exam = () => {
   const practiceFeedbackPendingRef = useRef<Set<string>>(new Set());
   const submitRef = useRef<() => Promise<void>>(async () => {});
   const submittingRef = useRef(false);
+  const startRequestPendingRef = useRef(false);
   const startTimeRef = useState<number>(Date.now());
   const questionStartRef = useState<number>(Date.now());
   const feedbackRef = useRef<HTMLParagraphElement | null>(null);
@@ -132,7 +133,8 @@ const Exam = () => {
   }, [user]);
 
   const loadQuestions = async () => {
-    if (!user) return;
+    if (!user || startRequestPendingRef.current) return;
+    startRequestPendingRef.current = true;
     setLoading(true);
     const { data, error } = useSdashApi
       ? await supabase.functions.invoke("sdashapi-start", {
@@ -167,6 +169,7 @@ const Exam = () => {
       }
       setQuestions([]);
       setLoading(false);
+      startRequestPendingRef.current = false;
       return;
     }
     const preparedQuestions: QuestionWithShuffledOptions[] = useSdashApi
@@ -193,6 +196,7 @@ const Exam = () => {
     oneMinuteWarningShownRef.current = false;
     setTimeLeft(Math.max(0, Math.ceil((deadlineRef.current - Date.now()) / 1000)));
     setLoading(false);
+    startRequestPendingRef.current = false;
     startTimeRef[1](Date.now());
     questionStartRef[1](Date.now());
   };
@@ -483,7 +487,7 @@ const Exam = () => {
               <p className="text-sm font-semibold text-primary">Your preparation starts here.</p>
               <p className="mt-1 text-sm font-medium">If you can beat it here, you can beat it on examination day.</p>
             </div>
-            <Button className="h-12 w-full text-sm font-semibold" onClick={() => { setInstructionsAccepted(true); void loadQuestions(); }}>
+            <Button className="h-12 w-full text-sm font-semibold" disabled={loading} onClick={() => { setInstructionsAccepted(true); void loadQuestions(); }}>
               Proceed to Examination
             </Button>
             <Button variant="ghost" className="w-full" onClick={() => navigate("/dashboard")}>Return to Dashboard</Button>
