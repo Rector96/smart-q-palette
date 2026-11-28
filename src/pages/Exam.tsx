@@ -88,6 +88,7 @@ const Exam = () => {
   const submitRef = useRef<() => Promise<void>>(async () => {});
   const submittingRef = useRef(false);
   const startRequestPendingRef = useRef(false);
+  const startRequestStorageKeyRef = useRef<string | null>(null);
   const startTimeRef = useState<number>(Date.now());
   const questionStartRef = useState<number>(Date.now());
   const feedbackRef = useRef<HTMLParagraphElement | null>(null);
@@ -137,10 +138,24 @@ const Exam = () => {
     if (!user || startRequestPendingRef.current) return;
     startRequestPendingRef.current = true;
     setLoading(true);
+    const startProvider = useSdashApi ? "sdashapi" : "local";
+    const startConfiguration = JSON.stringify({
+      provider: startProvider, subjects, mode, subjectQuestionCounts,
+      duration: isTimed ? customDuration : 0, examination, year: selectedYear,
+      adaptive: adaptivePractice,
+    });
+    const startStorageKey = `rockcbt:exam-start:${user.id}:${startProvider}:${startConfiguration}`;
+    startRequestStorageKeyRef.current = startStorageKey;
+    let requestId = localStorage.getItem(startStorageKey);
+    if (!requestId) {
+      requestId = crypto.randomUUID();
+      localStorage.setItem(startStorageKey, requestId);
+    }
     try {
       const { data, error } = useSdashApi
         ? await supabase.functions.invoke("sdashapi-start", {
             body: {
+              requestId,
               subjects,
               mode: mode === "revision" ? "practice" : mode,
               subjectQuestionCounts,
@@ -150,7 +165,7 @@ const Exam = () => {
             },
           })
         : await supabase.functions.invoke("cbt-start", {
-            body: { subjects, mode, count: requestedCount, counts: subjectQuestionCounts, duration_seconds: customDuration, examination, year: selectedYear, adaptive: adaptivePractice },
+            body: { requestId, subjects, mode, count: requestedCount, counts: subjectQuestionCounts, duration_seconds: customDuration, examination, year: selectedYear, adaptive: adaptivePractice },
           });
       let responseData = data;
       if (error && !responseData && error.context instanceof Response) {
@@ -496,6 +511,7 @@ const Exam = () => {
       // take the student to the saved result instead of trapping them here.
       if (/already been submitted/i.test(submissionMessage)) {
         setSubmissionComplete(true);
+        if (startRequestStorageKeyRef.current) localStorage.removeItem(startRequestStorageKeyRef.current);
         navigate(`/results/${sessionId}`);
         return;
       }
@@ -509,6 +525,7 @@ const Exam = () => {
       return;
     }
     setSubmissionComplete(true);
+    if (startRequestStorageKeyRef.current) localStorage.removeItem(startRequestStorageKeyRef.current);
 
     // Send the first-exam email in the background so it cannot block results.
     void (async () => {
