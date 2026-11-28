@@ -193,6 +193,12 @@ const TakeExam = () => {
               const isCorrect = answers[i] === q.correct_answer;
               return (
                 <div key={i} className={`p-2.5 rounded-lg border text-xs ${isCorrect ? "bg-[hsl(var(--success))]/5 border-[hsl(var(--success))]/20" : "bg-destructive/5 border-destructive/20"}`}>
+                  {q.passage?.trim() && (
+                    <div className="mb-2 rounded-lg bg-muted/60 p-3">
+                      <p className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">English Comprehension Passage</p>
+                      <p className="max-h-40 overflow-y-auto whitespace-pre-wrap text-xs leading-6">{q.passage}</p>
+                    </div>
+                  )}
                   <p className="font-medium">{i + 1}. {q.question_text}</p>
                   <p className={isCorrect ? "text-[hsl(var(--success))]" : "text-destructive"}>
                     {isCorrect ? "✓ Correct" : `✗ Your answer: ${answers[i] || "—"} · Correct: ${q.correct_answer}`}
