@@ -467,11 +467,20 @@ const Exam = () => {
       return;
     }
     if (submitError || (useSdashApi ? !submitData?.ok : !submitData?.result)) {
+      const submissionMessage = submitData?.error || submitData?.message || (submitError instanceof Error ? submitError.message : "");
+      // A previous request may have reached the server even if the browser
+      // lost its response. If the retry reports an already-submitted session,
+      // take the student to the saved result instead of trapping them here.
+      if (/already been submitted/i.test(submissionMessage)) {
+        setSubmissionComplete(true);
+        navigate(`/results/${sessionId}`);
+        return;
+      }
       submittingRef.current = false;
       setSubmitting(false);
       toast({
         title: "Submission not completed",
-        description: submitData?.error || submitData?.message || (submitError instanceof Error ? submitError.message : "Please try submitting again."),
+        description: submissionMessage || "Please try submitting again.",
         variant: "destructive",
       });
       return;
