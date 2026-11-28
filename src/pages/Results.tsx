@@ -84,6 +84,7 @@ const Results = () => {
   const [history, setHistory] = useState<HistoryRow[]>([]);
   const [historyLoadError, setHistoryLoadError] = useState("");
   const [answerFilter, setAnswerFilter] = useState<AnswerFilter>("all");
+  const [resultsPassageFontSize, setResultsPassageFontSize] = useState(16);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [sharing, setSharing] = useState(false);
@@ -599,7 +600,7 @@ const Results = () => {
                 return (
                   <article className="cbt-results-answer-card" key={answer.id}>
                     <h3>Question {index + 1}</h3>
-                    {question?.passage?.trim() && <section aria-label="English comprehension passage" className="mb-4 max-h-[45vh] overflow-y-auto overscroll-contain rounded-xl border border-primary/15 bg-muted/30 p-4 text-sm leading-7 sm:max-h-[50vh] sm:text-base"><p className="mb-2 text-xs font-bold uppercase tracking-wider text-primary">English Comprehension Passage</p><p className="whitespace-pre-wrap">{question.passage}</p></section>}
+                    {question?.passage?.trim() && <section aria-label="English comprehension passage" className="mb-4 max-h-[45vh] overflow-y-auto overscroll-contain rounded-xl border border-primary/15 bg-muted/30 p-4 leading-7 sm:max-h-[50vh]"><div className="mb-2 flex items-center justify-between gap-3"><p className="text-xs font-bold uppercase tracking-wider text-primary">English Comprehension Passage</p><div className="flex shrink-0 items-center gap-1" aria-label="Passage text size controls"><button type="button" onClick={() => setResultsPassageFontSize((size) => Math.max(14, size - 1))} disabled={resultsPassageFontSize <= 14} aria-label="Decrease passage text size" className="h-8 min-w-8 rounded-lg border border-border px-2 text-xs font-semibold disabled:opacity-40">A−</button><button type="button" onClick={() => setResultsPassageFontSize((size) => Math.min(22, size + 1))} disabled={resultsPassageFontSize >= 22} aria-label="Increase passage text size" className="h-8 min-w-8 rounded-lg border border-border px-2 text-xs font-semibold disabled:opacity-40">A+</button></div></div><p className="whitespace-pre-wrap" style={{ fontSize: `${resultsPassageFontSize}px` }}>{question.passage}</p></section>}
                     <p className="cbt-results-question-text">{question?.question_text || "Question text unavailable."}</p>
                     {(question?.diagram_file || question?.diagram_url) && (
                       <img
