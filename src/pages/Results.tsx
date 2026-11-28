@@ -47,9 +47,8 @@ type ResultQuestion = Pick<
   | "explanation"
   | "diagram_file"
   | "diagram_url"
-> & {
-  passage?: string | null;
-};
+  | "passage"
+>;
 type HistoryRow = Pick<
   Database["public"]["Tables"]["user_history"]["Row"],
   "id" | "question_id" | "selected_answer" | "is_correct" | "session_id"
@@ -233,7 +232,7 @@ const Results = () => {
         let questionsById = new Map<string, ResultQuestion>();
         if (questionIds.length > 0) {
           const { data: questionRows, error: questionsError } = await supabase.from("questions")
-            .select("id,subject,topic,question_text,option_a,option_b,option_c,option_d,option_e,correct_answer,explanation,diagram_file,diagram_url")
+            .select("id,subject,topic,question_text,option_a,option_b,option_c,option_d,option_e,correct_answer,explanation,diagram_file,diagram_url,passage")
             .in("id", questionIds);
           if (!active) return;
           if (questionsError) {
