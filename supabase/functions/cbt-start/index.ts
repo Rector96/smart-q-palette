@@ -293,8 +293,17 @@ Deno.serve(async (req: Request) => {
       return respond(reservation.response ?? { error: "Could not safely prepare this exam." }, reservation.status);
     }
 
-    const { data: sessionResult, error: sessionError } = await admin.rpc("create_cbt_exam_session_with_settings", {
+    const questions = prepared.map((item) => ({
+      id: item.question.id, subject: item.question.subject, topic: item.question.topic,
+      year: item.question.year, difficulty: item.question.difficulty,
+      question_text: item.question.question_text, options: item.displayOptions,
+      ...((mode === "practice" || mode === "revision") ? { correct_answer: item.displayedCorrect, explanation: item.question.explanation } : {}),
+      passage: item.question.passage, diagram_url: item.question.diagram_file, question_type: item.question.question_type,
+      exam_hint: item.question.exam_hint,
+    }));
+    const { data: responsePayload, error: sessionError } = await admin.rpc("create_idempotent_cbt_exam_session", {
       p_user_id: user.id,
+      p_request_id: reservation.requestId,
       p_mode: mode,
       p_subjects: subjects,
       p_examination: examination,
@@ -306,33 +315,19 @@ Deno.serve(async (req: Request) => {
       })),
       p_subject_question_counts: subjectQuestionCounts,
       p_allowed_duration_seconds: allowedDurationSeconds,
+      p_response_questions: questions,
     });
     if (sessionError) {
-      console.error("Could not create exam session:", sessionError.message);
+      console.error("Could not atomically create exam session:", sessionError.message);
       return respond({ error: "Could not create your exam session. Please try again." }, 500);
     }
-    if (sessionResult?.error === "TRIAL_LIMIT_REACHED") {
+    if (responsePayload?.error === "TRIAL_LIMIT_REACHED") {
       return respond({ error: "TRIAL_LIMIT_REACHED" }, 403);
     }
-    const session = sessionResult?.session;
-    if (!session?.id || !session?.started_at) {
-      console.error("Exam session creation returned an invalid response.");
+    if (!responsePayload?.session?.id || !Array.isArray(responsePayload?.questions)) {
+      console.error("Atomic exam session creation returned an invalid response.");
       return respond({ error: "Could not create your exam session. Please try again." }, 500);
     }
-
-    const questions = prepared.map((item) => ({
-      id: item.question.id, subject: item.question.subject, topic: item.question.topic,
-      year: item.question.year, difficulty: item.question.difficulty,
-      question_text: item.question.question_text, options: item.displayOptions,
-      ...((mode === "practice" || mode === "revision") ? { correct_answer: item.displayedCorrect, explanation: item.question.explanation } : {}),
-      passage: item.question.passage, diagram_url: item.question.diagram_file, question_type: item.question.question_type,
-      exam_hint: item.question.exam_hint,
-    }));
-    const responsePayload = {
-      session: { ...session, allowed_duration_seconds: allowedDurationSeconds, subject_question_counts: subjectQuestionCounts },
-      questions,
-    };
-    await completeExamStart(admin, user.id, "local", reservation.requestId, session.id, responsePayload);
     return respond(responsePayload);
   } catch (error) {
     console.error("cbt-start failed", error);
