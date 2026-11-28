@@ -39,7 +39,8 @@ alter table public.sdashapi_exam_sessions
   check (total_questions between 1 and 200);
 
 alter table public.sdashapi_session_questions
-  add column if not exists topic text;
+  add column if not exists topic text,
+  add column if not exists passage text;
 
 alter table public.sdashapi_session_questions
   drop constraint if exists sdashapi_session_questions_position_check;
@@ -87,6 +88,7 @@ declare
   v_count integer;
   v_question_subject text;
   v_question_text text;
+  v_passage text;
   v_options jsonb;
   v_answer text;
   v_solution text;
@@ -195,6 +197,7 @@ begin
     end if;
 
     v_question_text := nullif(btrim(v_question ->> 'question'), '');
+    v_passage := nullif(btrim(v_question ->> 'passage'), '');
     v_options := v_question -> 'options';
     v_answer := upper(btrim(coalesce(v_question ->> 'answer', '')));
     v_solution := nullif(v_question ->> 'solution', '');
@@ -218,11 +221,11 @@ begin
 
     insert into public.sdashapi_session_questions (
       session_id, position, sdashapi_question_id, question_text,
-      options, image, subject, topic
+      options, image, subject, topic, passage
     )
     values (
       v_session_id, v_position, v_question_id, v_question_text,
-      v_options, v_image, v_question_subject, v_topic
+      v_options, v_image, v_question_subject, v_topic, v_passage
     );
 
     insert into private.sdashapi_answer_keys (
@@ -335,6 +338,7 @@ begin
         'subject', q.subject,
         'topic', q.topic,
         'question', q.question_text,
+        'passage', q.passage,
         'options', q.options,
         'image', q.image,
         'selected_answer', a.selected_answer,
