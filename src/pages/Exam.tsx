@@ -913,16 +913,16 @@ const Exam = () => {
       {/* Footer */}
       <footer data-tour="exam-bottom-nav" className="exam-mobile-footer border-t border-border bg-card/95 backdrop-blur-xl sticky bottom-0 z-20 safe-area-bottom shadow-[0_-8px_24px_rgba(15,23,42,0.06)] lg:hidden">
         <div className="max-w-4xl mx-auto w-full px-3 sm:px-4 py-3 flex items-center justify-between gap-3">
-          <Button variant="ghost" size="sm" className="h-8 text-xs" disabled={isFirstExamQuestion} onClick={() => moveQuestion(-1)}>
-            <ArrowLeft className="h-3.5 w-3.5 mr-1" /> Prev
+          <Button variant="ghost" size="sm" className="h-11 min-w-20 rounded-xl text-sm" disabled={isFirstExamQuestion} onClick={() => moveQuestion(-1)}>
+            <ArrowLeft className="h-4 w-4 mr-1" /> Prev
           </Button>
           {isLastExamQuestion ? (
             <Button size="sm" className="h-11 min-w-28 rounded-xl text-xs" onClick={confirmAndSubmit} disabled={submitting}>
               {submitting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5 mr-1" />} Submit
             </Button>
           ) : (
-            <Button size="sm" className="h-8 text-xs" onClick={() => moveQuestion(1)}>
-              {currentIndex === totalQuestions - 1 ? "Next Subject" : "Next"} <ArrowRight className="h-3.5 w-3.5 ml-1" />
+            <Button size="sm" className="h-11 min-w-20 rounded-xl text-sm" onClick={() => moveQuestion(1)}>
+              {currentIndex === totalQuestions - 1 ? "Next Subject" : "Next"} <ArrowRight className="h-4 w-4 ml-1" />
             </Button>
           )}
         </div>
