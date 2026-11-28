@@ -24,6 +24,7 @@ interface Participant {
 interface QuizQuestion {
   id: string;
   question_text: string;
+  passage?: string | null;
   option_a: string;
   option_b: string;
   option_c: string;
@@ -72,7 +73,8 @@ const isQuizQuestion = (value: unknown): value is QuizQuestion => {
   if (!isRecord(value)) return false;
   return ["id", "question_text", "option_a", "option_b", "option_c", "option_d"]
     .every((key) => typeof value[key] === "string") &&
-    (value.topic === undefined || value.topic === null || typeof value.topic === "string");
+    (value.topic === undefined || value.topic === null || typeof value.topic === "string") &&
+    (value.passage === undefined || value.passage === null || typeof value.passage === "string");
 };
 
 const parseQuizRoom = (value: unknown): QuizRoomState | null => {
@@ -802,7 +804,7 @@ const QuizRoom = () => {
       {/* Question */}
       <main className="quiz-live-main mx-auto grid w-full max-w-5xl flex-1 grid-cols-1 gap-5 px-4 py-6 sm:py-8 lg:grid-cols-[minmax(0,1fr)_280px]"><section className="quiz-live-question-column min-w-0 space-y-5">
         <motion.div className="quiz-live-question-motion" key={currentQ} initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }}>
-          <div className="quiz-live-question-card relative overflow-hidden rounded-[28px] border border-primary/15 bg-gradient-to-br from-card via-card to-primary/[0.07] p-6 shadow-lg shadow-primary/5 sm:p-9"><div className="absolute -right-10 -top-10 h-36 w-36 rounded-full bg-primary/[0.07] blur-2xl" /><div className="relative"><div className="quiz-live-question-meta mb-4 flex items-center justify-between gap-3"><p className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-primary">Your question</p><span className="rounded-full border border-border/60 bg-background/70 px-3 py-1 text-[10px] font-bold text-muted-foreground">Question {currentQ + 1} of {questions.length}</span></div><p className="quiz-live-question-text text-lg font-semibold leading-relaxed sm:text-xl">{currentQuestion.question_text}</p>{currentQuestion.diagram_url && <img src={currentQuestion.diagram_url} alt="Question diagram" className="mt-4 max-h-80 w-full rounded-xl object-contain" loading="lazy" decoding="async" />}</div></div>
+          <div className="quiz-live-question-card relative overflow-hidden rounded-[28px] border border-primary/15 bg-gradient-to-br from-card via-card to-primary/[0.07] p-6 shadow-lg shadow-primary/5 sm:p-9"><div className="absolute -right-10 -top-10 h-36 w-36 rounded-full bg-primary/[0.07] blur-2xl" /><div className="relative"><div className="quiz-live-question-meta mb-4 flex items-center justify-between gap-3"><p className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-primary">Your question</p><span className="rounded-full border border-border/60 bg-background/70 px-3 py-1 text-[10px] font-bold text-muted-foreground">Question {currentQ + 1} of {questions.length}</span></div>{currentQuestion.passage?.trim() && <section aria-label="English comprehension passage" className="mb-5 max-h-[55vh] overflow-y-auto overscroll-contain rounded-2xl border border-primary/15 bg-background/80 p-4 text-sm leading-7 sm:max-h-[60vh] sm:p-5 sm:text-base lg:max-h-[calc(100dvh-17rem)]"><p className="mb-2 text-xs font-bold uppercase tracking-wider text-primary">English Comprehension Passage</p><p className="whitespace-pre-wrap">{currentQuestion.passage}</p></section>}<p className="quiz-live-question-text text-lg font-semibold leading-relaxed sm:text-xl">{currentQuestion.question_text}</p>{currentQuestion.diagram_url && <img src={currentQuestion.diagram_url} alt="Question diagram" className="mt-4 max-h-80 w-full rounded-xl object-contain" loading="lazy" decoding="async" />}</div></div>
         </motion.div>
 
         <div className="quiz-live-answer-section space-y-2">
