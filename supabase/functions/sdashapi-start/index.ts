@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { completeExamStart, reserveExamStart } from "../_shared/exam-start-idempotency.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -188,6 +189,14 @@ Deno.serve(async (req: Request) => {
         ok: false,
         message: mode === "practice" ? "Practice mode is untimed." : "Timed exams require a valid duration.",
       }, 400);
+    }
+
+    const reservation = await reserveExamStart(admin, userData.user.id, "sdashapi", body.requestId, {
+      mode, examination, year, subjects, allocations, durationSeconds,
+    });
+    if (reservation.response) return respond(reservation.response, reservation.status);
+    if (reservation.status !== 200 || !reservation.requestId) {
+      return respond({ ok: false, message: "Could not safely prepare this exam." }, reservation.status);
     }
 
     const providerType = examination === "JAMB" ? "utme" : examination === "NECO" ? "neco" : "wassce";
