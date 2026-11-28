@@ -260,31 +260,8 @@ Deno.serve(async (req: Request) => {
       questions.push(...normalized);
     }
 
-    const { data: sessionData, error: sessionError } = await admin.rpc(
-      "create_sdashapi_multi_subject_exam_session",
-      {
-        p_user_id: userData.user.id,
-        p_mode: mode,
-        p_examination: examination,
-        p_exam_year: year,
-        p_subjects: subjects,
-        p_subject_question_counts: allocations,
-        p_questions: questions,
-        p_duration_seconds: durationSeconds,
-      },
-    );
-
-    if (sessionError || !sessionData?.session_id) {
-      console.error("SdashAPI session creation failed:", sessionError);
-      return respond({
-        ok: false,
-        message: "Questions were fetched, but the exam session could not be saved.",
-      }, 500);
-    }
-
-    return respond({
+    const responseTemplate = {
       ok: true,
-      sessionId: sessionData.session_id,
       mode,
       examination,
       subjects,
@@ -301,7 +278,33 @@ Deno.serve(async (req: Request) => {
         image: q.image,
         topic: q.topic,
       })),
-    });
+    };
+
+    const { data: responsePayload, error: sessionError } = await admin.rpc(
+      "create_idempotent_sdashapi_exam_session",
+      {
+        p_user_id: userData.user.id,
+        p_request_id: reservation.requestId,
+        p_mode: mode,
+        p_examination: examination,
+        p_exam_year: year,
+        p_subjects: subjects,
+        p_subject_question_counts: allocations,
+        p_questions: questions,
+        p_duration_seconds: durationSeconds,
+        p_response_template: responseTemplate,
+      },
+    );
+
+    if (sessionError || !responsePayload?.sessionId) {
+      console.error("SdashAPI atomic session creation failed:", sessionError);
+      return respond({
+        ok: false,
+        message: "Questions were fetched, but the exam session could not be saved.",
+      }, 500);
+    }
+
+    return respond(responsePayload);
   } catch (error) {
     console.error("sdashapi-start error:", error);
     return respond({ ok: false, message: "An unexpected server error occurred." }, 500);
