@@ -194,8 +194,8 @@ const TakeExam = () => {
                 <div key={i} className={`p-2.5 rounded-lg border text-xs ${isCorrect ? "bg-[hsl(var(--success))]/5 border-[hsl(var(--success))]/20" : "bg-destructive/5 border-destructive/20"}`}>
                   {q.passage?.trim() && (
                     <div className="mb-2 rounded-lg bg-muted/60 p-3">
-                      <p className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">English Comprehension Passage</p>
-                      <p className="max-h-40 overflow-y-auto whitespace-pre-wrap text-xs leading-6">{q.passage}</p>
+                      <div className="mb-1 flex items-center justify-between gap-2"><p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">English Comprehension Passage</p><div className="flex shrink-0 items-center gap-1" aria-label="Passage text size controls"><button type="button" onClick={() => setPassageFontSize((size) => Math.max(14, size - 1))} disabled={passageFontSize <= 14} aria-label="Decrease passage text size" className="h-7 min-w-7 rounded-md border border-border px-1.5 text-[10px] font-semibold disabled:opacity-40">A−</button><button type="button" onClick={() => setPassageFontSize((size) => Math.min(22, size + 1))} disabled={passageFontSize >= 22} aria-label="Increase passage text size" className="h-7 min-w-7 rounded-md border border-border px-1.5 text-[10px] font-semibold disabled:opacity-40">A+</button></div></div>
+                      <p className="max-h-40 overflow-y-auto whitespace-pre-wrap leading-6" style={{ fontSize: `${passageFontSize}px` }}>{q.passage}</p>
                     </div>
                   )}
                   <p className="font-medium">{i + 1}. {q.question_text}</p>
