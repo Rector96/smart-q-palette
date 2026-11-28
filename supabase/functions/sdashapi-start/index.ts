@@ -9,6 +9,7 @@ const corsHeaders = {
 type ProviderQuestion = {
   id: number | string;
   question: string;
+  passage?: unknown;
   options?: unknown;
   option?: unknown;
   answer?: unknown;
@@ -22,6 +23,7 @@ type NormalizedQuestion = {
   id: string;
   subject: string;
   question: string;
+  passage: string | null;
   options: Record<string, string>;
   answer: string;
   solution: string | null;
@@ -70,6 +72,7 @@ function normalizeQuestions(source: unknown[], subject: string): NormalizedQuest
         id: String(q.id),
         subject,
         question: q.question.trim(),
+        passage: typeof q.passage === "string" ? q.passage.trim() || null : null,
         options,
         answer: String(q.answer ?? "").trim().toUpperCase(),
         solution: typeof q.solution === "string" ? q.solution : null,
@@ -284,6 +287,7 @@ Deno.serve(async (req: Request) => {
         position: index + 1,
         subject: q.subject,
         question: q.question,
+        passage: q.passage,
         options: q.options,
         image: q.image,
         topic: q.topic,
