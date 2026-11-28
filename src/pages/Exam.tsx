@@ -768,9 +768,9 @@ const Exam = () => {
               <motion.div ref={questionCardRef} data-tour="exam-question" className="exam-question-card scroll-mt-24" key={`${activeSubject}-${currentIndex}`} initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} transition={{ duration: 0.2 }} onAnimationComplete={() => questionCardRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}>
               {currentQuestion.passage && (
                 <Card className="mb-3 border-border/50">
-                  <CardContent className="p-4 max-h-[40vh] overflow-y-auto">
+                  <CardContent className="p-4 sm:p-5 max-h-[55vh] sm:max-h-[60vh] lg:max-h-[calc(100dvh-15rem)] overflow-y-auto overscroll-contain">
                     <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold mb-2">📖 Comprehension Passage</p>
-                    <p className="text-xs leading-relaxed whitespace-pre-wrap">{currentQuestion.passage}</p>
+                    <p className="text-sm sm:text-base leading-7 whitespace-pre-wrap">{currentQuestion.passage}</p>
                   </CardContent>
                 </Card>
               )}
