@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { completeExamStart, reserveExamStart } from "../_shared/exam-start-idempotency.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -86,6 +87,14 @@ Deno.serve(async (req: Request) => {
     if (!["JAMB", "WAEC", "NECO"].includes(examination)) return respond({ error: "Choose JAMB, WAEC or NECO." }, 400);
     if (examYear !== null && (!Number.isInteger(examYear) || examYear < 1900 || examYear > new Date().getFullYear())) return respond({ error: "Choose a valid examination year." }, 400);
     if (!["practice", "cbt", "mock", "revision"].includes(mode)) return respond({ error: "Invalid examination mode." }, 400);
+
+    const reservation = await reserveExamStart(admin, user.id, "local", requestBody.requestId, {
+      mode, subjects, examination, examYear, subjectQuestionCounts, allowedDurationSeconds, adaptive,
+    });
+    if (reservation.response) return respond(reservation.response, reservation.status);
+    if (reservation.status !== 200 || !reservation.requestId) {
+      return respond(reservation.response ?? { error: "Could not safely prepare this exam." }, reservation.status);
+    }
 
     const { data: profile, error: profileError } = await admin.from("profiles")
       .select("trial_count, is_subscribed").eq("user_id", user.id).single();
@@ -319,7 +328,12 @@ Deno.serve(async (req: Request) => {
       passage: item.question.passage, diagram_url: item.question.diagram_file, question_type: item.question.question_type,
       exam_hint: item.question.exam_hint,
     }));
-    return respond({ session: { ...session, allowed_duration_seconds: allowedDurationSeconds, subject_question_counts: subjectQuestionCounts }, questions });
+    const responsePayload = {
+      session: { ...session, allowed_duration_seconds: allowedDurationSeconds, subject_question_counts: subjectQuestionCounts },
+      questions,
+    };
+    await completeExamStart(admin, user.id, "local", reservation.requestId, session.id, responsePayload);
+    return respond(responsePayload);
   } catch (error) {
     console.error("cbt-start failed", error);
     return respond({ error: "Unable to start the exam right now." }, 500);
