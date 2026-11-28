@@ -5,6 +5,7 @@ begin;
 create or replace function public.create_idempotent_cbt_exam_session(
   p_user_id uuid,
   p_request_id uuid,
+  p_claim_token uuid,
   p_mode text,
   p_subjects text[],
   p_examination text,
@@ -33,7 +34,8 @@ begin
   for update;
 
   if not found or v_request.status <> 'preparing'
-     or v_request.lease_expires_at <= now() then
+     or v_request.lease_expires_at <= now()
+     or v_request.claim_token is distinct from p_claim_token then
     raise exception 'Exam-start reservation is not active' using errcode = '55000';
   end if;
 
@@ -53,16 +55,18 @@ begin
     'questions', p_response_questions
   );
 
-  perform public.complete_exam_start_request(
-    p_user_id, 'local', p_request_id, v_session_id, v_response
-  );
+  update public.exam_start_requests
+  set status = 'completed', session_id = v_session_id, response = v_response,
+      completed_at = now(), lease_expires_at = now(), claim_token = null,
+      last_error = null, updated_at = now()
+  where id = v_request.id;
 
   return v_response;
 end;
 $function$;
 
 revoke all on function public.create_idempotent_cbt_exam_session(
-  uuid, uuid, text, text[], text, integer, jsonb, jsonb, integer, jsonb
+  uuid, uuid, uuid, text, text[], text, integer, jsonb, jsonb, integer, jsonb
 ) from public, anon, authenticated;
 grant execute on function public.create_idempotent_cbt_exam_session(
   uuid, uuid, text, text[], text, integer, jsonb, jsonb, integer, jsonb
@@ -72,6 +76,7 @@ grant execute on function public.create_idempotent_cbt_exam_session(
 create or replace function public.create_idempotent_sdashapi_exam_session(
   p_user_id uuid,
   p_request_id uuid,
+  p_claim_token uuid,
   p_mode text,
   p_examination text,
   p_exam_year integer,
@@ -99,7 +104,8 @@ begin
   for update;
 
   if not found or v_request.status <> 'preparing'
-     or v_request.lease_expires_at <= now() then
+     or v_request.lease_expires_at <= now()
+     or v_request.claim_token is distinct from p_claim_token then
     raise exception 'Exam-start reservation is not active' using errcode = '55000';
   end if;
 
@@ -121,16 +127,18 @@ begin
     true
   );
 
-  perform public.complete_exam_start_request(
-    p_user_id, 'sdashapi', p_request_id, v_session_id, v_response
-  );
+  update public.exam_start_requests
+  set status = 'completed', session_id = v_session_id, response = v_response,
+      completed_at = now(), lease_expires_at = now(), claim_token = null,
+      last_error = null, updated_at = now()
+  where id = v_request.id;
 
   return v_response;
 end;
 $function$;
 
 revoke all on function public.create_idempotent_sdashapi_exam_session(
-  uuid, uuid, text, text, integer, text[], jsonb, jsonb, integer, jsonb
+  uuid, uuid, uuid, text, text, integer, text[], jsonb, jsonb, integer, jsonb
 ) from public, anon, authenticated;
 grant execute on function public.create_idempotent_sdashapi_exam_session(
   uuid, uuid, text, text, integer, text[], jsonb, jsonb, integer, jsonb
