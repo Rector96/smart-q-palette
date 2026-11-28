@@ -10,7 +10,7 @@ const AppLayout = ({ children }: { children: React.ReactNode }) => {
   return (
     <div className="min-h-[100dvh] overflow-x-clip bg-background">
       <div className="flex min-h-[100dvh]">
-        <DesktopSidebar />
+        {!isExamPage && <DesktopSidebar />}
         <div className={cn("min-w-0 min-h-[100dvh] flex-1 lg:pb-0", isExamPage ? "pb-0" : "pb-[calc(5.25rem+env(safe-area-inset-bottom,0px))]")}>
           {children}
         </div>
