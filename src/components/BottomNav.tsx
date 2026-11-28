@@ -21,8 +21,6 @@ const BottomNav = () => {
   const { isAdmin } = useAdmin();
   const navItems = isAdmin ? [...NAV_ITEMS, { path: "/admin", label: "Admin", icon: Shield }] : NAV_ITEMS;
 
-  if (location.pathname === "/exam") return null;
-
   useEffect(() => {
     lastScrollY.current = window.scrollY;
     const handleScroll = () => {
@@ -36,6 +34,8 @@ const BottomNav = () => {
     window.addEventListener("scroll", handleScroll, { passive: true, capture: true });
     return () => window.removeEventListener("scroll", handleScroll, true);
   }, []);
+
+  if (location.pathname === "/exam") return null;
 
   const isActive = (path: string) => {
     if (path === "/dashboard") return location.pathname === "/dashboard";
