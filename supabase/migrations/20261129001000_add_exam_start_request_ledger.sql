@@ -211,4 +211,66 @@ grant execute on function public.complete_exam_start_request(uuid, text, uuid, u
 grant execute on function public.fail_exam_start_request(uuid, text, uuid, text)
   to service_role;
 
+
+-- Fenced reservation API: every reclaimed lease receives a fresh ownership token.
+alter table public.exam_start_requests
+  add column if not exists claim_token uuid;
+
+create or replace function public.reserve_exam_start_request_v2(
+  p_user_id uuid, p_provider text, p_request_id uuid,
+  p_request_fingerprint text, p_claim_token uuid, p_lease_seconds integer default 180
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_request public.exam_start_requests%rowtype;
+begin
+  if p_user_id is null or p_request_id is null or p_claim_token is null
+     or p_provider not in ('local', 'sdashapi')
+     or p_request_fingerprint is null
+     or length(p_request_fingerprint) not between 32 and 128
+     or p_lease_seconds not between 30 and 600 then
+    raise exception 'Invalid exam-start reservation' using errcode = '22023';
+  end if;
+
+  insert into public.exam_start_requests (
+    user_id, provider, request_id, request_fingerprint, lease_expires_at, claim_token
+  ) values (
+    p_user_id, p_provider, p_request_id, p_request_fingerprint,
+    now() + make_interval(secs => p_lease_seconds), p_claim_token
+  ) on conflict (user_id, provider, request_id) do nothing;
+
+  select * into v_request from public.exam_start_requests
+  where user_id = p_user_id and provider = p_provider and request_id = p_request_id
+  for update;
+
+  if v_request.request_fingerprint <> p_request_fingerprint then
+    return jsonb_build_object('status', 'conflict');
+  end if;
+  if v_request.status = 'completed' then
+    return jsonb_build_object('status', 'completed', 'session_id', v_request.session_id,
+      'response', v_request.response);
+  end if;
+  if v_request.status = 'preparing' and v_request.lease_expires_at > now() then
+    return jsonb_build_object('status', 'in_progress');
+  end if;
+
+  update public.exam_start_requests
+  set status = 'preparing', lease_expires_at = now() + make_interval(secs => p_lease_seconds),
+      claim_token = p_claim_token, session_id = null, response = null,
+      last_error = null, completed_at = null, updated_at = now()
+  where id = v_request.id;
+
+  return jsonb_build_object('status', 'claimed', 'claim_token', p_claim_token);
+end;
+$function$;
+
+revoke all on function public.reserve_exam_start_request_v2(uuid, text, uuid, text, uuid, integer)
+  from public, anon, authenticated;
+grant execute on function public.reserve_exam_start_request_v2(uuid, text, uuid, text, uuid, integer)
+  to service_role;
+
 commit;
