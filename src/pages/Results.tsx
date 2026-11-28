@@ -86,10 +86,12 @@ const Results = () => {
   const [loadError, setLoadError] = useState("");
   const [sharing, setSharing] = useState(false);
   const [isSdashApiResult, setIsSdashApiResult] = useState(false);
+  const [sessionStatus, setSessionStatus] = useState("");
 
   useEffect(() => {
     setSession(null);
     setIsSdashApiResult(false);
+    setSessionStatus("");
     setHistory([]);
     setHistoryLoadError("");
     setTopicBreakdown({});
@@ -136,6 +138,7 @@ const Results = () => {
           }
 
           setIsSdashApiResult(true);
+          setSessionStatus(String(providerResult.status || ""));
           const normalizedSession = {
             id: providerResult.session_id,
             user_id: user.id,
@@ -437,7 +440,7 @@ const Results = () => {
                 ? "Strong work. Keep building on what you know."
                 : "Review the explanations below and try again."}
           </p>
-          <p className="cbt-results-scoreline">Score: <strong>{roundedScore}%</strong> <span>·</span> Unanswered: <strong>{unansweredAnswers}/{totalQuestions}</strong></p>
+          <p className="cbt-results-scoreline">Score: <strong>{roundedScore}%</strong> <span>·</span> Unanswered: <strong>{unansweredAnswers}/{totalQuestions}</strong>{sessionStatus.toLowerCase() === "expired" && <> <span>·</span> <strong>Time expired — submitted automatically</strong></>}</p>
         </div>
         <div className="cbt-results-actions">
           <Button type="button" className="cbt-results-retry" onClick={() => navigate("/select-subjects?mode=practice")}>
