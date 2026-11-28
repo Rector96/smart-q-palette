@@ -95,6 +95,7 @@ const Results = () => {
     setSession(null);
     setIsSdashApiResult(false);
     setSessionStatus("");
+    setResultsPassageFontSize(16);
     setHistory([]);
     setHistoryLoadError("");
     setTopicBreakdown({});
