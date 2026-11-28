@@ -83,6 +83,7 @@ const Exam = () => {
   const timerRef = useRef<ReturnType<typeof window.setInterval> | null>(null);
   const deadlineRef = useRef<number | null>(null);
   const answersRef = useRef<Record<string, string>>({});
+  const practiceFeedbackPendingRef = useRef<Set<string>>(new Set());
   const submitRef = useRef<() => Promise<void>>(async () => {});
   const submittingRef = useRef(false);
   const startTimeRef = useState<number>(Date.now());
@@ -235,6 +236,7 @@ const Exam = () => {
 
   const selectAnswer = (questionId: string, label: string) => {
     if (showResult && isPractice) return;
+    if (isPractice && useSdashApi && practiceFeedbackPendingRef.current.has(questionId)) return;
     // Allow deselection by clicking same option
     if (answers[questionId] === label && !(isPractice && useSdashApi)) {
       setAnswers((prev) => {
@@ -247,6 +249,7 @@ const Exam = () => {
     // Allow changing answer freely
     setAnswers((prev) => ({ ...prev, [questionId]: label }));
     if (isPractice && useSdashApi) {
+      practiceFeedbackPendingRef.current.add(questionId);
       const position = Number(questionId.replace("sdashapi:", ""));
       void supabase.functions.invoke("sdashapi-practice-feedback", {
         body: { sessionId, position, selectedAnswer: label },
@@ -260,6 +263,11 @@ const Exam = () => {
           ? { ...question, correct_answer: data.feedback.correct_answer, explanation: data.feedback.solution || null }
           : question));
         setShowResult(true);
+      }).catch(() => {
+        toast({ title: "Answer saved", description: "Explanation could not be loaded. You can continue practising." });
+        setShowResult(true);
+      }).finally(() => {
+        practiceFeedbackPendingRef.current.delete(questionId);
       });
     } else if (isPractice) {
       setShowResult(true);
