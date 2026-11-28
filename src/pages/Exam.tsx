@@ -173,7 +173,7 @@ const Exam = () => {
       return;
     }
     const preparedQuestions: QuestionWithShuffledOptions[] = useSdashApi
-      ? data.questions.map((question: { position: number; subject: string; question: string; options: Record<string, string>; image?: string | null }) => ({
+      ? data.questions.map((question: { position: number; subject: string; question: string; passage?: string | null; options: Record<string, string>; image?: string | null }) => ({
           id: `sdashapi:${question.position}`,
           subject: question.subject,
           topic: "Past Questions",
@@ -182,7 +182,7 @@ const Exam = () => {
           question_text: question.question,
           options: Object.entries(question.options || {}).map(([label, text]) => ({ label, text, originalLabel: label })),
           explanation: null,
-          passage: null,
+          passage: question.passage || null,
           diagram_url: question.image || null,
           question_type: "objective",
           exam_hint: null,
