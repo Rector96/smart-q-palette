@@ -417,12 +417,8 @@ const Exam = () => {
   };
 
   const confirmAndSubmit = () => {
-    // Check if user has answered at least one question
-    const answeredCount = Object.keys(answers).length;
-    if (answeredCount === 0) {
-      toast({ title: "No answers selected", description: "Please answer at least one question before submitting.", variant: "destructive" });
-      return;
-    }
+    // Allow submission even when every question is blank; the confirmation
+    // dialog shows the unanswered count before the student confirms.
     setShowConfirmSubmit(true);
   };
 
