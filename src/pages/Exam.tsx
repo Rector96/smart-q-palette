@@ -324,15 +324,21 @@ const Exam = () => {
 
   useEffect(() => {
     if (!sessionId || draftRestoredSessionRef.current !== sessionId || !draftStorageKeyRef.current || submissionComplete) return;
+    const now = Date.now();
+    const activeTiming = activeQuestionTimingRef.current;
+    const savedQuestionTimes = { ...questionTimeSpentRef.current };
+    if (activeTiming.id) {
+      savedQuestionTimes[activeTiming.id] = (savedQuestionTimes[activeTiming.id] || 0) + Math.max(0, now - activeTiming.startedAt);
+    }
     const draft = {
       sessionId,
       answers,
       flagged: [...flagged],
       currentIndex,
       activeSubject,
-      questionTimeSpent: questionTimeSpentRef.current,
+      questionTimeSpent: savedQuestionTimes,
       deadline: deadlineRef.current,
-      savedAt: Date.now(),
+      savedAt: now,
     };
     try {
       localStorage.setItem(draftStorageKeyRef.current, JSON.stringify(draft));
