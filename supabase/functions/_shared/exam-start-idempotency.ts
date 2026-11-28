@@ -19,11 +19,13 @@ export async function reserveExamStart(
   const canonical = JSON.stringify(sortValue(configuration));
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(canonical));
   const fingerprint = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
-  const { data, error } = await admin.rpc("reserve_exam_start_request", {
+  const claimToken = crypto.randomUUID();
+  const { data, error } = await admin.rpc("reserve_exam_start_request_v2", {
     p_user_id: userId,
     p_provider: provider,
     p_request_id: requestId,
     p_request_fingerprint: fingerprint,
+    p_claim_token: claimToken,
     p_lease_seconds: 180,
   });
   if (error || !data || typeof data.status !== "string") {
@@ -42,7 +44,7 @@ export async function reserveExamStart(
   if (data.status !== "claimed") {
     return { response: { ok: false, message: "Could not safely prepare this exam. Please try again." }, status: 500 };
   }
-  return { requestId, fingerprint, status: 200 };
+  return { requestId, claimToken, fingerprint, status: 200 };
 }
 
 export async function completeExamStart(
