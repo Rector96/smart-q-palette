@@ -21,6 +21,8 @@ const BottomNav = () => {
   const { isAdmin } = useAdmin();
   const navItems = isAdmin ? [...NAV_ITEMS, { path: "/admin", label: "Admin", icon: Shield }] : NAV_ITEMS;
 
+  if (location.pathname === "/exam") return null;
+
   useEffect(() => {
     lastScrollY.current = window.scrollY;
     const handleScroll = () => {
