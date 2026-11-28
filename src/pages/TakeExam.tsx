@@ -13,6 +13,7 @@ import { useToast } from "@/hooks/use-toast";
 
 interface ExamQuestion {
   question_text: string;
+  passage?: string | null;
   option_a: string;
   option_b: string;
   option_c: string;
@@ -33,7 +34,8 @@ const isExamQuestion = (value: unknown): value is ExamQuestion => {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
   const question = value as Record<string, unknown>;
   return ["question_text", "option_a", "option_b", "option_c", "option_d", "correct_answer"]
-    .every((key) => typeof question[key] === "string");
+    .every((key) => typeof question[key] === "string") &&
+    (question.passage === undefined || question.passage === null || typeof question.passage === "string");
 };
 
 const TakeExam = () => {
@@ -274,7 +276,17 @@ const TakeExam = () => {
 
       <main className="flex-1 max-w-3xl mx-auto px-4 py-5 w-full">
         <p className="text-[10px] text-muted-foreground mb-2">Question {currentIdx + 1} of {exam.questions.length}</p>
-        <p className="text-sm font-medium mb-4">{q.question_text}</p>
+        {q.passage?.trim() && (
+          <Card className="mb-5 border-border/60">
+            <CardContent className="p-4 sm:p-5">
+              <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">English Comprehension Passage</p>
+              <div className="max-h-[55vh] sm:max-h-[60vh] lg:max-h-[calc(100dvh-17rem)] overflow-y-auto overscroll-contain pr-1">
+                <p className="whitespace-pre-wrap text-sm leading-7 sm:text-base">{q.passage}</p>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+        <p className="text-base font-semibold leading-7 mb-4">{q.question_text}</p>
 
         <div className="space-y-2">
           {(["A", "B", "C", "D"] as const).map(label => {
