@@ -452,7 +452,7 @@ const Exam = () => {
           selected_answer: answersRef.current[q.id] || "X",
           time_spent_seconds: Math.floor((questionTimeSpentRef.current[q.id] || 0) / 1000),
         }));
-    let submitData: { ok?: boolean; result?: unknown } | null = null;
+    let submitData: { ok?: boolean; result?: unknown; error?: string; message?: string } | null = null;
     let submitError: unknown = null;
     try {
       const response = useSdashApi
@@ -475,7 +475,7 @@ const Exam = () => {
       setSubmitting(false);
       toast({
         title: "Submission not completed",
-        description: submitData?.error || submitData?.message || submitError?.message || "Please try submitting again.",
+        description: submitData?.error || submitData?.message || (submitError instanceof Error ? submitError.message : "Please try submitting again."),
         variant: "destructive",
       });
       return;
