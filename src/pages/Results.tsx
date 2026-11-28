@@ -47,7 +47,9 @@ type ResultQuestion = Pick<
   | "explanation"
   | "diagram_file"
   | "diagram_url"
->;
+> & {
+  passage?: string | null;
+};
 type HistoryRow = Pick<
   Database["public"]["Tables"]["user_history"]["Row"],
   "id" | "question_id" | "selected_answer" | "is_correct" | "session_id"
@@ -161,7 +163,7 @@ const Results = () => {
           if (referralProfile?.referral_code) setReferralCode(referralProfile.referral_code);
 
           const providerHistory: HistoryRow[] = providerResult.questions.map((question: {
-            position: number; subject: string; topic?: string | null; question: string; options: Record<string, string>;
+            position: number; subject: string; topic?: string | null; question: string; passage?: string | null; options: Record<string, string>;
             image?: string | null; selected_answer?: string | null; correct_answer: string;
             is_correct?: boolean | null; solution?: string | null;
           }) => {
@@ -172,6 +174,7 @@ const Results = () => {
               subject: question.subject,
               topic: question.topic?.trim() || "Unknown",
               question_text: question.question,
+              passage: question.passage || null,
               option_a: options.A || null,
               option_b: options.B || null,
               option_c: options.C || null,
@@ -596,6 +599,7 @@ const Results = () => {
                 return (
                   <article className="cbt-results-answer-card" key={answer.id}>
                     <h3>Question {index + 1}</h3>
+                    {question?.passage?.trim() && <section aria-label="English comprehension passage" className="mb-4 max-h-[45vh] overflow-y-auto overscroll-contain rounded-xl border border-primary/15 bg-muted/30 p-4 text-sm leading-7 sm:max-h-[50vh] sm:text-base"><p className="mb-2 text-xs font-bold uppercase tracking-wider text-primary">English Comprehension Passage</p><p className="whitespace-pre-wrap">{question.passage}</p></section>}
                     <p className="cbt-results-question-text">{question?.question_text || "Question text unavailable."}</p>
                     {(question?.diagram_file || question?.diagram_url) && (
                       <img
