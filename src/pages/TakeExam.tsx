@@ -49,6 +49,7 @@ const TakeExam = () => {
   const [currentIdx, setCurrentIdx] = useState(0);
   const [answers, setAnswers] = useState<Record<number, string>>({});
   const [timeLeft, setTimeLeft] = useState(0);
+  const [passageFontSize, setPassageFontSize] = useState(16);
   const [submitted, setSubmitted] = useState(false);
   const [score, setScore] = useState(0);
   const [review, setReview] = useState<Array<{ passage?: string | null; question_text: string; selected_answer: string | null; correct_answer: string }>>([]);
@@ -283,9 +284,15 @@ const TakeExam = () => {
         {q.passage?.trim() && (
           <Card className="mb-5 border-border/60">
             <CardContent className="p-4 sm:p-5">
-              <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">English Comprehension Passage</p>
+              <div className="mb-3 flex items-center justify-between gap-3">
+                <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">English Comprehension Passage</p>
+                <div className="flex shrink-0 items-center gap-1" aria-label="Passage text size controls">
+                  <button type="button" onClick={() => setPassageFontSize((size) => Math.max(14, size - 1))} disabled={passageFontSize <= 14} aria-label="Decrease passage text size" className="h-8 min-w-8 rounded-lg border border-border px-2 text-xs font-semibold disabled:opacity-40">A−</button>
+                  <button type="button" onClick={() => setPassageFontSize((size) => Math.min(22, size + 1))} disabled={passageFontSize >= 22} aria-label="Increase passage text size" className="h-8 min-w-8 rounded-lg border border-border px-2 text-xs font-semibold disabled:opacity-40">A+</button>
+                </div>
+              </div>
               <div className="max-h-[55vh] sm:max-h-[60vh] lg:max-h-[calc(100dvh-17rem)] overflow-y-auto overscroll-contain pr-1">
-                <p className="whitespace-pre-wrap text-sm leading-7 sm:text-base">{q.passage}</p>
+                <p className="whitespace-pre-wrap leading-7" style={{ fontSize: `${passageFontSize}px` }}>{q.passage}</p>
               </div>
             </CardContent>
           </Card>
