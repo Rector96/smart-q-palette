@@ -230,6 +230,8 @@ const Exam = () => {
   }, [isTimed, loading, trialBlocked, sessionId]);
 
   const currentQuestion = hasMultipleSubjects ? displayedQuestions[currentIndex] : questions[currentIndex];
+  const activeQuestionIdRef = useRef<string | null>(null);
+  activeQuestionIdRef.current = currentQuestion?.id ?? null;
   const navigatorQuestions = hasMultipleSubjects ? displayedQuestions : questions;
   const totalQuestions = navigatorQuestions.length;
   const answeredCount = navigatorQuestions.filter((question) => answers[question.id]).length;
@@ -262,10 +264,10 @@ const Exam = () => {
         setQuestions((current) => current.map((question) => question.id === questionId
           ? { ...question, correct_answer: data.feedback.correct_answer, explanation: data.feedback.solution || null }
           : question));
-        setShowResult(true);
+        if (activeQuestionIdRef.current === questionId) setShowResult(true);
       }).catch(() => {
         toast({ title: "Answer saved", description: "Explanation could not be loaded. You can continue practising." });
-        setShowResult(true);
+        if (activeQuestionIdRef.current === questionId) setShowResult(true);
       }).finally(() => {
         practiceFeedbackPendingRef.current.delete(questionId);
       });
