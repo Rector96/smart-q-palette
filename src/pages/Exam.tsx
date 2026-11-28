@@ -170,6 +170,7 @@ const Exam = () => {
           toast({ title: "Unable to start exam", description: message, variant: "destructive" });
         }
         setQuestions([]);
+        setInstructionsAccepted(false);
         return;
       }
       const preparedQuestions: QuestionWithShuffledOptions[] = useSdashApi
@@ -202,6 +203,7 @@ const Exam = () => {
     } catch (error) {
       console.error("Unable to start exam request:", error);
       setQuestions([]);
+      setInstructionsAccepted(false);
       toast({
         title: "Connection problem",
         description: "We could not reach the exam service. Check your connection and try again.",
