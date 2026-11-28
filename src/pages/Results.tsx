@@ -119,9 +119,9 @@ const Results = () => {
         ]);
 
         if (!active) return;
-        if (sessionError) {
-          // SdashAPI sessions live in their own protected tables. Fall back to
-          // the provider result endpoint while keeping this same Results screen.
+        if (sessionError?.code === "PGRST116") {
+          // SdashAPI sessions live in their own protected tables. Fall back only
+          // when the local session row is absent, not for network or permission errors.
           const { data: providerData, error: providerError } = await supabase.functions.invoke(
             "sdashapi-result",
             { body: { sessionId } },
@@ -189,6 +189,14 @@ const Results = () => {
             } as HistoryRow;
           });
           setHistory(providerHistory);
+          const providerBreakdown: Record<string, { correct: number; total: number }> = {};
+          providerHistory.forEach((answer) => {
+            const topic = answer.questions?.topic || "Unknown";
+            if (!providerBreakdown[topic]) providerBreakdown[topic] = { correct: 0, total: 0 };
+            providerBreakdown[topic].total += 1;
+            if (answer.is_correct) providerBreakdown[topic].correct += 1;
+          });
+          setTopicBreakdown(providerBreakdown);
           setHistoryLoadError("");
           return;
         }
