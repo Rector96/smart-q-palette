@@ -1,4 +1,4 @@
--- Atomic exam-start completion: create the session and persist its recovery
+-- Atomic exam-start completion: create the session and persist the recovery
 -- response in the same PostgreSQL transaction.
 begin;
 
@@ -73,9 +73,8 @@ revoke all on function public.create_idempotent_cbt_exam_session(
   uuid, uuid, uuid, text, text[], text, integer, jsonb, jsonb, integer, jsonb
 ) from public, anon, authenticated;
 grant execute on function public.create_idempotent_cbt_exam_session(
-  uuid, uuid, text, text[], text, integer, jsonb, jsonb, integer, jsonb
+  uuid, uuid, uuid, text, text[], text, integer, jsonb, jsonb, integer, jsonb
 ) to service_role;
-
 
 create or replace function public.create_idempotent_sdashapi_exam_session(
   p_user_id uuid,
@@ -145,7 +144,7 @@ revoke all on function public.create_idempotent_sdashapi_exam_session(
   uuid, uuid, uuid, text, text, integer, text[], jsonb, jsonb, integer, jsonb
 ) from public, anon, authenticated;
 grant execute on function public.create_idempotent_sdashapi_exam_session(
-  uuid, uuid, text, text, integer, text[], jsonb, jsonb, integer, jsonb
+  uuid, uuid, uuid, text, text, integer, text[], jsonb, jsonb, integer, jsonb
 ) to service_role;
 
 commit;
