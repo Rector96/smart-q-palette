@@ -45,6 +45,10 @@ begin
   );
 
   if v_created ? 'error' then
+    update public.exam_start_requests
+    set status = 'failed', lease_expires_at = now(), claim_token = null,
+        last_error = left(v_created->>'error', 500), updated_at = now()
+    where id = v_request.id;
     return v_created;
   end if;
 
