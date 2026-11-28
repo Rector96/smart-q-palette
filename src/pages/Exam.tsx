@@ -452,8 +452,8 @@ const Exam = () => {
           selected_answer: answersRef.current[q.id] || "X",
           time_spent_seconds: Math.floor((questionTimeSpentRef.current[q.id] || 0) / 1000),
         }));
-    let submitData: any = null;
-    let submitError: any = null;
+    let submitData: { ok?: boolean; result?: unknown } | null = null;
+    let submitError: unknown = null;
     try {
       const response = useSdashApi
         ? await supabase.functions.invoke("sdashapi-submit", { body: { sessionId, answers: submission } })
