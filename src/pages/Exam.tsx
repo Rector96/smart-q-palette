@@ -189,7 +189,9 @@ const Exam = () => {
           exam_hint: null,
         }))
       : data.questions as QuestionWithShuffledOptions[];
-    questionTimeSpentRef.current = {};\n    activeQuestionTimingRef.current = { id: null, startedAt: Date.now() };\n    setQuestions(preparedQuestions);
+    questionTimeSpentRef.current = {};
+    activeQuestionTimingRef.current = { id: null, startedAt: Date.now() };
+    setQuestions(preparedQuestions);
     setSessionId(startedSessionId);
     const serverStartedAt = !useSdashApi && data.session?.started_at ? new Date(data.session.started_at).getTime() : Date.now();
     const savedDurationSeconds = useSdashApi ? Number(data.durationSeconds) : (Number(data.session?.allowed_duration_seconds) || customDuration);
