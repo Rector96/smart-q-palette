@@ -89,6 +89,8 @@ const Exam = () => {
   const submittingRef = useRef(false);
   const startRequestPendingRef = useRef(false);
   const startRequestStorageKeyRef = useRef<string | null>(null);
+  const draftStorageKeyRef = useRef<string | null>(null);
+  const draftRestoredSessionRef = useRef<string | null>(null);
   const startTimeRef = useState<number>(Date.now());
   const questionStartRef = useState<number>(Date.now());
   const feedbackRef = useRef<HTMLParagraphElement | null>(null);
@@ -146,6 +148,8 @@ const Exam = () => {
     });
     const startStorageKey = `rockcbt:exam-start:${user.id}:${startProvider}:${startConfiguration}`;
     startRequestStorageKeyRef.current = startStorageKey;
+    const draftStorageKey = `${startStorageKey}:draft`;
+    draftStorageKeyRef.current = draftStorageKey;
     let requestId = localStorage.getItem(startStorageKey);
     if (!requestId) {
       requestId = crypto.randomUUID();
@@ -204,13 +208,42 @@ const Exam = () => {
             exam_hint: null,
           }))
         : responseData.questions as QuestionWithShuffledOptions[];
-      questionTimeSpentRef.current = {};
+      let restoredDraft: { sessionId?: string; answers?: Record<string, string>; flagged?: string[]; currentIndex?: number; activeSubject?: string; questionTimeSpent?: Record<string, number>; deadline?: number } | null = null;
+      try {
+        const rawDraft = localStorage.getItem(draftStorageKey);
+        const parsed = rawDraft ? JSON.parse(rawDraft) : null;
+        if (parsed && parsed.sessionId === startedSessionId && typeof parsed === "object") restoredDraft = parsed;
+      } catch {
+        localStorage.removeItem(draftStorageKey);
+      }
+      questionTimeSpentRef.current = restoredDraft?.questionTimeSpent && typeof restoredDraft.questionTimeSpent === "object"
+        ? Object.fromEntries(Object.entries(restoredDraft.questionTimeSpent).filter(([, value]) => Number.isFinite(value) && Number(value) >= 0).map(([key, value]) => [key, Number(value)]))
+        : {};
       activeQuestionTimingRef.current = { id: null, startedAt: Date.now() };
       setQuestions(preparedQuestions);
+      if (restoredDraft) {
+        const validIds = new Set(preparedQuestions.map((question) => question.id));
+        const restoredAnswers = Object.fromEntries(Object.entries(restoredDraft.answers || {}).filter(([id, value]) => validIds.has(id) && typeof value === "string"));
+        setAnswers(restoredAnswers);
+        answersRef.current = restoredAnswers;
+        setFlagged(new Set((restoredDraft.flagged || []).filter((id) => validIds.has(id))));
+        setCurrentIndex(Number.isInteger(restoredDraft.currentIndex) ? Math.max(0, Math.min(Number(restoredDraft.currentIndex), preparedQuestions.length - 1)) : 0);
+        if (restoredDraft.activeSubject && subjects.includes(restoredDraft.activeSubject)) setActiveSubject(restoredDraft.activeSubject);
+        draftRestoredSessionRef.current = startedSessionId;
+      } else {
+        setAnswers({});
+        answersRef.current = {};
+        setFlagged(new Set());
+        setCurrentIndex(0);
+        setActiveSubject(subjects[0] || "");
+        draftRestoredSessionRef.current = startedSessionId;
+      }
       setSessionId(startedSessionId);
       const serverStartedAt = !useSdashApi && responseData.session?.started_at ? new Date(responseData.session.started_at).getTime() : Date.now();
       const savedDurationSeconds = useSdashApi ? Number(responseData.durationSeconds) : (Number(responseData.session?.allowed_duration_seconds) || customDuration);
-      deadlineRef.current = serverStartedAt + savedDurationSeconds * 1000;
+      deadlineRef.current = restoredDraft?.deadline && Number.isFinite(restoredDraft.deadline)
+        ? Number(restoredDraft.deadline)
+        : serverStartedAt + savedDurationSeconds * 1000;
       oneMinuteWarningShownRef.current = false;
       setTimeLeft(Math.max(0, Math.ceil((deadlineRef.current - Date.now()) / 1000)));
       startTimeRef[1](Date.now());
@@ -288,6 +321,25 @@ const Exam = () => {
     activeQuestionTimingRef.current = { id: currentQuestion?.id ?? null, startedAt: now };
   }, [currentQuestion?.id]);
   activeQuestionIdRef.current = currentQuestion?.id ?? null;
+
+  useEffect(() => {
+    if (!sessionId || draftRestoredSessionRef.current !== sessionId || !draftStorageKeyRef.current || submissionComplete) return;
+    const draft = {
+      sessionId,
+      answers,
+      flagged: [...flagged],
+      currentIndex,
+      activeSubject,
+      questionTimeSpent: questionTimeSpentRef.current,
+      deadline: deadlineRef.current,
+      savedAt: Date.now(),
+    };
+    try {
+      localStorage.setItem(draftStorageKeyRef.current, JSON.stringify(draft));
+    } catch (error) {
+      console.warn("Could not save the exam recovery draft:", error);
+    }
+  }, [sessionId, answers, flagged, currentIndex, activeSubject, currentQuestion?.id, submissionComplete]);
   const navigatorQuestions = hasMultipleSubjects ? displayedQuestions : questions;
   const totalQuestions = navigatorQuestions.length;
   const answeredCount = navigatorQuestions.filter((question) => answers[question.id]).length;
@@ -512,6 +564,7 @@ const Exam = () => {
       if (/already been submitted/i.test(submissionMessage)) {
         setSubmissionComplete(true);
         if (startRequestStorageKeyRef.current) localStorage.removeItem(startRequestStorageKeyRef.current);
+        if (draftStorageKeyRef.current) localStorage.removeItem(draftStorageKeyRef.current);
         navigate(`/results/${sessionId}`);
         return;
       }
@@ -526,6 +579,7 @@ const Exam = () => {
     }
     setSubmissionComplete(true);
     if (startRequestStorageKeyRef.current) localStorage.removeItem(startRequestStorageKeyRef.current);
+        if (draftStorageKeyRef.current) localStorage.removeItem(draftStorageKeyRef.current);
 
     // Send the first-exam email in the background so it cannot block results.
     void (async () => {
