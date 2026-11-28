@@ -11,7 +11,12 @@ export async function reserveExamStart(
       !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestId)) {
     return { response: { ok: false, message: "Invalid exam request ID." }, status: 400 };
   }
-  const canonical = JSON.stringify(configuration, Object.keys(configuration).sort());
+  const sortValue = (value: unknown): unknown => Array.isArray(value)
+    ? value.map(sortValue)
+    : value && typeof value === "object"
+      ? Object.fromEntries(Object.entries(value as Record<string, unknown>).sort(([a], [b]) => a.localeCompare(b)).map(([key, nested]) => [key, sortValue(nested)]))
+      : value;
+  const canonical = JSON.stringify(sortValue(configuration));
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(canonical));
   const fingerprint = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
   const { data, error } = await admin.rpc("reserve_exam_start_request", {
