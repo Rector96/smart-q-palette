@@ -1,5 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { completeExamStart, reserveExamStart } from "../_shared/exam-start-idempotency.ts";
+import { reserveExamStart } from "../_shared/exam-start-idempotency.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
