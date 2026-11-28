@@ -452,9 +452,24 @@ const Exam = () => {
           selected_answer: answersRef.current[q.id] || "X",
           time_spent_seconds: Math.floor((questionTimeSpentRef.current[q.id] || 0) / 1000),
         }));
-    const { data: submitData, error: submitError } = useSdashApi
-      ? await supabase.functions.invoke("sdashapi-submit", { body: { sessionId, answers: submission } })
-      : await supabase.functions.invoke("cbt-submit", { body: { session_id: sessionId, answers: submission } });
+    let submitData: any = null;
+    let submitError: any = null;
+    try {
+      const response = useSdashApi
+        ? await supabase.functions.invoke("sdashapi-submit", { body: { sessionId, answers: submission } })
+        : await supabase.functions.invoke("cbt-submit", { body: { session_id: sessionId, answers: submission } });
+      submitData = response.data;
+      submitError = response.error;
+    } catch (error) {
+      submittingRef.current = false;
+      setSubmitting(false);
+      toast({
+        title: "Submission not completed",
+        description: error instanceof Error ? error.message : "A network error interrupted submission. Please try again.",
+        variant: "destructive",
+      });
+      return;
+    }
     if (submitError || (useSdashApi ? !submitData?.ok : !submitData?.result)) {
       submittingRef.current = false;
       setSubmitting(false);
