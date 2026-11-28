@@ -652,6 +652,7 @@ const Results = () => {
               onRematch={() => undefined}
               onCreateAnother={() => navigate("/select-subjects?mode=practice")}
               onDashboard={() => navigate("/dashboard")}
+              sharingEnabled={!isSdashApiResult}
             />
           </div>
         </div>
