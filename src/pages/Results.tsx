@@ -410,6 +410,7 @@ const Results = () => {
     : Math.max(0, totalQuestions - correctAnswers);
   const durationMinutes = Math.floor((Number(session.duration_seconds) || 0) / 60);
   const allowedDurationMinutes = Math.ceil((Number(session.allowed_duration_seconds) || 3600) / 60);
+  const isUntimedPractice = ["practice", "revision"].includes(String(session.mode || "").toLowerCase());
   const subjectBreakdown = history.reduce<Record<string, { correct: number; total: number }>>((result, answer) => {
     const subject = answer.questions?.subject || "Unknown subject";
     if (!result[subject]) result[subject] = { correct: 0, total: 0 };
@@ -489,10 +490,12 @@ const Results = () => {
               <Clock aria-hidden="true" />
               <span>Time used: {durationMinutes} min</span>
             </div>
+            {!isUntimedPractice && (
             <div className="cbt-results-stat cbt-results-stat-time">
               <Clock aria-hidden="true" />
               <span>Time allowed: {allowedDurationMinutes} min</span>
             </div>
+            )}
           </section>
 
           {Object.keys(subjectBreakdown).length > 1 && (
