@@ -360,7 +360,7 @@ const SelectSubjects = () => {
                 {selected.map((subject) => (
                   <div key={subject} className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 pb-3 last:border-0 last:pb-0">
                     <Label htmlFor={`question-count-${subject}`} className="text-sm font-medium">{getSubjectLabel(subject)}</Label>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center justify-end gap-2">
                       {[10, 20, 40, maxQuestionsPerSubject].map((preset) => (
                         <Button key={preset} type="button" size="sm" variant={Number(questionCounts[subject]) === preset ? "default" : "outline"} className="h-8 px-2 text-xs" onClick={() => setQuestionCounts((current) => ({ ...current, [subject]: String(preset) }))}>{preset}</Button>
                       ))}
