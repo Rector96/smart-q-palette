@@ -348,14 +348,19 @@
 }
 
 .cbt-results-filter {
-  min-height: 27px;
+  min-height: 40px;
   border: 1px solid #e0e5eb;
   border-radius: 999px;
   background: #ffffff;
-  padding: 4px 10px;
+  padding: 7px 12px;
   color: #495665;
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.2;
+}
+
+.cbt-results-filter:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
 }
 
 .cbt-results-filter.is-active {
