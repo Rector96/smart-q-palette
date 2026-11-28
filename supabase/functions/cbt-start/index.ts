@@ -88,14 +88,6 @@ Deno.serve(async (req: Request) => {
     if (examYear !== null && (!Number.isInteger(examYear) || examYear < 1900 || examYear > new Date().getFullYear())) return respond({ error: "Choose a valid examination year." }, 400);
     if (!["practice", "cbt", "mock", "revision"].includes(mode)) return respond({ error: "Invalid examination mode." }, 400);
 
-    const reservation = await reserveExamStart(admin, user.id, "local", requestBody.requestId, {
-      mode, subjects, examination, examYear, subjectQuestionCounts, allowedDurationSeconds, adaptive,
-    });
-    if (reservation.response) return respond(reservation.response, reservation.status);
-    if (reservation.status !== 200 || !reservation.requestId) {
-      return respond(reservation.response ?? { error: "Could not safely prepare this exam." }, reservation.status);
-    }
-
     const { data: profile, error: profileError } = await admin.from("profiles")
       .select("trial_count, is_subscribed").eq("user_id", user.id).single();
     if (profileError || !profile) return respond({ error: "Your student profile could not be loaded." }, 404);
@@ -291,6 +283,14 @@ Deno.serve(async (req: Request) => {
         actual: prepared.length,
       });
       return respond({ error: "We could not prepare the exact number of questions requested. Please try again." }, 500);
+    }
+
+    const reservation = await reserveExamStart(admin, user.id, "local", requestBody.requestId, {
+      mode, subjects, examination, examYear, subjectQuestionCounts, allowedDurationSeconds, adaptive,
+    });
+    if (reservation.response) return respond(reservation.response, reservation.status);
+    if (reservation.status !== 200 || !reservation.requestId) {
+      return respond(reservation.response ?? { error: "Could not safely prepare this exam." }, reservation.status);
     }
 
     const { data: sessionResult, error: sessionError } = await admin.rpc("create_cbt_exam_session_with_settings", {
