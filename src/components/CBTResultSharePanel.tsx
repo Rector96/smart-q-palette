@@ -130,6 +130,27 @@ const CBTResultSharePanel = ({
     }
   };
 
+  const handleNativeShare = async () => {
+    if (busy || disabled || !navigator.share) return;
+    setBusy(true);
+    try {
+      const link = await ensureLink();
+      if (!link) return;
+      await navigator.share({
+        title: "My ROCKCBT CBT result",
+        text: `${displayName.trim()} scored ${correct}/${total} (${Math.round(scorePercentage)}%) in ${[examLabel, examYear, subject].filter(Boolean).join(" · ")}. Can you beat my score?`,
+        url: link,
+      });
+      void recordShare("share_clicked");
+    } catch (error) {
+      if (!(error instanceof Error && error.name === "AbortError")) {
+        toast({ title: "Could not open sharing options", description: error instanceof Error ? error.message : "Please try again.", variant: "destructive" });
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handleCopy = async () => {
     if (busy || disabled) return;
     setBusy(true);
@@ -186,7 +207,7 @@ const CBTResultSharePanel = ({
   };
 
   return (
-    <Card className="cbt-result-share-panel">
+    <Card id="cbt-result-share" className="cbt-result-share-panel">
       <CardHeader className="pb-3">
         <div className="flex items-center justify-between gap-3">
           <div>
@@ -221,6 +242,7 @@ const CBTResultSharePanel = ({
           </div>
           <Button type="button" onClick={() => void handleWhatsApp()} disabled={disabled || busy || !referralCode}><MessageCircle className="mr-2 h-4 w-4" />{busy ? "Preparing..." : "Share on WhatsApp"}</Button>
           <Button type="button" variant="outline" onClick={() => void handleCopy()} disabled={disabled || busy || !referralCode}><Copy className="mr-2 h-4 w-4" />Copy result link</Button>
+          {typeof navigator !== "undefined" && "share" in navigator && <Button type="button" variant="outline" onClick={() => void handleNativeShare()} disabled={disabled || busy || !referralCode}><Share2 className="mr-2 h-4 w-4" />More sharing options</Button>}
           <Button type="button" variant="outline" onClick={() => void handleDownload()} disabled={disabled || busy}><Download className="mr-2 h-4 w-4" />Download result card</Button>
           {token && (
             <Button type="button" variant="ghost" className="text-destructive hover:text-destructive" onClick={() => void handleRevoke()} disabled={busy}><ShieldOff className="mr-2 h-4 w-4" />Disable public link</Button>
