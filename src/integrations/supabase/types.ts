@@ -507,6 +507,7 @@ export type Database = {
           subscription_admin_override: boolean | null
           trial_count: number
           updated_at: string
+          anonymized_at: string | null
           user_id: string
         }
         Insert: {
@@ -522,6 +523,7 @@ export type Database = {
           subscription_admin_override?: boolean | null
           trial_count?: number
           updated_at?: string
+          anonymized_at?: string | null
           user_id: string
         }
         Update: {
@@ -537,6 +539,7 @@ export type Database = {
           subscription_admin_override?: boolean | null
           trial_count?: number
           updated_at?: string
+          anonymized_at?: string | null
           user_id?: string
         }
         Relationships: []
