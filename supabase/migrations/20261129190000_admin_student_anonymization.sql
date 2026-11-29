@@ -16,7 +16,7 @@ alter table public.admin_audit_logs
     'support_agent_granted',
     'support_agent_revoked',
     'user.personal_data_anonymized'
-  ]::text[]);
+  ]::text[]));
 
 create or replace function public.admin_anonymize_student(
   _target_user_id uuid,
