@@ -33,13 +33,13 @@ const AdminDashboard = () => {
         { count: todaySessions },
         { count: totalQuestions },
       ] = await Promise.all([
-        supabase.from("profiles").select("*", { count: "exact", head: true }),
-        supabase.from("profiles").select("*", { count: "exact", head: true }).eq("is_subscribed", true),
+        supabase.from("profiles").select("*", { count: "exact", head: true }).is("anonymized_at", null),
+        supabase.from("profiles").select("*", { count: "exact", head: true }).is("anonymized_at", null).eq("is_subscribed", true),
         supabase.from("payments").select("amount").eq("status", "success"),
         supabase.from("exam_sessions").select("*", { count: "exact", head: true }),
         supabase.from("exam_sessions").select("*", { count: "exact", head: true }).eq("completed", true),
-        supabase.from("profiles").select("*", { count: "exact", head: true }).gte("created_at", todayIso),
-        supabase.from("exam_sessions").select("*", { count: "exact", head: true }).gte("created_at", todayIso),
+        supabase.from("profiles").select("*", { count: "exact", head: true }).is("anonymized_at", null).gte("created_at", todayIso),
+        supabase.from("exam_sessions").select("*", { count: "exact", head: true }).gte("started_at", todayIso),
         supabase.from("questions").select("*", { count: "exact", head: true }),
       ]);
       const revenue = payments?.reduce((sum, payment) => sum + Number(payment.amount || 0), 0) || 0;
