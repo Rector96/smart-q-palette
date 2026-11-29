@@ -72,8 +72,14 @@ export function drawResultShareCard(canvas: HTMLCanvasElement, data: ResultShare
   context.fillText("QUIZ CHALLENGE", 86, 220);
 
   context.fillStyle = "#ffffff";
-  context.font = "600 47px system-ui, -apple-system, Segoe UI, sans-serif";
-  context.fillText(`${data.displayName || getFirstName(data.firstName)} scored`, 86, 440);
+  const displayName = data.displayName || getFirstName(data.firstName);
+  let nameFontSize = 47;
+  context.font = `600 ${nameFontSize}px system-ui, -apple-system, Segoe UI, sans-serif`;
+  while (context.measureText(`${displayName} scored`).width > 900 && nameFontSize > 30) {
+    nameFontSize -= 1;
+    context.font = `600 ${nameFontSize}px system-ui, -apple-system, Segoe UI, sans-serif`;
+  }
+  context.fillText(`${displayName} scored`, 86, 440);
 
   context.font = "800 190px system-ui, -apple-system, Segoe UI, sans-serif";
   const scoreText = `${data.score}/${data.totalQuestions}`;
@@ -166,7 +172,9 @@ function drawLandscapeResultShareCard(canvas: HTMLCanvasElement, data: ResultSha
   context.font = "700 46px system-ui, -apple-system, Segoe UI, sans-serif";
   context.fillText("RockCBT", 60, 92);
 
-  const nameAndScore = `${data.displayName || getFirstName(data.firstName)} scored ${data.score}/${data.totalQuestions}`;
+  const fullDisplayName = data.displayName || getFirstName(data.firstName);
+  const cardDisplayName = fullDisplayName.length > 30 ? `${fullDisplayName.slice(0, 27)}…` : fullDisplayName;
+  const nameAndScore = `${cardDisplayName} scored ${data.score}/${data.totalQuestions}`;
   let titleSize = 76;
   context.font = `800 ${titleSize}px system-ui, -apple-system, Segoe UI, sans-serif`;
   while (context.measureText(nameAndScore).width > 1080 && titleSize > 42) {
