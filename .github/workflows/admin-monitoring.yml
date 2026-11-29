@@ -17,6 +17,17 @@ permissions:
   contents: read
 
 jobs:
+  migration-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v3
+        with:
+          version: 2.84.2
+      - name: Start an isolated local Supabase database and apply every migration
+        run: supabase db start
+
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 20
