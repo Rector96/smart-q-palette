@@ -503,8 +503,15 @@ let questions: GeneratedQuizQuestion[] | null = null;
         .maybeSingle();
 
       if (participantError) throw participantError;
-      if (!participant) {
+      const isHost = room.host_id === user.id;
+      if (!participant && !isHost) {
         return respond({ error: "You are not a participant in this quiz." }, 403);
+      }
+
+      // Hosts may review the final standings even when they chose not to play.
+      // Never expose another player's private answer history to a host-only viewer.
+      if (!participant) {
+        return respond({ answers: [], is_host: true, is_participant: false });
       }
 
       const { data: answers, error: answersError } = await admin
@@ -516,7 +523,7 @@ let questions: GeneratedQuizQuestion[] | null = null;
 
       if (answersError) throw answersError;
 
-      return respond({ answers: answers ?? [] });
+      return respond({ answers: answers ?? [], is_host: isHost, is_participant: true });
     }
     if (action === "submit") {
       const roomId = typeof body.room_id === "string" ? body.room_id : "";
