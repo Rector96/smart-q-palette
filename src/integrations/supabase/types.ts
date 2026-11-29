@@ -1019,7 +1019,7 @@ export type Database = {
       }
       get_my_cbt_result_share_card: {
         Args: { p_session_id: string }
-        Returns: { token: string; created_at: string; is_revoked: boolean }[]
+        Returns: { token: string; created_at: string; is_revoked: boolean; student_name: string }[]
       }
       create_cbt_exam_session_with_settings: {
         Args: {
