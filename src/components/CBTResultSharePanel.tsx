@@ -187,7 +187,7 @@ const CBTResultSharePanel = ({
   };
 
   const handleDownload = async () => {
-    if (busy || disabled) return;
+    if (busy) return;
     setBusy(true);
     try {
       const canvas = canvasRef.current;
