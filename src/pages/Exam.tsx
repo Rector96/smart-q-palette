@@ -110,7 +110,7 @@ const Exam = () => {
     if (!user) return;
     setLoading(true);
     const { data, error } = await supabase.functions.invoke("cbt-start", {
-      body: { subjects, mode, count: requestedCount, examination, year: selectedYear, adaptive: adaptivePractice },
+      body: { requestId: crypto.randomUUID(), subjects, mode, count: requestedCount, examination, year: selectedYear, adaptive: adaptivePractice },
     });
     let responseData = data;
     if (error && !responseData && error.context instanceof Response) {
