@@ -124,7 +124,16 @@ begin
          referral_code = null
    where user_id = _target_user_id;
 
-  -- Preserve audit entries and timestamps while removing potentially identifying notes.
+  -- Preserve audit actions, actors and timestamps, but redact arbitrary JSON details
+  -- that may contain copied names, emails or other personal information.
+  update public.admin_audit_logs
+     set details = jsonb_build_object(
+       'redacted', true,
+       'reason', 'Personal details anonymized'
+     )
+   where target_user_id = _target_user_id;
+
+  -- Preserve referral audit entries and timestamps while removing identifying notes.
   update public.referral_admin_audit
      set reason = 'Student account anonymized by administrator'
    where target_user_id = _target_user_id;
