@@ -40,7 +40,7 @@ create table if not exists public.user_history (
   session_id uuid references public.exam_sessions(id) on delete set null,
   answered_at timestamptz not null default now()
 );
-create table public.user_seen_questions (
+create table if not exists public.user_seen_questions (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
   question_id uuid not null references public.questions(id) on delete cascade,
