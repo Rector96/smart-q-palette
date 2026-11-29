@@ -19,13 +19,17 @@ declare
   v_points integer;
   v_existing public.quiz_answers%rowtype;
   v_question jsonb;
+  v_reveal boolean;
+  v_result jsonb;
 begin
   select * into v_room
   from public.quiz_rooms
-  where id = p_room_id
+  where id=p_room_id
   for update;
 
-  if not found then raise exception 'ROOM_NOT_FOUND'; end if;
+  if not found then
+    raise exception 'ROOM_NOT_FOUND';
+  end if;
 
   if v_room.status <> 'live'
      or p_question_index <> v_room.current_question_index
@@ -36,33 +40,43 @@ begin
 
   if not exists (
     select 1 from public.quiz_participants p
-    where p.room_id = p_room_id and p.user_id = p_user_id
+    where p.room_id=p_room_id and p.user_id=p_user_id
   ) then
     raise exception 'NOT_A_PARTICIPANT';
   end if;
 
+  v_reveal := v_room.answer_reveal_mode = 'after_question';
+
   select * into v_existing
   from public.quiz_answers
-  where room_id = p_room_id
-    and user_id = p_user_id
-    and question_index = p_question_index;
+  where room_id=p_room_id
+    and user_id=p_user_id
+    and question_index=p_question_index;
 
   if found then
-    select * into v_key
-    from private.quiz_room_answer_keys
-    where room_id = p_room_id and question_index = p_question_index;
-    return jsonb_build_object(
-      'already_answered', true,
-      'is_correct', v_existing.is_correct,
-      'points', v_existing.points_awarded,
-      'correct_answer', v_key.correct_answer,
-      'explanation', v_key.explanation,
-      'exam_hint', v_key.exam_hint
+    v_result := jsonb_build_object(
+      'already_answered',true,
+      'selected_option',v_existing.selected_option,
+      'time_taken',v_existing.time_taken
     );
+
+    if v_reveal then
+      select * into v_key
+      from private.quiz_room_answer_keys
+      where room_id=p_room_id and question_index=p_question_index;
+
+      v_result := v_result || jsonb_build_object(
+        'is_correct',v_existing.is_correct,
+        'points',v_existing.points_awarded,
+        'correct_answer',v_key.correct_answer,
+        'explanation',v_key.explanation,
+        'exam_hint',v_key.exam_hint
+      );
+    end if;
+
+    return v_result;
   end if;
 
-  -- All participants share the same room deadline. End the room atomically
-  -- when an answer arrives after that deadline.
   if v_room.started_at is null
      or clock_timestamp() >= v_room.started_at + make_interval(secs => v_room.duration_seconds) then
     update public.quiz_rooms
@@ -73,30 +87,38 @@ begin
 
   v_elapsed := greatest(
     0,
-    floor(extract(epoch from (clock_timestamp() - v_room.started_at)))::integer
+    floor(extract(epoch from (clock_timestamp()-v_room.started_at)))::integer
   );
-  v_selected := upper(nullif(trim(p_selected_option), ''));
 
-  if v_selected not in ('A','B','C','D','E') then v_selected := null; end if;
+  v_selected := upper(nullif(trim(p_selected_option),''));
+
+  if v_selected not in ('A','B','C','D','E') then
+    v_selected := null;
+  end if;
+
   v_question := v_room.questions -> p_question_index;
 
   if v_selected = 'E'
-     and nullif(trim(v_question->>'option_e'), '') is null then
+     and nullif(trim(v_question->>'option_e'),'') is null then
     v_selected := null;
   end if;
 
   select * into v_key
   from private.quiz_room_answer_keys
-  where room_id = p_room_id and question_index = p_question_index;
-  if not found then raise exception 'ANSWER_KEY_NOT_FOUND'; end if;
+  where room_id=p_room_id and question_index=p_question_index;
 
-  v_correct := v_selected is not null and v_selected = v_key.correct_answer;
-  -- Preserve a modest speed bonus, measured against the shared whole-quiz duration.
+  if not found then
+    raise exception 'ANSWER_KEY_NOT_FOUND';
+  end if;
+
+  v_correct := v_selected is not null
+    and v_selected=v_key.correct_answer;
+
   v_points := case when v_correct then
     10 + greatest(
       0,
       floor(
-        (v_room.duration_seconds - v_elapsed)::numeric
+        (v_room.duration_seconds-v_elapsed)::numeric
         / v_room.duration_seconds * 5
       )::integer
     )
@@ -104,31 +126,40 @@ begin
   end;
 
   insert into public.quiz_answers
-    (room_id, user_id, question_index, selected_option, time_taken, is_correct, points_awarded)
+    (room_id,user_id,question_index,selected_option,time_taken,is_correct,points_awarded)
   values (
-    p_room_id, p_user_id, p_question_index, v_selected,
-    least(v_elapsed, v_room.duration_seconds), v_correct, v_points
+    p_room_id,p_user_id,p_question_index,v_selected,
+    least(v_elapsed,v_room.duration_seconds),v_correct,v_points
   );
 
   update public.quiz_participants
-  set score = score + v_points
-  where room_id = p_room_id and user_id = p_user_id;
+    set score=score+v_points
+    where room_id=p_room_id and user_id=p_user_id;
 
-  if p_user_id = v_room.host_id and v_room.reveal_until is null then
+  if p_user_id=v_room.host_id and v_room.reveal_until is null then
     update public.quiz_rooms
-    set reveal_until = clock_timestamp() + interval '3 seconds', updated_at = now()
-    where id = p_room_id;
+      set reveal_until=clock_timestamp()+interval '3 seconds',
+          updated_at=now()
+      where id=p_room_id;
   end if;
 
-  return jsonb_build_object(
-    'already_answered', false,
-    'is_correct', v_correct,
-    'points', v_points,
-    'correct_answer', v_key.correct_answer,
-    'explanation', v_key.explanation,
-    'exam_hint', v_key.exam_hint,
-    'time_taken', least(v_elapsed, v_room.duration_seconds)
+  v_result := jsonb_build_object(
+    'already_answered',false,
+    'selected_option',v_selected,
+    'time_taken',least(v_elapsed,v_room.duration_seconds)
   );
+
+  if v_reveal then
+    v_result := v_result || jsonb_build_object(
+      'is_correct',v_correct,
+      'points',v_points,
+      'correct_answer',v_key.correct_answer,
+      'explanation',v_key.explanation,
+      'exam_hint',v_key.exam_hint
+    );
+  end if;
+
+  return v_result;
 end;
 $$;
 
