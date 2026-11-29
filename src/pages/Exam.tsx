@@ -1,4 +1,4 @@
-﻿import { useEffect, useState, useMemo, useRef, useCallback } from "react";
+import { useEffect, useState, useMemo, useRef, useCallback } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
@@ -352,7 +352,7 @@ const Exam = () => {
       setTimeLeft(remaining);
       if (remaining <= 60 && remaining > 0 && !oneMinuteWarningShownRef.current) {
         oneMinuteWarningShownRef.current = true;
-        toast({ title: "â° 1 minute remaining!", description: "Your exam will be submitted automatically when the timer ends.", variant: "destructive" });
+        toast({ title: "⏰ 1 minute remaining!", description: "Your exam will be submitted automatically when the timer ends.", variant: "destructive" });
       }
       if (remaining <= 0) {
         if (timerRef.current) window.clearInterval(timerRef.current);
@@ -573,7 +573,7 @@ const Exam = () => {
     const url = `${window.location.origin}/s/${code}`;
     try {
       await navigator.clipboard.writeText(url);
-      toast({ title: "Link copied! ðŸ”—", description: `Short link: ${url}` });
+      toast({ title: "Link copied! 🔗", description: `Short link: ${url}` });
     } catch {
       toast({ title: "Share link", description: url });
     }
@@ -639,7 +639,7 @@ const Exam = () => {
         if (startRequestStorageKeyRef.current) localStorage.removeItem(startRequestStorageKeyRef.current);
         if (draftStorageKeyRef.current) localStorage.removeItem(draftStorageKeyRef.current);
         await import("./Results");
-        navigate(`/results/${sessionId}`);
+        navigate(`/results/${sessionId}`, { state: { showSubmissionOverlay: true } });
         return;
       }
       submittingRef.current = false;
@@ -685,7 +685,7 @@ const Exam = () => {
     })();
     await new Promise(r => setTimeout(r, 2000));
     await import("./Results");
-    navigate(`/results/${sessionId}`);
+    navigate(`/results/${sessionId}`, { state: { showSubmissionOverlay: true } });
   };
   submitRef.current = handleSubmit;
 
@@ -754,7 +754,7 @@ const Exam = () => {
           </div>
           <h1 className="text-xl font-bold text-slate-900">Preparing Your Exam...</h1>
           <p className="mx-auto mt-3 inline-flex max-w-full flex-wrap justify-center rounded-full bg-blue-50 px-3 py-1 text-xs font-medium text-slate-700">
-            {examination || "Exam"} â€¢ {subjects.map(getSubjectName).join(", ") || "Subject"} â€¢ {yearParam} â€¢ {requestedCount} Questions
+            {examination || "Exam"} • {subjects.map(getSubjectName).join(", ") || "Subject"} • {yearParam} • {requestedCount} Questions
           </p>
 
           <ol className="mt-7 space-y-4 text-left">
@@ -798,7 +798,7 @@ const Exam = () => {
           </div>
 
           <p className="mt-5 text-xs text-slate-400">
-            Tip: Use keys Aâ€“D to answer faster and N/P to move between questions.
+            Tip: Use keys A–D to answer faster and N/P to move between questions.
           </p>
         </section>
       </div>
@@ -869,7 +869,7 @@ const Exam = () => {
           <div className="flex items-center justify-between gap-2">
             <span className="flex min-w-0 items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
               <BookOpen className="h-3.5 w-3.5 shrink-0 text-primary" />
-              <span className="truncate capitalize">{mode} Â· {examination}{selectedYear ? ` ${selectedYear}` : " Â· All years"}</span>
+              <span className="truncate capitalize">{mode} · {examination}{selectedYear ? ` ${selectedYear}` : " · All years"}</span>
             </span>
             <div className="flex shrink-0 items-center gap-1.5">
               {isTimed && (
@@ -935,7 +935,7 @@ const Exam = () => {
           </div>
           <div className="flex min-w-0 flex-1 items-center gap-2">
             <span className="max-w-[300px] truncate rounded-full bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-800">
-              {subjects.map(getSubjectName).join(" Â· ") || "All subjects"}{examination ? ` Â· ${examination}` : ""}{selectedYear ? ` ${selectedYear}` : ""}
+              {subjects.map(getSubjectName).join(" · ") || "All subjects"}{examination ? ` · ${examination}` : ""}{selectedYear ? ` ${selectedYear}` : ""}
             </span>
             <span className="shrink-0 rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold capitalize text-slate-700">{mode} Mode</span>
             {!isTimed && (
@@ -1012,9 +1012,9 @@ const Exam = () => {
                 <Card className="exam-comprehension-panel mb-3 border-border/50">
                   <CardContent className="p-4 sm:p-5 max-h-[55vh] sm:max-h-[60vh] lg:max-h-[calc(100dvh-15rem)] overflow-y-auto overscroll-contain">
                     <div className="mb-3 flex items-center justify-between gap-3">
-                      <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">ðŸ“– Comprehension Passage</p>
+                      <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">📖 Comprehension Passage</p>
                       <div className="flex shrink-0 items-center gap-1" aria-label="Passage text size controls">
-                        <button type="button" onClick={() => setPassageFontSize((size) => Math.max(14, size - 1))} disabled={passageFontSize <= 14} aria-label="Decrease passage text size" className="h-8 min-w-8 rounded-lg border border-border px-2 text-xs font-semibold disabled:opacity-40">Aâˆ’</button>
+                        <button type="button" onClick={() => setPassageFontSize((size) => Math.max(14, size - 1))} disabled={passageFontSize <= 14} aria-label="Decrease passage text size" className="h-8 min-w-8 rounded-lg border border-border px-2 text-xs font-semibold disabled:opacity-40">A−</button>
                         <button type="button" onClick={() => setPassageFontSize((size) => Math.min(22, size + 1))} disabled={passageFontSize >= 22} aria-label="Increase passage text size" className="h-8 min-w-8 rounded-lg border border-border px-2 text-xs font-semibold disabled:opacity-40">A+</button>
                       </div>
                     </div>
@@ -1035,7 +1035,7 @@ const Exam = () => {
               )}
               <div className="mb-5 rounded-2xl border border-border/60 bg-card p-4 sm:mb-4 sm:border-0 sm:bg-transparent sm:p-0">
                 <div className="flex items-start justify-between gap-2 mb-1">
-                  <span className="text-[10px] text-muted-foreground">Q{currentIndex + 1} Â· {currentQuestion.topic} Â· {currentQuestion.difficulty}</span>
+                  <span className="text-[10px] text-muted-foreground">Q{currentIndex + 1} · {currentQuestion.topic} · {currentQuestion.difficulty}</span>
                   <button type="button" aria-label={flagged.has(currentQuestion.id) ? "Remove question flag" : "Flag question for review"} onClick={toggleFlag} className="shrink-0 rounded-lg p-2 hover:bg-secondary">
                     <Flag className={cn("h-3.5 w-3.5", flagged.has(currentQuestion.id) ? "text-warning fill-warning" : "text-muted-foreground")} />
                   </button>
@@ -1063,8 +1063,8 @@ const Exam = () => {
                       {showFeedback && (
                         <motion.p ref={feedbackRef} initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} className={cn("text-[10px] mt-1 ml-9 leading-relaxed scroll-mt-24", isCorrect ? "text-[hsl(var(--success))]" : "text-muted-foreground")}>
                           {isCorrect
-                            ? `âœ… Correct! ${currentQuestion.exam_hint || "Well done!"}`
-                            : `âŒ Not quite. ${currentQuestion.exam_hint || "Review this concept."}`}
+                            ? `✅ Correct! ${currentQuestion.exam_hint || "Well done!"}`
+                            : `❌ Not quite. ${currentQuestion.exam_hint || "Review this concept."}`}
                         </motion.p>
                       )}
                     </div>
@@ -1128,7 +1128,7 @@ const Exam = () => {
               </div>
             </CardContent>
             <div className="border-t border-slate-100 bg-slate-50 px-3 py-2 text-center text-[10px] text-slate-500">
-              Aâ€“D to answer <span className="mx-1 text-slate-300">Â·</span> â† â†’ to navigate
+              A–D to answer <span className="mx-1 text-slate-300">·</span> ← → to navigate
             </div>
           </Card>
         </aside>
@@ -1211,4 +1211,3 @@ const Exam = () => {
 };
 
 export default Exam;
-
