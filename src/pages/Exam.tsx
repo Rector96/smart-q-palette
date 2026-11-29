@@ -10,7 +10,7 @@ import { Progress } from "@/components/ui/progress";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import {
-  ArrowLeft, ArrowRight, Flag, Clock, CheckCircle2, XCircle,
+  ArrowLeft, ArrowRight, Flag, Clock, Check, CheckCircle2, XCircle,
   BookOpen, Send, Loader2, Share2, X, Shuffle, MoreHorizontal, ChevronDown
 } from "lucide-react";
 import ScientificCalculator from "@/components/ScientificCalculator";
