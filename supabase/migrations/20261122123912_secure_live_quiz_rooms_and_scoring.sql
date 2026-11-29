@@ -75,7 +75,7 @@ begin
   if not exists (select 1 from pg_constraint where conrelid='public.quiz_answers'::regclass and conname='quiz_answers_room_user_question_key') then
     alter table public.quiz_answers add constraint quiz_answers_room_user_question_key unique (room_id,user_id,question_index);
   end if;
-end $;
+end $$;
 
 create table if not exists private.quiz_room_answer_keys (
   room_id uuid not null references public.quiz_rooms(id) on delete cascade,
