@@ -239,7 +239,7 @@ const CBTResultSharePanel = ({
       <CardContent className="cbt-result-share-content grid gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(250px,0.8fr)]">
         <div className="min-w-0 space-y-3">
           <div className="cbt-result-share-preview overflow-hidden rounded-xl border bg-muted/20">
-            <canvas ref={canvasRef} className="block h-auto w-full" aria-label={`${displayName} scored ${correct} out of ${total} in ${subject} on ROCKCBT.`} />
+            <canvas ref={canvasRef} width={1200} height={675} className="block h-auto w-full" aria-label={`${displayName} scored ${correct} out of ${total} in ${subject} on ROCKCBT.`} />
           </div>
           {disabled && <p className="px-1 text-xs text-muted-foreground">Your achievement card is ready to save. Public result links are not available for this result type yet.</p>}
           {shareUrl && (
