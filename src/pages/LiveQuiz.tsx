@@ -71,7 +71,7 @@ const LiveQuiz = () => {
     )
   );
   const [numQuestions, setNumQuestions] = useState("10");
-  const [timePerQuestion, setTimePerQuestion] = useState("30");
+  const [durationMinutes, setDurationMinutes] = useState("30");
   const [aiTopic, setAiTopic] = useState("");
   const [generatedQuestions, setGeneratedQuestions] = useState<LiveQuizQuestionInput[] | null>(null);
   const gameMode = "group";
@@ -117,13 +117,13 @@ const LiveQuiz = () => {
       return;
     }
     const questionCount = Number(numQuestions);
-    const timerSeconds = Number(timePerQuestion);
+    const durationSeconds = Number(durationMinutes) * 60;
     if (!Number.isInteger(questionCount) || questionCount < 5 || questionCount > 50) {
       toast({ title: "Choose between 5 and 50 questions.", variant: "destructive" });
       return;
     }
-    if (!Number.isInteger(timerSeconds) || timerSeconds < 10 || timerSeconds > 120) {
-      toast({ title: "Time per question must be between 10 and 120 seconds.", variant: "destructive" });
+    if (!Number.isInteger(durationSeconds) || durationSeconds < 60 || durationSeconds > 10800) {
+      toast({ title: "Choose a total quiz duration between 1 and 180 minutes.", variant: "destructive" });
       return;
     }
 
@@ -167,7 +167,7 @@ const LiveQuiz = () => {
           action: "create",
           subject,
           num_questions: questionCount,
-          time_per_question: timerSeconds,
+          duration_seconds: durationSeconds,
           game_mode: "group",
           quiz_type: "examination",
           examination,
@@ -352,8 +352,9 @@ const LiveQuiz = () => {
                   <Input type="number" min={5} max={50} value={numQuestions} onChange={e => { setNumQuestions(e.target.value); setGeneratedQuestions(null); }} className="h-12 rounded-xl" />
                 </div>
                 <div className="space-y-2">
-                  <Label>Time per question (seconds)</Label>
-                  <Input type="number" min={10} max={120} value={timePerQuestion} onChange={e => setTimePerQuestion(e.target.value)} className="h-12 rounded-xl" />
+                  <Label>Total quiz duration (minutes)</Label>
+                  <Input type="number" min={1} max={180} step={1} inputMode="numeric" placeholder="e.g. 30" value={durationMinutes} onChange={e => setDurationMinutes(e.target.value)} className="h-12 rounded-xl" />
+                  <p className="text-xs text-muted-foreground">One shared countdown for the entire quiz (1–180 minutes).</p>
                 </div>
               </div>
 
