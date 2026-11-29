@@ -15,7 +15,7 @@ const AdminDashboard = () => {
   const { signOut } = useAuth();
   const { isAdmin, isSupportAgent } = useAdmin();
   const navigate = useNavigate();
-  const [stats, setStats] = useState({ totalUsers: 0, paidUsers: 0, revenue: 0, totalSessions: 0, totalQuestions: 0 });
+  const [stats, setStats] = useState({ totalUsers: 0, paidUsers: 0, revenue: 0, totalSessions: 0, completedSessions: 0, todaySignups: 0, todaySessions: 0, totalQuestions: 0 });
   const [onlineUsers, setOnlineUsers] = useState<OnlineUser[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -23,7 +23,7 @@ const AdminDashboard = () => {
     let active = true;
     const fetchStats = async () => {
       setLoading(true);
-      const [{ count: totalUsers }, { count: paidUsers }, { data: payments }, { count: totalSessions }, { count: totalQuestions }] = await Promise.all([
+      const today = new Date(); today.setHours(0, 0, 0, 0);\n      const [{ count: totalUsers }, { count: paidUsers }, { data: payments }, { count: totalSessions }, { count: completedSessions }, { count: todaySignups }, { count: todaySessions }, { count: totalQuestions }] = await Promise.all([
         supabase.from("profiles").select("*", { count: "exact", head: true }),
         supabase.from("profiles").select("*", { count: "exact", head: true }).eq("is_subscribed", true),
         supabase.from("payments").select("amount").eq("status", "success"),
@@ -32,7 +32,7 @@ const AdminDashboard = () => {
       ]);
       const revenue = payments?.reduce((sum, p) => sum + Number(p.amount), 0) || 0;
       if (active) {
-        setStats({ totalUsers: totalUsers || 0, paidUsers: paidUsers || 0, revenue, totalSessions: totalSessions || 0, totalQuestions: totalQuestions || 0 });
+        setStats({ totalUsers: totalUsers || 0, paidUsers: paidUsers || 0, revenue, totalSessions: totalSessions || 0, completedSessions: completedSessions || 0, todaySignups: todaySignups || 0, todaySessions: todaySessions || 0, totalQuestions: totalQuestions || 0 });
         setLoading(false);
       }
     };
@@ -56,7 +56,7 @@ const AdminDashboard = () => {
     { icon: Users, label: "Total customers", value: stats.totalUsers.toLocaleString(), hint: "Registered accounts", to: "/admin/users", tone: "text-primary bg-primary/10" },
     { icon: CreditCard, label: "Paid customers", value: stats.paidUsers.toLocaleString(), hint: "Active access", to: "/admin/users", tone: "text-emerald-600 bg-emerald-500/10" },
     { icon: BarChart3, label: "Payments received", value: "₦" + stats.revenue.toLocaleString(), hint: "Successful payments", to: "/admin/payments", tone: "text-amber-600 bg-amber-500/10" },
-    { icon: BookOpen, label: "Question bank", value: stats.totalQuestions.toLocaleString(), hint: "Available questions", to: "/admin/content", tone: "text-violet-600 bg-violet-500/10" },
+    { icon: BookOpen, label: "Question bank", value: stats.totalQuestions.toLocaleString(), hint: "Available questions", to: "/admin/content", tone: "text-violet-600 bg-violet-500/10" },\n    { icon: Users, label: "New today", value: stats.todaySignups.toLocaleString(), hint: "Student registrations today", to: "/admin/users", tone: "text-sky-600 bg-sky-500/10" },\n    { icon: BarChart3, label: "Exams today", value: stats.todaySessions.toLocaleString(), hint: "Exam sessions started today", to: "/admin/users", tone: "text-indigo-600 bg-indigo-500/10" },\n    { icon: BookOpen, label: "Completed exams", value: stats.completedSessions.toLocaleString(), hint: "Successfully completed sessions", to: "/admin/users", tone: "text-teal-600 bg-teal-500/10" },
   ];
   const sections = [
     { icon: Users, title: "Customers", description: "Find accounts, check access and help students.", to: "/admin/users", action: "Manage customers" },
@@ -108,7 +108,7 @@ const AdminDashboard = () => {
           </div>
         </section>
 
-        <section className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        <section className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
           {metrics.map((item) => (
             <Link key={item.label} to={item.to} className="group min-w-0">
               <Card className="h-full border-border/70 transition-all group-hover:-translate-y-0.5 group-hover:border-primary/30 group-hover:shadow-sm">
