@@ -165,6 +165,7 @@ const QuizRoom = () => {
   const [selectedOption, setSelectedOption] = useState<string | null>(null);
   const [answered, setAnswered] = useState(false);
   const [timeLeft, setTimeLeft] = useState(0);
+  const [timerWarning, setTimerWarning] = useState<"one-minute" | "thirty-seconds" | "ten-seconds" | null>(null);
   const [passageFontSize, setPassageFontSize] = useState(16);
   const [showResult, setShowResult] = useState(false);
   const [privateAnswer, setPrivateAnswer] = useState<PrivateAnswer | null>(null);
@@ -179,6 +180,7 @@ const QuizRoom = () => {
   const [resultReferralCode, setResultReferralCode] = useState("");
   const loadedResultsRoom = useRef<string | null>(null);
   const expiryHandledRoom = useRef<string | null>(null);
+  const timerWarningsShown = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     if (!revealUntil) return;
@@ -438,6 +440,47 @@ const QuizRoom = () => {
     const interval = setInterval(updateRemaining, 1000);
     return () => clearInterval(interval);
   }, [room?.id, room?.status, room?.started_at, room?.duration_seconds, quizEnded, isHost, refreshRoom, toast]);
+
+  // Give every player visible in-app warnings before the shared quiz deadline.
+  // sessionStorage prevents duplicate alerts when the room rerenders or refreshes.
+  useEffect(() => {
+    if (room?.status !== "live" || quizEnded || !room.started_at || timeLeft <= 0) {
+      if (quizEnded || room?.status === "ended") setTimerWarning(null);
+      return;
+    }
+
+    const thresholds = [
+      { seconds: 60, key: "one-minute", title: "1 minute remaining", description: "You have one minute left. Review your answers and get ready to finish." },
+      { seconds: 30, key: "thirty-seconds", title: "30 seconds remaining", description: "Time is almost up. Submit or finish your current answer now." },
+      { seconds: 10, key: "ten-seconds", title: "Final 10 seconds", description: "Hurry! The quiz will close automatically when the countdown reaches zero." },
+    ] as const;
+
+    const warning = thresholds.find((item) => timeLeft <= item.seconds &&
+      (item.seconds === 60 ? timeLeft > 30 : item.seconds === 30 ? timeLeft > 10 : true));
+    if (!warning) return;
+
+    const storageKey = `rockcbt:live-quiz-warning:${room.id}:${warning.key}`;
+    let alreadyShown = timerWarningsShown.current.has(storageKey);
+    try {
+      alreadyShown = alreadyShown || sessionStorage.getItem(storageKey) === "shown";
+    } catch {
+      // In-app warning still works when browser storage is unavailable.
+    }
+    if (alreadyShown) return;
+
+    timerWarningsShown.current.add(storageKey);
+    try {
+      sessionStorage.setItem(storageKey, "shown");
+    } catch {
+      // Keep the in-memory guard if storage is unavailable.
+    }
+    setTimerWarning(warning.key);
+    toast({
+      title: warning.title,
+      description: warning.description,
+      variant: warning.key === "ten-seconds" ? "destructive" : "default",
+    });
+  }, [room?.id, room?.status, room?.started_at, quizEnded, timeLeft, toast]);
 
   // Anti-cheating: tab switch detection
   useEffect(() => {
@@ -841,6 +884,36 @@ const QuizRoom = () => {
   return (
     <>
     <div className={cn("quiz-live-shell min-h-screen bg-gradient-to-b from-background via-background to-primary/[0.045] flex flex-col pb-[env(safe-area-inset-bottom)]", showResult && "quiz-live-has-actions")}>
+      {/* Shared countdown warning */}
+      <AnimatePresence>
+        {timerWarning && (
+          <motion.div
+            role="alert"
+            aria-live="assertive"
+            initial={{ y: -18, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            exit={{ y: -18, opacity: 0 }}
+            className={cn(
+              "quiz-live-timer-warning fixed left-3 right-3 top-3 z-[60] mx-auto flex max-w-xl items-center gap-3 rounded-2xl border px-4 py-3 shadow-xl sm:left-1/2 sm:right-auto sm:w-[min(92vw,34rem)] sm:-translate-x-1/2",
+              timerWarning === "ten-seconds"
+                ? "border-destructive/40 bg-destructive text-destructive-foreground"
+                : "border-amber-500/30 bg-amber-50 text-amber-950 dark:bg-amber-950 dark:text-amber-50"
+            )}
+          >
+            <AlertTriangle className="h-5 w-5 shrink-0" />
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-extrabold">
+                {timerWarning === "one-minute" ? "1 minute remaining" : timerWarning === "thirty-seconds" ? "30 seconds remaining" : "Final 10 seconds"}
+              </p>
+              <p className="text-xs opacity-90">
+                {timerWarning === "one-minute" ? "Review your answers. The quiz will close automatically at zero." : timerWarning === "thirty-seconds" ? "Time is almost up. Finish your current answer." : "Hurry! The quiz is about to close."}
+              </p>
+            </div>
+            <button type="button" aria-label="Dismiss timer warning" onClick={() => setTimerWarning(null)} className="shrink-0 rounded-lg px-2 py-1 text-xs font-bold opacity-80 hover:opacity-100">Dismiss</button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {/* Tab warning */}
       <AnimatePresence>
         {tabWarning && (
@@ -867,15 +940,15 @@ const QuizRoom = () => {
             <ScientificCalculator />
             <span className="hidden rounded-full bg-secondary px-2.5 py-1 text-[10px] font-semibold text-muted-foreground sm:inline-flex"><Users className="mr-1 h-3 w-3" />{participants.length} playing</span>
             <div className="flex items-center gap-1.5 rounded-full border border-border/60 bg-background px-3 py-1.5">
-            <Clock className={cn("h-3.5 w-3.5", timeLeft <= 5 ? "text-destructive" : "text-muted-foreground")} />
-            <span className={cn("text-sm font-extrabold tabular-nums", timeLeft <= 5 && "text-destructive")}>{`${Math.floor(timeLeft / 60)}:${String(timeLeft % 60).padStart(2, "0")}`}</span>
+            <Clock className={cn("h-3.5 w-3.5", timeLeft <= 10 ? "text-destructive" : timeLeft <= 60 ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground")} />
+            <span className={cn("text-sm font-extrabold tabular-nums", timeLeft <= 10 && "text-destructive", timeLeft > 10 && timeLeft <= 60 && "text-amber-600 dark:text-amber-400")}>{`${Math.floor(timeLeft / 60)}:${String(timeLeft % 60).padStart(2, "0")}`}</span>
             </div>
           </div>
         </div>
         {/* Timer bar */}
         <div className="mx-auto mt-2 max-w-2xl">
           <div className="h-1 w-full bg-secondary rounded-full overflow-hidden">
-            <motion.div className={cn("h-full rounded-full", timeLeft <= 5 ? "bg-destructive" : "bg-primary")} animate={{ width: `${timerPercent}%` }} transition={{ duration: 0.5 }} />
+            <motion.div className={cn("h-full rounded-full", timeLeft <= 10 ? "bg-destructive" : timeLeft <= 60 ? "bg-amber-500" : "bg-primary")} animate={{ width: `${timerPercent}%` }} transition={{ duration: 0.5 }} />
           </div>
         </div>
       </div>
