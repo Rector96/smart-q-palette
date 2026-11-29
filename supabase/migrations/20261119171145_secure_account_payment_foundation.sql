@@ -2,7 +2,7 @@ create schema if not exists private;
 revoke all on schema private from public, anon, authenticated;
 grant usage on schema private to authenticated;
 
-do $
+do $$
 begin
   if not exists (
     select 1 from pg_type t join pg_namespace n on n.oid = t.typnamespace
@@ -11,7 +11,7 @@ begin
     create type public.app_role as enum ('admin', 'moderator', 'user');
   end if;
 end;
-$;
+$$;
 
 create table if not exists public.profiles (
   id uuid primary key default gen_random_uuid(),
