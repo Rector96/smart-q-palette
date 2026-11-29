@@ -757,3 +757,89 @@
     transition: none;
   }
 }
+
+
+/* ROCKCBT result-sharing layout: stable card preview and clean responsive columns. */
+.cbt-results-page {
+  align-items: stretch;
+  gap: clamp(14px, 1.6vw, 22px);
+}
+.cbt-results-header {
+  flex-wrap: wrap;
+  padding: clamp(16px, 2vw, 24px);
+  border-radius: 18px;
+  box-shadow: 0 8px 26px rgb(20 37 63 / 5%);
+}
+.cbt-result-share-panel {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid #dce5f0;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 10px 32px rgb(20 37 63 / 7%);
+}
+.cbt-result-share-panel > div:first-child {
+  padding: clamp(16px, 2vw, 24px) clamp(16px, 2.2vw, 28px) 12px;
+}
+.cbt-result-share-content {
+  align-items: center;
+  gap: clamp(16px, 2vw, 26px);
+  padding: 0 clamp(16px, 2.2vw, 28px) clamp(18px, 2.2vw, 28px);
+}
+.cbt-result-share-preview {
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+  place-items: center;
+  border-color: #dce5f0;
+  border-radius: 16px;
+  background: #eef3fb;
+  padding: clamp(8px, 1.4vw, 16px);
+}
+.cbt-result-share-preview canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 440px;
+  aspect-ratio: 1200 / 675;
+  object-fit: contain;
+  border-radius: 10px;
+  box-shadow: 0 12px 28px rgb(17 42 86 / 16%);
+}
+.cbt-result-share-content > div:last-child {
+  min-width: 0;
+}
+.cbt-result-share-content button {
+  min-height: 44px;
+  border-radius: 11px;
+  font-weight: 650;
+}
+.cbt-results-grid {
+  align-items: start;
+  gap: clamp(14px, 1.6vw, 22px);
+}
+.cbt-results-topic-panel,
+.cbt-results-review-panel,
+.cbt-results-stat {
+  border-radius: 16px;
+  box-shadow: 0 6px 22px rgb(20 37 63 / 4%);
+}
+@media (min-width: 960px) {
+  .cbt-results-page {
+    padding: clamp(18px, 2.5vw, 36px);
+  }
+  .cbt-results-header {
+    align-items: center;
+  }
+  .cbt-result-share-content {
+    grid-template-columns: minmax(0, 1.35fr) minmax(280px, .85fr);
+  }
+}
+@media (max-width: 959px) {
+  .cbt-result-share-content {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cbt-result-share-preview canvas {
+    max-height: none;
+  }
+}
