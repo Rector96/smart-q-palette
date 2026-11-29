@@ -726,6 +726,10 @@ const QuizRoom = () => {
               <div><p className="text-[10px] font-bold uppercase tracking-[0.16em] text-primary">Final standings</p><h2 className="text-lg font-extrabold">Leaderboard</h2></div>
               <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-bold text-primary">{participants.length} players</span>
             </div>
+            <div className="mb-3 grid grid-cols-2 gap-2">
+              <Card className="rounded-2xl border-border/60 shadow-none"><CardContent className="p-3"><p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">Highest score</p><p className="mt-1 truncate text-sm font-extrabold">{sorted[0]?.display_name || "—"}</p><p className="text-xs font-semibold text-primary">{sorted[0]?.score ?? 0} pts</p></CardContent></Card>
+              <Card className="rounded-2xl border-border/60 shadow-none"><CardContent className="p-3"><p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">Lowest score</p><p className="mt-1 truncate text-sm font-extrabold">{sorted[sorted.length - 1]?.display_name || "—"}</p><p className="text-xs font-semibold text-muted-foreground">{sorted[sorted.length - 1]?.score ?? 0} pts</p></CardContent></Card>
+            </div>
             <div className="quiz-results-player-list space-y-2">
               {sorted.map((p, i) => (
                 <Card key={p.id} className={cn("quiz-results-player overflow-hidden rounded-2xl border-border/60 shadow-none", i === 0 && "quiz-results-player-winner", p.user_id === user?.id && "quiz-results-player-self")}>
@@ -1048,7 +1052,7 @@ const QuizRoom = () => {
             <div className="flex items-center justify-between gap-2">
               <div>
                 <p className="text-sm font-extrabold">Live leaderboard</p>
-                <p className="text-[11px] text-muted-foreground">Scores update as players answer</p>
+                <p className="text-[11px] text-muted-foreground">Scores update when players submit</p>
               </div>
               <span className="rounded-full bg-primary/10 px-2.5 py-1 text-xs font-bold text-primary">{participants.length}</span>
             </div>
