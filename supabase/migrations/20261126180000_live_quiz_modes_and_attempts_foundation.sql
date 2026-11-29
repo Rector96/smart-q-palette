@@ -1,4 +1,4 @@
-﻿-- ROCKCBT Live Quiz: additive foundation for Live and Assigned modes.
+-- ROCKCBT Live Quiz: additive foundation for Live and Assigned modes.
 -- Existing quiz tables and legacy quiz flows are preserved.
 
 create table if not exists public.quiz_classes (
