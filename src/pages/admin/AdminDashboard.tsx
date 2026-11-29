@@ -15,24 +15,18 @@ const AdminDashboard = () => {
   const navigate = useNavigate();
   const [stats, setStats] = useState({ totalUsers: 0, paidUsers: 0, revenue: 0, totalSessions: 0, completedSessions: 0, todaySignups: 0, todaySessions: 0, totalQuestions: 0 });
   const [loading, setLoading] = useState(true);
+  const [statsError, setStatsError] = useState<string | null>(null);
+  const [refreshKey, setRefreshKey] = useState(0);
 
   useEffect(() => {
     let active = true;
     const fetchStats = async () => {
       setLoading(true);
+      setStatsError(null);
       const today = new Date();
       today.setHours(0, 0, 0, 0);
       const todayIso = today.toISOString();
-      const [
-        { count: totalUsers },
-        { count: paidUsers },
-        { data: payments },
-        { count: totalSessions },
-        { count: completedSessions },
-        { count: todaySignups },
-        { count: todaySessions },
-        { count: totalQuestions },
-      ] = await Promise.all([
+      const results = await Promise.all([
         supabase.from("profiles").select("*", { count: "exact", head: true }).is("anonymized_at", null),
         supabase.from("profiles").select("*", { count: "exact", head: true }).is("anonymized_at", null).eq("is_subscribed", true),
         supabase.from("payments").select("amount").eq("status", "success"),
@@ -42,6 +36,18 @@ const AdminDashboard = () => {
         supabase.from("exam_sessions").select("*", { count: "exact", head: true }).gte("started_at", todayIso),
         supabase.from("questions").select("*", { count: "exact", head: true }),
       ]);
+      const failed = results.find((result) => result.error);
+      if (failed?.error) throw failed.error;
+      const [
+        { count: totalUsers },
+        { count: paidUsers },
+        { data: payments },
+        { count: totalSessions },
+        { count: completedSessions },
+        { count: todaySignups },
+        { count: todaySessions },
+        { count: totalQuestions },
+      ] = results;
       const revenue = payments?.reduce((sum, payment) => sum + Number(payment.amount || 0), 0) || 0;
       if (active) {
         setStats({
@@ -57,9 +63,15 @@ const AdminDashboard = () => {
         setLoading(false);
       }
     };
-    void fetchStats();
+    void fetchStats().catch((error) => {
+      console.error("Admin dashboard metrics failed to load:", error);
+      if (active) {
+        setStatsError("Some monitoring data could not be loaded. Figures are hidden to avoid showing incorrect totals.");
+        setLoading(false);
+      }
+    });
     return () => { active = false; };
-  }, []);
+  }, [refreshKey]);
 
 
   const metrics = [
@@ -118,13 +130,20 @@ const AdminDashboard = () => {
           </div>
         </section>
 
+        {statsError && (
+          <div role="alert" className="flex flex-col gap-3 rounded-xl border border-destructive/30 bg-destructive/5 p-4 sm:flex-row sm:items-center sm:justify-between">
+            <div><p className="text-sm font-semibold text-destructive">Monitoring data unavailable</p><p className="mt-1 text-xs text-muted-foreground">{statsError}</p></div>
+            <Button variant="outline" size="sm" onClick={() => { setLoading(true); setRefreshKey((value) => value + 1); }}>Retry</Button>
+          </div>
+        )}
+
         <section className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
           {metrics.map((item) => (
             <Link key={item.label} to={item.to} className="group min-w-0">
               <Card className="h-full border-border/70 transition-all group-hover:-translate-y-0.5 group-hover:border-primary/30 group-hover:shadow-sm">
                 <CardContent className="flex items-start gap-3 p-4 sm:p-5">
                   <div className={"rounded-xl p-2.5 " + item.tone}><item.icon className="h-5 w-5" /></div>
-                  <div className="min-w-0 flex-1"><p className="truncate text-xs font-medium text-muted-foreground">{item.label}</p><p className="mt-1 truncate text-xl font-bold tracking-tight sm:text-2xl">{loading ? "—" : item.value}</p><p className="mt-1 truncate text-[11px] text-muted-foreground">{item.hint}</p></div>
+                  <div className="min-w-0 flex-1"><p className="truncate text-xs font-medium text-muted-foreground">{item.label}</p><p className="mt-1 truncate text-xl font-bold tracking-tight sm:text-2xl">{loading || statsError ? "—" : item.value}</p><p className="mt-1 truncate text-[11px] text-muted-foreground">{item.hint}</p></div>
                   <ArrowUpRight className="h-4 w-4 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
                 </CardContent>
               </Card>
