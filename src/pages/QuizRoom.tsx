@@ -788,27 +788,45 @@ const QuizRoom = () => {
             </section>
           )}
           {!hostOnlyResults && quizResultStats && (
-            <QuizResultMobileShare
-              resultId={room.id}
-              roomCode={room.room_code}
-              isSolo={false}
-              subject={resultSubject}
-              userId={user?.id || ""}
-              profileName={resultProfileName || participants.find((p) => p.user_id === user?.id)?.display_name || ""}
-              referralCode={resultReferralCode}
-              correct={quizResultStats.correct}
-              total={quizResultStats.total}
-              rank={myRank || 1}
-              participantCount={participants.length}
-              bestScoreThisWeek={null}
-              secondsUsed={quizResultStats.secondsUsed}
-              weakestTopic={quizResultStats.weakestTopic}
-              rematchAvailable={isHost && participants.length > 0}
-              rematchLoading={rematchLoading}
-              onRematch={() => void handleRematch()}
-              onCreateAnother={() => navigate("/live-quiz")}
-              onDashboard={() => navigate("/dashboard")}
-            />
+            <>
+              <QuizResultMobileShare
+                resultId={room.id}
+                roomCode={room.room_code}
+                isSolo={false}
+                subject={resultSubject}
+                userId={user?.id || ""}
+                profileName={resultProfileName || participants.find((p) => p.user_id === user?.id)?.display_name || ""}
+                referralCode={resultReferralCode}
+                correct={quizResultStats.correct}
+                total={quizResultStats.total}
+                rank={myRank || 1}
+                participantCount={participants.length}
+                bestScoreThisWeek={null}
+                secondsUsed={quizResultStats.secondsUsed}
+                weakestTopic={quizResultStats.weakestTopic}
+                rematchAvailable={isHost && participants.length > 0}
+                rematchLoading={rematchLoading}
+                onRematch={() => void handleRematch()}
+                onCreateAnother={() => navigate("/live-quiz")}
+                onDashboard={() => navigate("/dashboard")}
+              />
+              <section className="mx-auto mt-4 w-full max-w-xl space-y-3">
+                <div className="grid grid-cols-2 gap-2">
+                  <Card className="rounded-2xl border-border/60 shadow-none"><CardContent className="p-3"><p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">Highest score</p><p className="mt-1 truncate text-sm font-extrabold">{sorted[0]?.display_name || "—"}</p><p className="text-xs font-semibold text-primary">{sorted[0]?.score ?? 0} pts</p></CardContent></Card>
+                  <Card className="rounded-2xl border-border/60 shadow-none"><CardContent className="p-3"><p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">Lowest score</p><p className="mt-1 truncate text-sm font-extrabold">{sorted[sorted.length - 1]?.display_name || "—"}</p><p className="text-xs font-semibold text-muted-foreground">{sorted[sorted.length - 1]?.score ?? 0} pts</p></CardContent></Card>
+                </div>
+                <h3 className="text-sm font-extrabold">Final leaderboard</h3>
+                {sorted.map((participant, index) => (
+                  <Card key={participant.id} className="rounded-2xl border-border/60 shadow-none">
+                    <CardContent className="flex items-center gap-3 p-3">
+                      <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-xs font-extrabold text-primary">{index + 1}</span>
+                      <span className="min-w-0 flex-1 truncate text-sm font-semibold">{participant.display_name}{participant.user_id === user?.id ? " · You" : ""}</span>
+                      <span className="text-sm font-extrabold tabular-nums text-primary">{participant.score} pts</span>
+                    </CardContent>
+                  </Card>
+                ))}
+              </section>
+            </>
           )}
           {!hostOnlyResults && !quizResultStats && (
             <div className="quiz-results-mobile-load-state" role={resultStatsError ? "alert" : "status"}>
@@ -1094,13 +1112,12 @@ const QuizRoom = () => {
                 Previous
               </Button>
               <span className="text-xs font-semibold text-muted-foreground">{Object.values(answersByQuestion).filter((answer) => answer !== null).length}/{questions.length} answered</span>
-              {currentQ < questions.length - 1 ? (
-                <Button className="rounded-xl" onClick={advanceQuestion}>Next</Button>
-              ) : (
-                <Button className="rounded-xl" onClick={finalizeQuiz} disabled={submittingQuiz}>
-                  {submittingQuiz ? "Submitting..." : "Submit Quiz"}
-                </Button>
-              )}
+              <Button className="rounded-xl" onClick={advanceQuestion} disabled={currentQ >= questions.length - 1}>
+                Next
+              </Button>
+              <Button className="rounded-xl" onClick={finalizeQuiz} disabled={submittingQuiz}>
+                {submittingQuiz ? "Submitting..." : "Submit"}
+              </Button>
             </div>
           )}
         </div>
