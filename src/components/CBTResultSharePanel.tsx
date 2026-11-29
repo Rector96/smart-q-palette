@@ -40,6 +40,24 @@ const CBTResultSharePanel = ({
     if (!displayName) setDisplayName(profileName.trim());
   }, [displayName, profileName]);
 
+  useEffect(() => {
+    if (disabled || !userId || !sessionId || !referralCode) return;
+    let active = true;
+    const restoreShareLink = async () => {
+      const { data, error } = await supabase.rpc("get_my_cbt_result_share_card", {
+        p_session_id: sessionId,
+      });
+      if (!active || error || !data?.length) return;
+      const latest = data[0];
+      if (latest.is_revoked) return;
+      const link = buildResultShareUrl(window.location.origin, latest.token, referralCode, "share");
+      setToken(latest.token);
+      setShareUrl(link);
+    };
+    void restoreShareLink();
+    return () => { active = false; };
+  }, [disabled, referralCode, sessionId, userId]);
+
   const cardData = {
     firstName: displayName,
     displayName,
