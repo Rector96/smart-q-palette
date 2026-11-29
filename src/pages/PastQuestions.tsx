@@ -1,13 +1,12 @@
 ﻿import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { supabase } from "@/integrations/supabase/client";
 import { SDASHAPI_SUBJECTS, SDASHAPI_QUESTION_LIMIT, type SdashApiExamination } from "@/lib/sdashapi";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ArrowLeft, BookOpen, CalendarDays, Clock, GraduationCap, Hash, Loader2 } from "lucide-react";
+import { ArrowLeft, BookOpen, CalendarDays, Clock, GraduationCap, Hash } from "lucide-react";
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
 import Logo from "@/components/Logo";
@@ -30,9 +29,8 @@ const PastQuestions = () => {
   const [year, setYear] = useState(String(CURRENT_YEAR - 1));
   const [questionCount, setQuestionCount] = useState(20);
   const [durationMinutes, setDurationMinutes] = useState(0);
-  const [loading, setLoading] = useState(false);
 
-  const handleStart = async () => {
+  const handleStart = () => {
     const selectedSubject = SDASHAPI_SUBJECTS.find((item) => item.id === subject);
     const parsedYear = Number(year);
 
@@ -53,52 +51,19 @@ const PastQuestions = () => {
       return;
     }
 
-    setLoading(true);
-    try {
-      const { data, error } = await supabase.functions.invoke("sdashapi-start", {
-        body: {
-          examination,
-          subject: selectedSubject.providerSlug,
-          year: parsedYear,
-          limit: questionCount,
-          durationSeconds: durationMinutes * 60,
-        },
-      });
-
-      if (error || !data?.ok || !data?.sessionId || !Array.isArray(data?.questions)) {
-        toast({
-          title: "Unable to start exam",
-          description: data?.message || data?.error || error?.message || "We could not start this past-question session.",
-          variant: "destructive",
-        });
-        return;
-      }
-
-      const sessionId = String(data.sessionId);
-      const sessionState = {
-        questions: data.questions,
-        examination,
-        subject: selectedSubject.name,
-        year: parsedYear,
-        durationSeconds: durationMinutes * 60,
-      };
-
-      try {
-        sessionStorage.setItem(`sdashapi-session-${sessionId}`, JSON.stringify(sessionState));
-      } catch {
-        // Route state still carries the questions if session storage is unavailable.
-      }
-
-      navigate(`/past-questions/exam/${sessionId}`, { state: sessionState });
-    } catch (error) {
-      toast({
-        title: "Connection error",
-        description: error instanceof Error ? error.message : "Please try again.",
-        variant: "destructive",
-      });
-    } finally {
-      setLoading(false);
-    }
+    const subjects = selectedSubject.providerSlug;
+    const params = new URLSearchParams({
+      mode: durationMinutes > 0 ? "cbt" : "practice",
+      provider: "sdashapi",
+      examination,
+      year: String(parsedYear),
+      subjects,
+      counts: JSON.stringify({ [subjects]: questionCount }),
+      count: String(questionCount),
+      start: "true",
+      ...(durationMinutes > 0 ? { timer: String(durationMinutes) } : {}),
+    });
+    navigate(`/exam?${params.toString()}`);
   };
 
   return (
@@ -250,10 +215,8 @@ const PastQuestions = () => {
           </CardContent>
         </Card>
 
-        <Button onClick={handleStart} disabled={loading || !subject} className="h-11 w-full shadow-sm">
-          {loading ? (
-            <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Preparing questions...</>
-          ) : "Start Past Questions"}
+        <Button onClick={handleStart} disabled={!subject} className="h-11 w-full shadow-sm">
+          Start Past Questions
         </Button>
       </main>
     </div>

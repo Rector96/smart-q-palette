@@ -32,6 +32,7 @@ const Exam = () => {
   const [searchParams] = useSearchParams();
   const mode = searchParams.get("mode") || "practice";
   const useSdashApi = searchParams.get("provider") === "sdashapi";
+  const startImmediately = searchParams.get("start") === "true";
   const adaptivePractice = searchParams.get("adaptive") === "true" && (mode === "practice" || mode === "revision");
   const examination = searchParams.get("examination") || "";
   const yearParam = searchParams.get("year") || "all";
@@ -49,6 +50,9 @@ const Exam = () => {
   const countsParam = searchParams.get("counts");
   const customDuration = timerParam ? Number(timerParam) * 60 : 60 * 60;
   const requestedCount = questionCountParam ? Number(questionCountParam) : 60;
+  const requestedDurationMinutes = mode === "cbt" || mode === "mock"
+    ? (timerParam ? Number(timerParam) : 60)
+    : 0;
   let subjectQuestionCounts: Record<string, number> = {};
   try {
     const parsedCounts: unknown = countsParam ? JSON.parse(countsParam) : null;
@@ -63,10 +67,11 @@ const Exam = () => {
   }
 
   const [questions, setQuestions] = useState<QuestionWithShuffledOptions[]>([]);
+  const [preparationStep, setPreparationStep] = useState(0);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [flagged, setFlagged] = useState<Set<string>>(new Set());
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(startImmediately);
   const [instructionsAccepted, setInstructionsAccepted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submissionComplete, setSubmissionComplete] = useState(false);
@@ -140,6 +145,12 @@ const Exam = () => {
     if (!user || startRequestPendingRef.current) return;
     startRequestPendingRef.current = true;
     setLoading(true);
+    setPreparationStep(0);
+    const preparationStartedAt = Date.now();
+    const connectingStepTimeout = window.setTimeout(() => setPreparationStep((step) => Math.max(step, 1)), 350);
+    let examStartedSuccessfully = false;
+    let sessionDurationSeconds = customDuration;
+    let restoredExamDraft = false;
     const startProvider = useSdashApi ? "sdashapi" : "local";
     const startConfiguration = JSON.stringify({
       provider: startProvider, subjects, mode, subjectQuestionCounts,
@@ -241,13 +252,22 @@ const Exam = () => {
       setSessionId(startedSessionId);
       const serverStartedAt = !useSdashApi && responseData.session?.started_at ? new Date(responseData.session.started_at).getTime() : Date.now();
       const savedDurationSeconds = useSdashApi ? Number(responseData.durationSeconds) : (Number(responseData.session?.allowed_duration_seconds) || customDuration);
+      sessionDurationSeconds = savedDurationSeconds;
       deadlineRef.current = restoredDraft?.deadline && Number.isFinite(restoredDraft.deadline)
         ? Number(restoredDraft.deadline)
         : serverStartedAt + savedDurationSeconds * 1000;
+      restoredExamDraft = Boolean(restoredDraft?.deadline && Number.isFinite(restoredDraft.deadline));
       oneMinuteWarningShownRef.current = false;
       setTimeLeft(Math.max(0, Math.ceil((deadlineRef.current - Date.now()) / 1000)));
       startTimeRef[1](Date.now());
       questionStartRef[1](Date.now());
+      const loadingStepStartDelay = 650;
+      const loadingStepRemaining = loadingStepStartDelay - (Date.now() - preparationStartedAt);
+      if (loadingStepRemaining > 0) {
+        await new Promise((resolve) => window.setTimeout(resolve, loadingStepRemaining));
+      }
+      setPreparationStep(2);
+      examStartedSuccessfully = true;
     } catch (error) {
       console.error("Unable to start exam request:", error);
       setQuestions([]);
@@ -258,6 +278,20 @@ const Exam = () => {
         variant: "destructive",
       });
     } finally {
+      window.clearTimeout(connectingStepTimeout);
+      const minimumLoadingTime = 1650;
+      const remainingLoadingTime = minimumLoadingTime - (Date.now() - preparationStartedAt);
+      if (remainingLoadingTime > 0) {
+        await new Promise((resolve) => window.setTimeout(resolve, remainingLoadingTime));
+      }
+      if (examStartedSuccessfully) {
+        setPreparationStep(3);
+        await new Promise((resolve) => window.setTimeout(resolve, 350));
+        if (useSdashApi && isTimed && !restoredExamDraft) {
+          deadlineRef.current = Date.now() + sessionDurationSeconds * 1000;
+          setTimeLeft(sessionDurationSeconds);
+        }
+      }
       setLoading(false);
       startRequestPendingRef.current = false;
     }
@@ -268,7 +302,14 @@ const Exam = () => {
   // sending the student back through the instruction screen.
   const autoRestoreAttemptedRef = useRef(false);
   useEffect(() => {
-    if (!user || autoRestoreAttemptedRef.current || sessionId || loading || trialBlocked) return;
+    if (!user || autoRestoreAttemptedRef.current || sessionId || trialBlocked) return;
+    if (startImmediately) {
+      autoRestoreAttemptedRef.current = true;
+      setInstructionsAccepted(true);
+      void loadQuestions();
+      return;
+    }
+    if (loading) return;
     const startProvider = useSdashApi ? "sdashapi" : "local";
     const startConfiguration = JSON.stringify({
       provider: startProvider, subjects, mode, subjectQuestionCounts,
@@ -287,7 +328,7 @@ const Exam = () => {
     } catch (error) {
       console.warn("Could not inspect the saved exam recovery draft:", error);
     }
-  }, [user, sessionId, loading, trialBlocked, useSdashApi, subjectsParam, mode, countsParam, questionCountParam, timerParam, examination, yearParam, adaptivePractice]);
+  }, [user, sessionId, loading, trialBlocked, startImmediately, useSdashApi, subjectsParam, mode, countsParam, questionCountParam, timerParam, examination, yearParam, adaptivePractice]);
 
   useEffect(() => {
     if (!sessionId || submitting || submissionComplete) return;
@@ -655,7 +696,7 @@ const Exam = () => {
 
   const getSubjectName = (id: string) => SUBJECTS.find(s => s.id === id)?.name || id;
 
-  if (!instructionsAccepted && !sessionId && !trialBlocked) {
+  if (!instructionsAccepted && !sessionId && !trialBlocked && !startImmediately) {
     return (
       <div className="min-h-[100dvh] bg-background flex items-center justify-center px-4 py-8">
         <Card className="w-full max-w-xl overflow-hidden border-border/60 shadow-xl">
@@ -691,41 +732,73 @@ const Exam = () => {
   }
 
   if (loading) {
+    const preparationProgress = [0, 40, 80, 100][preparationStep];
+    const preparationItems = [
+      `Connecting to ${examination || "exam"} question bank`,
+      `Loading ${requestedCount} ${subjects.map(getSubjectName).join(", ") || "exam"} (${yearParam}) questions`,
+      requestedDurationMinutes === 0
+        ? "Initializing untimed CBT workspace..."
+        : `Initializing ${requestedDurationMinutes}-minute CBT timer & interface...`,
+    ];
+
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
-        <div className="text-center space-y-4 max-w-xs mx-auto px-4">
-          <motion.div
-            className="relative mx-auto w-20 h-20"
-            animate={{ rotate: 360 }}
-            transition={{ duration: 2, repeat: Infinity, ease: "linear" }}
-          >
-            <div className="absolute inset-0 rounded-full border-4 border-secondary" />
-            <div className="absolute inset-0 rounded-full border-4 border-primary border-t-transparent animate-spin" />
-          </motion.div>
-          <div className="space-y-2">
-            <motion.p
-              className="text-sm font-semibold"
-              animate={{ opacity: [0.5, 1, 0.5] }}
-              transition={{ duration: 1.5, repeat: Infinity }}
-            >
-              Preparing your questions...
-            </motion.p>
-            <div className="flex justify-center gap-1">
-              {["📚", "✏️", "🧠", "🎯"].map((emoji, i) => (
-                <motion.span
-                  key={i}
-                  className="text-lg"
-                  initial={{ y: 0 }}
-                  animate={{ y: [-4, 4, -4] }}
-                  transition={{ duration: 0.8, repeat: Infinity, delay: i * 0.15 }}
-                >
-                  {emoji}
-                </motion.span>
-              ))}
+      <div className="min-h-screen bg-white flex items-center justify-center p-4">
+        <section className="w-full max-w-md rounded-2xl border border-slate-100 bg-white p-6 text-center shadow-lg sm:p-8" aria-live="polite">
+          <div className="relative mx-auto mb-5 flex h-16 w-16 items-center justify-center">
+            <div className="absolute inset-0 rounded-full border-[3px] border-blue-100 border-t-blue-600 animate-spin" />
+            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-blue-50 text-xl font-extrabold tracking-tight text-blue-600">
+              RC
             </div>
-            <p className="text-[10px] text-muted-foreground">Shuffling & balancing difficulty levels</p>
           </div>
-        </div>
+          <h1 className="text-xl font-bold text-slate-900">Preparing Your Exam...</h1>
+          <p className="mx-auto mt-3 inline-flex max-w-full flex-wrap justify-center rounded-full bg-blue-50 px-3 py-1 text-xs font-medium text-slate-700">
+            {examination || "Exam"} • {subjects.map(getSubjectName).join(", ") || "Subject"} • {yearParam} • {requestedCount} Questions
+          </p>
+
+          <ol className="mt-7 space-y-4 text-left">
+            {preparationItems.map((item, index) => {
+              const isCompleted = preparationStep > index;
+              const isInProgress = preparationStep === index;
+              return (
+                <li key={item} className="flex items-start gap-3 text-sm text-slate-700">
+                  <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center">
+                    {isCompleted ? (
+                      <span className="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500 text-white">
+                        <Check className="h-3 w-3" strokeWidth={3} />
+                      </span>
+                    ) : isInProgress ? (
+                      <Loader2 className="h-5 w-5 animate-spin text-blue-600" />
+                    ) : (
+                      <span className="h-2 w-2 rounded-full bg-slate-200" />
+                    )}
+                  </span>
+                  <span>{item}</span>
+                </li>
+              );
+            })}
+          </ol>
+
+          <div className="mt-7">
+            <div
+              className="h-2 overflow-hidden rounded-full bg-slate-100"
+              role="progressbar"
+              aria-label="Exam preparation progress"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={preparationProgress}
+            >
+              <div
+                className="h-full rounded-full bg-blue-600 transition-[width] duration-300 ease-out"
+                style={{ width: `${preparationProgress}%` }}
+              />
+            </div>
+            <p className="mt-2 text-right text-sm font-bold text-blue-600">{preparationProgress}%</p>
+          </div>
+
+          <p className="mt-5 text-xs text-slate-400">
+            Tip: Use keys A–D to answer faster and N/P to move between questions.
+          </p>
+        </section>
       </div>
     );
   }

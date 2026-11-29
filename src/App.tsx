@@ -17,6 +17,7 @@ const Dashboard = lazy(() => import("./pages/Dashboard"));
 const Referral = lazy(() => import("./pages/Referral"));
 const Notifications = lazy(() => import("./pages/Notifications"));
 const SelectSubjects = lazy(() => import("./pages/SelectSubjects"));
+const PastQuestions = lazy(() => import("./pages/PastQuestions"));
 const Exam = lazy(() => import("./pages/Exam"));
 const Results = lazy(() => import("./pages/Results"));
 const AITutor = lazy(() => import("./pages/AITutor"));
@@ -76,7 +77,7 @@ const App = () => (
               <Route path="/ai-tutor" element={<ProtectedRoute><AppLayout><AITutor /></AppLayout></ProtectedRoute>} />
               <Route path="/profile" element={<ProtectedRoute><AppLayout><Profile /></AppLayout></ProtectedRoute>} />
               <Route path="/select-subjects" element={<ProtectedRoute><AppLayout><SelectSubjects /></AppLayout></ProtectedRoute>} />
-              <Route path="/past-questions" element={<ProtectedRoute><Navigate to="/select-subjects?mode=practice" replace /></ProtectedRoute>} />
+              <Route path="/past-questions" element={<ProtectedRoute><PastQuestions /></ProtectedRoute>} />
               <Route path="/past-questions/*" element={<ProtectedRoute><Navigate to="/select-subjects?mode=practice" replace /></ProtectedRoute>} />
               <Route path="/results/:sessionId" element={<ProtectedRoute><Results /></ProtectedRoute>} />
               <Route path="/library" element={<ProtectedRoute><AppLayout><Library /></AppLayout></ProtectedRoute>} />
