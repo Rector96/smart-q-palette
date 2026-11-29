@@ -117,7 +117,7 @@ language sql
 stable
 security definer
 set search_path = ''
-as $
+as $$
   select c.token, c.created_at, c.is_revoked, coalesce(c.student_name, c.first_name)
   from public.result_share_cards c
   where c.session_id = p_session_id
@@ -125,7 +125,7 @@ as $
     and c.is_cbt_result = true
   order by c.created_at desc
   limit 1;
-$;
+$$;
 
 revoke all on function public.get_my_cbt_result_share_card(uuid) from public, anon;
 grant execute on function public.get_my_cbt_result_share_card(uuid) to authenticated;
