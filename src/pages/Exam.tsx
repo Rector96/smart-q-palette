@@ -263,6 +263,32 @@ const Exam = () => {
     }
   };
 
+  // If the page is refreshed during an active exam, reopen the existing
+  // idempotent server session and restore its locally saved draft instead of
+  // sending the student back through the instruction screen.
+  const autoRestoreAttemptedRef = useRef(false);
+  useEffect(() => {
+    if (!user || autoRestoreAttemptedRef.current || sessionId || loading || trialBlocked) return;
+    const startProvider = useSdashApi ? "sdashapi" : "local";
+    const startConfiguration = JSON.stringify({
+      provider: startProvider, subjects, mode, subjectQuestionCounts,
+      duration: isTimed ? customDuration : 0, examination, year: selectedYear,
+      adaptive: adaptivePractice,
+    });
+    const startStorageKey = `rockcbt:exam-start:${user.id}:${startProvider}:${startConfiguration}`;
+    const draftStorageKey = `${startStorageKey}:draft`;
+    try {
+      const rawDraft = localStorage.getItem(draftStorageKey);
+      const draft = rawDraft ? JSON.parse(rawDraft) : null;
+      if (!draft || typeof draft.sessionId !== "string" || !draft.sessionId) return;
+      autoRestoreAttemptedRef.current = true;
+      setInstructionsAccepted(true);
+      void loadQuestions();
+    } catch (error) {
+      console.warn("Could not inspect the saved exam recovery draft:", error);
+    }
+  }, [user, sessionId, loading, trialBlocked, useSdashApi, subjectsParam, mode, countsParam, questionCountParam, timerParam, examination, yearParam, adaptivePractice]);
+
   useEffect(() => {
     if (!sessionId || submitting || submissionComplete) return;
 
