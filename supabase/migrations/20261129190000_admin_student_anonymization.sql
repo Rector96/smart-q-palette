@@ -39,7 +39,12 @@ begin
   if _target_user_id = _actor_user_id then
     raise exception 'Administrators cannot anonymize their own account' using errcode = '42501';
   end if;
-  if not private.has_role(_actor_user_id, 'admin'::public.app_role) then
+  -- The caller is restricted to service_role; verify the actor explicitly here.
+  -- private.has_role() relies on auth.uid(), which is null for service-role RPC calls.
+  if not exists (
+    select 1 from public.user_roles
+    where user_id = _actor_user_id and role = 'admin'::public.app_role
+  ) then
     raise exception 'Administrator access required' using errcode = '42501';
   end if;
   if not exists (select 1 from auth.users where id = _target_user_id) then
