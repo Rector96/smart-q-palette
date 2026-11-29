@@ -126,7 +126,7 @@ exports.handler = async (event) => {
 <p style="margin:18px 0 6px">See this achievement, then take your own practice exam on ROCKCBT.</p>
 <p style="margin:0 0 18px;font-weight:800;color:#2457c5">Referral code: ${escapedCode}</p>
 <a href="${safeLandingUrl}" style="display:inline-block;padding:12px 20px;border-radius:12px;background:#2457c5;color:#fff;text-decoration:none;font-weight:700">Start practising on ROCKCBT</a>
-</main><p style="margin:14px 0 0;color:#6b778a;font-size:13px">Practise past questions, take timed CBTs and track your improvement.</p>
+<p style="margin:14px 0 0;color:#6b778a;font-size:13px">Practise past questions, take timed CBTs and track your improvement.</p>
 </main>
 </body></html>`;
 
