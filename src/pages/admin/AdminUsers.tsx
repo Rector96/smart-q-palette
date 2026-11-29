@@ -5,13 +5,13 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Shield, ArrowLeft, Search, UserCheck, UserX, Crown, Headset, Loader2 } from "lucide-react";
+import { ArrowLeft, Search, UserCheck, UserX, Crown, Headset, Loader2, Trash2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useAdmin } from "@/hooks/useAdmin";
 
 interface Profile {
   id: string; user_id: string; full_name: string | null; email: string | null;
-  is_subscribed: boolean; trial_count: number; created_at: string;
+  is_subscribed: boolean; trial_count: number; created_at: string; anonymized_at: string | null;
 }
 
 const AdminUsers = () => {
@@ -28,9 +28,9 @@ const AdminUsers = () => {
     setLoading(true);
     const term = search.trim();
     const [byName, byEmail] = term ? await Promise.all([
-      supabase.from("profiles").select("*").ilike("full_name", "%" + term + "%").order("created_at", { ascending: false }).limit(60),
-      supabase.from("profiles").select("*").ilike("email", "%" + term + "%").order("created_at", { ascending: false }).limit(60),
-    ]) : [await supabase.from("profiles").select("*").order("created_at", { ascending: false }).limit(60), { data: [], error: null }];
+      supabase.from("profiles").select("*").is("anonymized_at", null).ilike("full_name", "%" + term + "%").order("created_at", { ascending: false }).limit(60),
+      supabase.from("profiles").select("*").is("anonymized_at", null).ilike("email", "%" + term + "%").order("created_at", { ascending: false }).limit(60),
+    ]) : [await supabase.from("profiles").select("*").is("anonymized_at", null).order("created_at", { ascending: false }).limit(60), { data: [], error: null }];
     const error = byName.error || byEmail.error;
     if (error) {
       setLoadError("Could not load customers. Please check your access and try again.");
@@ -83,6 +83,37 @@ const AdminUsers = () => {
     await fetchUsers();
   };
 
+  const anonymizeStudent = async (user: Profile) => {
+    const accepted = window.confirm(
+      "Remove this student's account? Their personal details and bank destination details will be anonymized, public result cards revoked, and login disabled. Exam statistics, payments, refunds, referral balances and audit history will be retained. This cannot be undone.",
+    );
+    if (!accepted) return;
+    const phrase = window.prompt('For final confirmation, type ANONYMIZE exactly. This action cannot be undone.');
+    if (phrase !== "ANONYMIZE") {
+      if (phrase !== null) toast({ title: "Account removal cancelled", description: "The confirmation phrase did not match." });
+      return;
+    }
+
+    setBusyId(user.user_id);
+    const { data, error } = await supabase.functions.invoke("admin-anonymize-student", {
+      body: { target_user_id: user.user_id, confirmation: "ANONYMIZE" },
+    });
+    setBusyId(null);
+
+    if (error || data?.success !== true) {
+      toast({
+        title: data?.partially_completed ? "Anonymized; login still needs attention" : "Account removal failed",
+        description: data?.error || error?.message || "The account was not confirmed as fully removed.",
+        variant: "destructive",
+      });
+      await fetchUsers();
+      return;
+    }
+
+    toast({ title: "Student account anonymized", description: "Login disabled. Exam statistics and required financial records were retained." });
+    await fetchUsers();
+  };
+
   return (
     <div className="min-h-screen bg-muted/30">
       <header className="sticky top-0 z-20 border-b bg-background/95 backdrop-blur">
@@ -121,6 +152,10 @@ const AdminUsers = () => {
                   </Button>
                   <Button variant="outline" size="sm" onClick={() => void resetTrials(u.user_id)} disabled={busyId === u.user_id}><UserCheck className="mr-1.5 h-3.5 w-3.5" /> Reset trials</Button>
                   <Button variant="outline" size="sm" onClick={() => void toggleSupportRole(u.user_id)} disabled={busyId === u.user_id}><Headset className="mr-1.5 h-3.5 w-3.5" /> {isSupport ? "Remove care role" : "Make care agent"}</Button>
+                  <Button variant="destructive" size="sm" onClick={() => void anonymizeStudent(u)} disabled={busyId === u.user_id || isSupport}>
+                    {busyId === u.user_id ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Trash2 className="mr-1.5 h-3.5 w-3.5" />}
+                    Anonymize & remove
+                  </Button>
                 </div>}
               </CardContent>
             </Card>;
