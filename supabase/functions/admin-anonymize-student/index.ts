@@ -12,6 +12,17 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 const isUuid = (value: unknown): value is string =>
   typeof value === "string" &&
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+const getJwtSessionId = (jwt: string): string | null => {
+  try {
+    const payload = jwt.split(".")[1];
+    if (!payload) return null;
+    const base64 = payload.replace(/-/g, "+").replace(/_/g, "/");
+    const decoded = JSON.parse(atob(base64.padEnd(Math.ceil(base64.length / 4) * 4, "=")));
+    return isUuid(decoded?.session_id) ? decoded.session_id : null;
+  } catch {
+    return null;
+  }
+};
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: cors });
@@ -37,6 +48,10 @@ Deno.serve(async (req) => {
       return json({ error: "Your session has expired. Please sign in again." }, 401);
     }
     const actorId = authData.user.id;
+    const actorSessionId = getJwtSessionId(token);
+    if (!actorSessionId) {
+      return json({ error: "Your administrator session is invalid. Please sign in again." }, 401);
+    }
 
     const body = await req.json().catch(() => ({}));
     const targetId = body?.target_user_id;
@@ -106,8 +121,12 @@ Deno.serve(async (req) => {
     }
 
     const { data: result, error: anonymizeError } = await serviceClient.rpc(
-      "admin_anonymize_student",
-      { _target_user_id: targetId, _actor_user_id: actorId },
+      "admin_anonymize_student_with_session",
+      {
+        _target_user_id: targetId,
+        _actor_user_id: actorId,
+        _actor_session_id: actorSessionId,
+      },
     );
     if (anonymizeError || result?.success !== true) {
       console.error("Student anonymization failed:", anonymizeError?.message || "RPC did not confirm success");
