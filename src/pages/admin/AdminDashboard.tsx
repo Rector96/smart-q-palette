@@ -5,34 +5,55 @@ import { Link, useNavigate } from "react-router-dom";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Users, CreditCard, BookOpen, BarChart3, Settings, LogOut, Shield, Library, Mail, Wifi, ArrowUpRight, Headset, Search, Sparkles, Banknote } from "lucide-react";
+import { Users, CreditCard, BookOpen, BarChart3, Settings, LogOut, Shield, Library, Mail, ArrowUpRight, Headset, Search, Sparkles, Banknote, ClipboardList } from "lucide-react";
 import Logo from "@/components/Logo";
 import { useAdmin } from "@/hooks/useAdmin";
-
-interface OnlineUser { user_id: string; display_name: string; current_page: string; current_subject: string | null; last_seen: string; }
 
 const AdminDashboard = () => {
   const { signOut } = useAuth();
   const { isAdmin, isSupportAgent } = useAdmin();
   const navigate = useNavigate();
-  const [stats, setStats] = useState({ totalUsers: 0, paidUsers: 0, revenue: 0, totalSessions: 0, totalQuestions: 0 });
-  const [onlineUsers, setOnlineUsers] = useState<OnlineUser[]>([]);
+  const [stats, setStats] = useState({ totalUsers: 0, paidUsers: 0, revenue: 0, totalSessions: 0, completedSessions: 0, todaySignups: 0, todaySessions: 0, totalQuestions: 0 });
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let active = true;
     const fetchStats = async () => {
       setLoading(true);
-      const [{ count: totalUsers }, { count: paidUsers }, { data: payments }, { count: totalSessions }, { count: totalQuestions }] = await Promise.all([
-        supabase.from("profiles").select("*", { count: "exact", head: true }),
-        supabase.from("profiles").select("*", { count: "exact", head: true }).eq("is_subscribed", true),
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const todayIso = today.toISOString();
+      const [
+        { count: totalUsers },
+        { count: paidUsers },
+        { data: payments },
+        { count: totalSessions },
+        { count: completedSessions },
+        { count: todaySignups },
+        { count: todaySessions },
+        { count: totalQuestions },
+      ] = await Promise.all([
+        supabase.from("profiles").select("*", { count: "exact", head: true }).is("anonymized_at", null),
+        supabase.from("profiles").select("*", { count: "exact", head: true }).is("anonymized_at", null).eq("is_subscribed", true),
         supabase.from("payments").select("amount").eq("status", "success"),
         supabase.from("exam_sessions").select("*", { count: "exact", head: true }),
+        supabase.from("exam_sessions").select("*", { count: "exact", head: true }).eq("completed", true),
+        supabase.from("profiles").select("*", { count: "exact", head: true }).is("anonymized_at", null).gte("created_at", todayIso),
+        supabase.from("exam_sessions").select("*", { count: "exact", head: true }).gte("started_at", todayIso),
         supabase.from("questions").select("*", { count: "exact", head: true }),
       ]);
-      const revenue = payments?.reduce((sum, p) => sum + Number(p.amount), 0) || 0;
+      const revenue = payments?.reduce((sum, payment) => sum + Number(payment.amount || 0), 0) || 0;
       if (active) {
-        setStats({ totalUsers: totalUsers || 0, paidUsers: paidUsers || 0, revenue, totalSessions: totalSessions || 0, totalQuestions: totalQuestions || 0 });
+        setStats({
+          totalUsers: totalUsers || 0,
+          paidUsers: paidUsers || 0,
+          revenue,
+          totalSessions: totalSessions || 0,
+          completedSessions: completedSessions || 0,
+          todaySignups: todaySignups || 0,
+          todaySessions: todaySessions || 0,
+          totalQuestions: totalQuestions || 0,
+        });
         setLoading(false);
       }
     };
@@ -40,28 +61,21 @@ const AdminDashboard = () => {
     return () => { active = false; };
   }, []);
 
-  useEffect(() => {
-    let active = true;
-    const loadOnline = async () => {
-      const cutoff = new Date(Date.now() - 90000).toISOString();
-      const { data } = await supabase.from("online_presence").select("user_id, display_name, current_page, current_subject, last_seen").gte("last_seen", cutoff);
-      if (active) setOnlineUsers((data as OnlineUser[]) || []);
-    };
-    void loadOnline();
-    const channel = supabase.channel("online-presence-admin").on("postgres_changes", { event: "*", schema: "public", table: "online_presence" }, () => void loadOnline()).subscribe();
-    return () => { active = false; void supabase.removeChannel(channel); };
-  }, []);
 
   const metrics = [
     { icon: Users, label: "Total customers", value: stats.totalUsers.toLocaleString(), hint: "Registered accounts", to: "/admin/users", tone: "text-primary bg-primary/10" },
     { icon: CreditCard, label: "Paid customers", value: stats.paidUsers.toLocaleString(), hint: "Active access", to: "/admin/users", tone: "text-emerald-600 bg-emerald-500/10" },
     { icon: BarChart3, label: "Payments received", value: "₦" + stats.revenue.toLocaleString(), hint: "Successful payments", to: "/admin/payments", tone: "text-amber-600 bg-amber-500/10" },
     { icon: BookOpen, label: "Question bank", value: stats.totalQuestions.toLocaleString(), hint: "Available questions", to: "/admin/content", tone: "text-violet-600 bg-violet-500/10" },
+    { icon: Users, label: "New today", value: stats.todaySignups.toLocaleString(), hint: "Student registrations today", to: "/admin/users", tone: "text-sky-600 bg-sky-500/10" },
+    { icon: BarChart3, label: "Exams today", value: stats.todaySessions.toLocaleString(), hint: "Exam sessions started today", to: "/admin/users", tone: "text-indigo-600 bg-indigo-500/10" },
+    { icon: BookOpen, label: "Completed exams", value: stats.completedSessions.toLocaleString(), hint: "Successfully completed sessions", to: "/admin/users", tone: "text-teal-600 bg-teal-500/10" },
   ];
   const sections = [
     { icon: Users, title: "Customers", description: "Find accounts, check access and help students.", to: "/admin/users", action: "Manage customers" },
     { icon: CreditCard, title: "Payments & access", description: "Review payments and activate verified transfers.", to: "/admin/payments", action: "Open payments" },
     { icon: Banknote, title: "Referral payouts", description: "Approve Paystack transfer codes and track referral withdrawals.", to: "/admin/referrals", action: "Manage referral payouts" },
+    { icon: ClipboardList, title: "Admin audit history", description: "Review account, access and payment actions performed by administrators.", to: "/admin/audit", action: "Review audit history" },
     { icon: BookOpen, title: "Question bank", description: "Manage subjects, questions and learning content.", to: "/admin/content", action: "Manage content" },
     { icon: Library, title: "Digital library", description: "Manage books and learning resources.", to: "/admin/library", action: "Open library" },
     { icon: Mail, title: "Communication", description: "Send important updates to your users.", to: "/admin/email", action: "Send message" },
@@ -69,10 +83,6 @@ const AdminDashboard = () => {
   ];
   const visibleSections = isAdmin ? sections : sections.filter((item) => ["/admin/users", "/admin/payments"].includes(item.to));
   const visibleMetrics = isAdmin ? metrics : metrics.filter((item) => ["/admin/users", "/admin/payments"].includes(item.to));
-  const getPageLabel = (page: string) => {
-    const map: Record<string, string> = { exam: "Taking an exam", dashboard: "Student dashboard", browsing: "Browsing", "ai-tutor": "AI Tutor", library: "Digital library", "live-quiz": "Live quiz" };
-    return map[page] || page;
-  };
 
   return (
     <div className="min-h-screen bg-muted/30">
@@ -108,7 +118,7 @@ const AdminDashboard = () => {
           </div>
         </section>
 
-        <section className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        <section className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
           {metrics.map((item) => (
             <Link key={item.label} to={item.to} className="group min-w-0">
               <Card className="h-full border-border/70 transition-all group-hover:-translate-y-0.5 group-hover:border-primary/30 group-hover:shadow-sm">
@@ -139,20 +149,6 @@ const AdminDashboard = () => {
             </div>
           </div>
           <aside className="space-y-3">
-            <Card className="border-border/70">
-              <CardContent className="p-4 sm:p-5">
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-2"><div className="rounded-lg bg-emerald-500/10 p-2 text-emerald-600"><Wifi className="h-4 w-4" /></div><div><h2 className="text-sm font-semibold">Live activity</h2><p className="text-[11px] text-muted-foreground">Active in the last 90 seconds</p></div></div>
-                  <Badge variant="secondary">{onlineUsers.length} online</Badge>
-                </div>
-                <div className="mt-4 space-y-3">
-                  {onlineUsers.slice(0, 5).map((u) => (
-                    <div key={u.user_id} className="flex min-w-0 items-center justify-between gap-3"><div className="min-w-0"><p className="truncate text-xs font-medium">{u.display_name || "Student"}</p><p className="truncate text-[11px] text-muted-foreground">{getPageLabel(u.current_page)}</p></div>{u.current_subject && <Badge variant="outline" className="max-w-[110px] truncate text-[10px]">{u.current_subject}</Badge>}</div>
-                  ))}
-                  {onlineUsers.length === 0 && <p className="py-4 text-center text-xs text-muted-foreground">No students online right now.</p>}
-                </div>
-              </CardContent>
-            </Card>
             {isAdmin && <Card className="border-primary/15 bg-primary/[0.03]"><CardContent className="flex items-start gap-3 p-4"><div className="rounded-lg bg-primary/10 p-2 text-primary"><Headset className="h-4 w-4" /></div><div className="min-w-0"><h3 className="text-sm font-semibold">Customer care shortcut</h3><p className="mt-1 text-xs leading-5 text-muted-foreground">Search a customer, check their access and resolve a payment issue.</p><Link to="/admin/users" className="mt-3 inline-flex items-center text-xs font-semibold text-primary">Open customer list <ArrowUpRight className="ml-1 h-3.5 w-3.5" /></Link></div></CardContent></Card>}
           </aside>
         </section>
