@@ -32,6 +32,7 @@ declare
   v_bank_count integer;
   v_quiz_count integer;
   v_share_count integer;
+  v_already_anonymized boolean;
 begin
   if _target_user_id is null or _actor_user_id is null then
     raise exception 'A target student and administrator are required' using errcode = '22004';
@@ -57,6 +58,11 @@ begin
   ) then
     raise exception 'Staff accounts cannot be anonymized through student account removal' using errcode = '42501';
   end if;
+
+  select exists (
+    select 1 from public.profiles
+    where user_id = _target_user_id and anonymized_at is not null
+  ) into v_already_anonymized;
 
   update public.profiles
      set full_name = 'Deleted student',
@@ -121,9 +127,10 @@ begin
      set reason = 'Student account anonymized by administrator'
    where target_user_id = _target_user_id;
 
-  insert into public.admin_audit_logs (
-    actor_user_id, action, target_user_id, details
-  ) values (
+  if not v_already_anonymized then
+    insert into public.admin_audit_logs (
+      actor_user_id, action, target_user_id, details
+    ) values (
     _actor_user_id,
     'user.personal_data_anonymized',
     _target_user_id,
@@ -136,10 +143,12 @@ begin
       'payment_and_refund_records_retained', true,
       'referral_ledger_retained', true
     )
-  );
+    );
+  end if;
 
   return jsonb_build_object(
     'success', true,
+    'already_anonymized', v_already_anonymized,
     'profile_rows', v_profile_count,
     'bank_accounts_scrubbed', v_bank_count,
     'quiz_participants_anonymized', v_quiz_count,
