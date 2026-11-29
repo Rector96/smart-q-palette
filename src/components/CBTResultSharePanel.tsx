@@ -52,6 +52,7 @@ const CBTResultSharePanel = ({
       if (latest.is_revoked) return;
       const link = buildResultShareUrl(window.location.origin, latest.token, referralCode, "share");
       setToken(latest.token);
+      if (latest.student_name) setDisplayName(latest.student_name);
       setShareUrl(link);
     };
     void restoreShareLink();
@@ -251,8 +252,8 @@ const CBTResultSharePanel = ({
         <div className="flex min-w-0 flex-col gap-3">
           <div className="space-y-1">
             <label htmlFor="cbt-result-share-name" className="text-sm font-medium">Name shown on your card</label>
-            <Input id="cbt-result-share-name" value={displayName} maxLength={80} onChange={(event) => setDisplayName(event.target.value)} placeholder="Your full name" autoComplete="name" />
-            <p className="text-xs text-muted-foreground">Your name appears on the card. Private answers and account details are never shared.</p>
+            <Input id="cbt-result-share-name" value={displayName} maxLength={80} disabled={busy || Boolean(token)} onChange={(event) => setDisplayName(event.target.value)} placeholder="Your full name" autoComplete="name" />
+            <p className="text-xs text-muted-foreground">Your name appears on the card. Disable an existing link before changing the name. Private answers and account details are never shared.</p>
           </div>
           <div className="rounded-lg border bg-muted/20 p-3 text-sm">
             <div className="mb-1 flex items-center gap-2 font-semibold"><ShieldCheck className="h-4 w-4 text-primary" /> Public preview only</div>
