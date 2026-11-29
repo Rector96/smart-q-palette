@@ -38,6 +38,10 @@ const Auth = () => {
   const { signIn, signUp } = useAuth();
   const { toast } = useToast();
   const navigate = useNavigate();
+  const getPostAuthRedirect = () => {
+    const target = new URLSearchParams(window.location.search).get("redirect");
+    return target && target.startsWith("/") && !target.startsWith("//") ? target : "/dashboard";
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -62,7 +66,7 @@ const Auth = () => {
         if (error) {
           toast({ title: "Login failed", description: error.message, variant: "destructive" });
         } else {
-          navigate("/dashboard");
+          navigate(getPostAuthRedirect(), { replace: true });
         }
       } else {
         const referralSource = referralCode && referralCode === initialReferral?.code
@@ -96,7 +100,7 @@ const Auth = () => {
     try {
       const { error } = await supabase.auth.signInWithOAuth({
         provider: "google",
-        options: { redirectTo: `${window.location.origin}/dashboard` },
+        options: { redirectTo: `${window.location.origin}${getPostAuthRedirect()}` },
       });
 
       if (error) {
