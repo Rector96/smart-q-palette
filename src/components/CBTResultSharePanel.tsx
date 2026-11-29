@@ -239,7 +239,11 @@ const CBTResultSharePanel = ({
       <CardContent className="grid gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(250px,0.8fr)]">
         <div className="min-w-0 space-y-3">
           <div className="overflow-hidden rounded-xl border bg-muted/20">
-            <canvas ref={canvasRef} className="block h-auto w-full" aria-label={`${displayName} scored ${correct} out of ${total} in ${subject} on ROCKCBT.`} />
+            {disabled ? (
+              <div className="grid min-h-32 place-items-center p-5 text-center text-sm text-muted-foreground">A public share card is not available for this result provider yet.</div>
+            ) : (
+              <canvas ref={canvasRef} className="block h-auto w-full" aria-label={`${displayName} scored ${correct} out of ${total} in ${subject} on ROCKCBT.`} />
+            )}
           </div>
           {shareUrl && (
             <div className="flex min-w-0 items-center gap-2 rounded-lg border bg-muted/30 p-2">
