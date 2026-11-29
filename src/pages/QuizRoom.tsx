@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Users, Copy, Share2, Play, Trophy, Clock, AlertTriangle, Crown, CheckCircle2, XCircle, ArrowLeft } from "lucide-react";
 import ScientificCalculator from "@/components/ScientificCalculator";
 import { useToast } from "@/hooks/use-toast";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { motion, AnimatePresence } from "framer-motion";
 import { cn } from "@/lib/utils";
 import QuizResultMobileShare from "@/components/QuizResultMobileShare";
@@ -169,6 +170,7 @@ const QuizRoom = () => {
   const [answersByQuestion, setAnswersByQuestion] = useState<Record<number, string | null>>({});
   const [hasSubmitted, setHasSubmitted] = useState(false);
   const [submittingQuiz, setSubmittingQuiz] = useState(false);
+  const [showSubmitConfirm, setShowSubmitConfirm] = useState(false);
   const [timeLeft, setTimeLeft] = useState(0);
   const [timerWarning, setTimerWarning] = useState<"one-minute" | "thirty-seconds" | "ten-seconds" | null>(null);
   const [passageFontSize, setPassageFontSize] = useState(16);
@@ -574,7 +576,6 @@ const QuizRoom = () => {
   const finalizeQuiz = async () => {
     if (!room || !user || hasSubmitted || submittingQuiz) return;
     const answeredCount = Object.values(answersByQuestion).filter((answer) => answer !== null).length;
-    if (!window.confirm(`Submit your quiz now? You have answered ${answeredCount} of ${room.questions.length} questions. You cannot change your answers after submission.`)) return;
     setSubmittingQuiz(true);
     try {
       const { data, error } = await supabase.functions.invoke("live-quiz", {
@@ -1115,7 +1116,7 @@ const QuizRoom = () => {
               <Button className="rounded-xl" onClick={advanceQuestion} disabled={currentQ >= questions.length - 1}>
                 Next
               </Button>
-              <Button className="rounded-xl" onClick={finalizeQuiz} disabled={submittingQuiz}>
+              <Button className="rounded-xl" onClick={() => setShowSubmitConfirm(true)} disabled={submittingQuiz}>
                 {submittingQuiz ? "Submitting..." : "Submit"}
               </Button>
             </div>
@@ -1124,6 +1125,26 @@ const QuizRoom = () => {
       </div>,
       document.body
     )}
+    <AlertDialog open={showSubmitConfirm} onOpenChange={(open) => !submittingQuiz && setShowSubmitConfirm(open)}>
+      <AlertDialogContent className="w-[calc(100%-2rem)] max-w-md rounded-2xl border-border/70 bg-card p-5 shadow-2xl sm:p-6">
+        <AlertDialogHeader className="space-y-2 text-left">
+          <div className="mb-1 flex h-11 w-11 items-center justify-center rounded-xl bg-primary/10 text-primary">
+            <Trophy className="h-5 w-5" />
+          </div>
+          <AlertDialogTitle className="text-lg font-extrabold">Submit your quiz?</AlertDialogTitle>
+          <AlertDialogDescription className="text-sm leading-relaxed">
+            You have answered <span className="font-bold text-foreground">{Object.values(answersByQuestion).filter((answer) => answer !== null).length} of {questions.length}</span> questions.
+            Once submitted, you cannot change your answers. Your score will be added to the live leaderboard.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter className="mt-2 gap-2 sm:gap-2">
+          <AlertDialogCancel disabled={submittingQuiz} className="mt-0 rounded-xl">Continue quiz</AlertDialogCancel>
+          <AlertDialogAction disabled={submittingQuiz} onClick={() => { void finalizeQuiz(); }} className="rounded-xl bg-primary px-5 text-primary-foreground hover:bg-primary/90">
+            Submit quiz
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
     </>
   );
 };
