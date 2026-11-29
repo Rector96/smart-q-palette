@@ -12,6 +12,7 @@ import { Copy, Share2, Wallet, Loader2, Landmark, ArrowDownToLine, CheckCircle2,
 import SEOHead from "@/components/SEOHead";
 import logoImg from "@/assets/logo.png";
 import { shareTransactionReceipt } from "@/lib/transactionReceipt";
+import ReferralSharePanel from "@/components/ReferralSharePanel";
 import "./Referral.css";
 
 type ReferralProfile = {
@@ -369,25 +370,7 @@ const Referral = () => {
                 </CardContent>
               </Card>
 
-              <Card className="referral-share referral-card rounded-3xl">
-                <CardContent className="flex h-full flex-col justify-between space-y-4 p-4 sm:p-5">
-                  <div>
-                    <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-2xl bg-primary/10"><Share2 className="h-5 w-5 text-primary" /></div>
-                    <h2 className="text-lg font-bold">Share your practice link</h2>
-                    <p className="mt-1 text-xs leading-relaxed text-muted-foreground">Invite a friend and earn ₦500 for every successful subscription through your link.</p>
-                  </div>
-                  <div className="space-y-3">
-                    <div className="flex min-w-0 items-center gap-2 rounded-2xl border border-border bg-muted/40 p-2">
-                      <span className="min-w-0 flex-1 truncate px-1 text-xs">{referralShareUrl || "Referral link unavailable"}</span>
-                      <Button size="icon" variant="outline" className="h-9 w-9 shrink-0 rounded-xl" onClick={() => void copyLink()} disabled={!referralShareUrl} aria-label="Copy referral link"><Copy className="h-4 w-4" /></Button>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <Button className="h-11 flex-1 rounded-xl" onClick={() => void shareLink()} disabled={!referralShareUrl}><Share2 className="mr-2 h-4 w-4" />Share referral link</Button>
-                      {profile?.referral_code && <Badge variant="secondary" className="h-11 shrink-0 items-center rounded-xl px-3">Code: {profile.referral_code}</Badge>}
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
+              <ReferralSharePanel referralCode={profile?.referral_code || ""} shareUrl={referralShareUrl} />
 
             {withdrawalConfirmation && <Card className={"referral-state overflow-hidden rounded-3xl border-0 shadow-xl " + (withdrawalConfirmation.status === "success" ? "bg-gradient-to-br from-emerald-950 via-emerald-900 to-slate-950 text-white" : withdrawalConfirmation.status === "failed" || withdrawalConfirmation.status === "reversed" ? "border border-destructive/40 bg-destructive/5" : "border border-primary/20 bg-card")}>
               <CardContent className="space-y-5 p-5 sm:p-7">
