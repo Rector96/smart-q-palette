@@ -172,6 +172,7 @@ const QuizRoom = () => {
   const [quizEnded, setQuizEnded] = useState(false);
   const [tabWarning, setTabWarning] = useState(false);
   const [quizResultStats, setQuizResultStats] = useState<QuizResultStats | null>(null);
+  const [hostOnlyResults, setHostOnlyResults] = useState(false);
   const [resultStatsLoading, setResultStatsLoading] = useState(true);
   const [resultStatsError, setResultStatsError] = useState("");
   const [resultProfileName, setResultProfileName] = useState("");
@@ -320,6 +321,13 @@ const QuizRoom = () => {
       description: resultsResponse.error.message,
       variant: "destructive",
     });
+    return;
+  }
+
+  if (resultsResponse.data?.is_host && !resultsResponse.data?.is_participant) {
+    setHostOnlyResults(true);
+    loadedResultsRoom.current = room.id;
+    setResultStatsLoading(false);
     return;
   }
 
@@ -683,7 +691,35 @@ const QuizRoom = () => {
         </main>
         </div>
         <div className="quiz-results-mobile">
-          {quizResultStats && (
+          {hostOnlyResults && (
+            <section className="mx-auto w-full max-w-xl space-y-4">
+              <Card className="rounded-3xl border-border/60 shadow-sm">
+                <CardContent className="space-y-2 p-5 text-center">
+                  <p className="text-xs font-bold uppercase tracking-[0.16em] text-primary">Host results</p>
+                  <h2 className="text-2xl font-extrabold">Final standings</h2>
+                  <p className="text-sm text-muted-foreground">{resultSubject} · {questions.length} questions · {participants.length} players</p>
+                  {winner && <p className="pt-2 text-lg font-bold">{winner.display_name} won with {winner.score} points.</p>}
+                </CardContent>
+              </Card>
+              <div className="space-y-2">
+                {sorted.map((participant, index) => (
+                  <Card key={participant.id} className="rounded-2xl border-border/60 shadow-none">
+                    <CardContent className="flex items-center gap-3 p-4">
+                      <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/10 font-extrabold text-primary">{index + 1}</span>
+                      <span className="min-w-0 flex-1 truncate font-semibold">{participant.display_name}</span>
+                      <span className="font-extrabold tabular-nums text-primary">{participant.score} pts</span>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+              <Button className="h-12 w-full rounded-xl font-bold" onClick={handleRematch} disabled={rematchLoading || participants.length === 0}>
+                {rematchLoading ? "Preparing rematch..." : "Rematch with same players"}
+              </Button>
+              <Button variant="outline" className="h-12 w-full rounded-xl font-bold" onClick={() => navigate("/live-quiz")}>Create another quiz</Button>
+              <Button variant="outline" className="h-12 w-full rounded-xl font-bold" onClick={() => navigate("/dashboard")}>Back to Dashboard</Button>
+            </section>
+          )}
+          {!hostOnlyResults && quizResultStats && (
             <QuizResultMobileShare
               resultId={room.id}
               roomCode={room.room_code}
@@ -706,7 +742,7 @@ const QuizRoom = () => {
               onDashboard={() => navigate("/dashboard")}
             />
           )}
-          {!quizResultStats && (
+          {!hostOnlyResults && !quizResultStats && (
             <div className="quiz-results-mobile-load-state" role={resultStatsError ? "alert" : "status"}>
               <p>{resultStatsError ? "Your quiz results could not be loaded." : "Loading your quiz results…"}</p>
               {resultStatsError && <p className="quiz-results-mobile-load-error">{resultStatsError}</p>}
