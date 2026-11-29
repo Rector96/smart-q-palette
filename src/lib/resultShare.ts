@@ -138,7 +138,7 @@ export function drawResultShareCard(canvas: HTMLCanvasElement, data: ResultShare
     codeFontSize -= 3;
     context.font = `800 ${codeFontSize}px system-ui, -apple-system, Segoe UI, sans-serif`;
   }
-  context.fillText(`Code: ${data.referralCode}`, 112, 1550);
+  context.fillText(data.referralCode ? `Code: ${data.referralCode}` : "Join ROCKCBT for free CBT practice", 112, 1550);
   context.fillStyle = "#56637b";
   context.font = "500 30px system-ui, -apple-system, Segoe UI, sans-serif";
   context.fillText("Practise for free on RockCBT", 112, 1640);
@@ -211,7 +211,7 @@ function drawLandscapeResultShareCard(canvas: HTMLCanvasElement, data: ResultSha
   roundedRect(context, 56, 466, 1088, 142, 52);
   context.fillStyle = "#ffffff";
   context.fill();
-  const challengeText = `Beat my score | ${data.siteHost} | Code: ${data.referralCode}`;
+  const challengeText = data.referralCode\n    ? `Beat my score | ${data.siteHost} | Code: ${data.referralCode}`\n    : `Join ROCKCBT | ${data.siteHost} | Free CBT practice`;
   let challengeFontSize = 33;
   context.fillStyle = "#18345f";
   context.font = `600 ${challengeFontSize}px system-ui, -apple-system, Segoe UI, sans-serif`;
