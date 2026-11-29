@@ -903,7 +903,7 @@ const QuizRoom = () => {
             }
 
             return (
-              <Card key={opt} role="button" tabIndex={answered ? -1 : 0} aria-disabled={answered} className={cn("quiz-live-answer cursor-pointer rounded-2xl border-2 transition-all duration-200 active:scale-[0.99] sm:rounded-2xl", optionClass, isSelected && "scale-[1.01] ring-2 ring-primary/25 shadow-lg shadow-primary/10", answered && "pointer-events-none", !answered && "hover:-translate-y-0.5 hover:shadow-lg hover:shadow-primary/5")} onClick={() => handleAnswer(opt)}>
+              <Card key={opt} role="button" tabIndex={answered ? -1 : 0} aria-disabled={answered} className={cn("quiz-live-answer cursor-pointer rounded-2xl border-2 transition-all duration-200 active:scale-[0.99] sm:rounded-2xl", optionClass, isSelected && "ring-2 ring-primary/25 shadow-md shadow-primary/10", answered && "pointer-events-none", !answered && "hover:-translate-y-0.5 hover:shadow-lg hover:shadow-primary/5")} onClick={() => handleAnswer(opt)}>
                 <CardContent className="quiz-live-answer-content flex min-h-[64px] items-center gap-4 p-4 sm:p-5">
                   <div className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-sm font-extrabold", showResult && isCorrect ? "bg-[hsl(var(--success))] text-white" : showResult && isSelected ? "bg-destructive text-white" : "bg-secondary")}>
                     {showResult && isCorrect ? <CheckCircle2 className="h-4 w-4" /> : showResult && isSelected ? <XCircle className="h-4 w-4" /> : opt}
@@ -988,7 +988,7 @@ const QuizRoom = () => {
                   {isAdvancing
                     ? (advanceCommitted ? "Refreshing question..." : "Loading next question...")
                     : revealRemaining > 0
-                      ? `Please wait ${revealRemaining}s to continue`
+                      ? "Next Question"
                       : advanceCommitted
                         ? "Refresh question"
                         : currentQ === questions.length - 1 ? "Finish Quiz" : "Next Question"}
