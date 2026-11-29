@@ -67,7 +67,7 @@ alter table public.quiz_answers
   add column if not exists points_awarded integer not null default 0,
   add column if not exists answered_at timestamptz not null default now();
 
-do $
+do $$
 begin
   if not exists (select 1 from pg_constraint where conrelid='public.quiz_participants'::regclass and conname='quiz_participants_room_id_user_id_key') then
     alter table public.quiz_participants add constraint quiz_participants_room_id_user_id_key unique (room_id,user_id);
