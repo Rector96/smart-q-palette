@@ -49,6 +49,9 @@ interface QuizRoomState {
   current_question_index: number;
   question_started_at: string | null;
   time_per_question: number;
+  duration_seconds: number;
+  started_at: string | null;
+  paused_duration_remaining_seconds: number | null;
   questions: QuizQuestion[];
 }
 
@@ -86,7 +89,8 @@ const parseQuizRoom = (value: unknown): QuizRoomState | null => {
     typeof value.subject !== "string" ||
     typeof value.status !== "string" ||
     typeof value.current_question_index !== "number" ||
-    typeof value.time_per_question !== "number"
+    typeof value.time_per_question !== "number" ||
+    typeof value.duration_seconds !== "number"
   ) return null;
   return {
     id: value.id,
@@ -100,6 +104,9 @@ const parseQuizRoom = (value: unknown): QuizRoomState | null => {
     current_question_index: value.current_question_index,
     question_started_at: typeof value.question_started_at === "string" ? value.question_started_at : null,
     time_per_question: value.time_per_question,
+    duration_seconds: value.duration_seconds,
+    started_at: typeof value.started_at === "string" ? value.started_at : null,
+    paused_duration_remaining_seconds: typeof value.paused_duration_remaining_seconds === "number" ? value.paused_duration_remaining_seconds : null,
     questions: value.questions,
   };
 };
@@ -160,6 +167,7 @@ const QuizRoom = () => {
   const loadedResultsRoom = useRef<string | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const answerTimeRef = useRef(0);
+  const expiryHandledRoom = useRef<string | null>(null);
 
   useEffect(() => {
     if (!revealUntil) return;
@@ -195,12 +203,14 @@ const QuizRoom = () => {
     if (nextRoom.status === "ended") setQuizEnded(true);
     else setQuizEnded(false);
     if (nextRoom.status === "live") {
-      const startedAt = nextRoom.question_started_at ? new Date(nextRoom.question_started_at).getTime() : Date.now();
+      const startedAt = nextRoom.started_at ? new Date(nextRoom.started_at).getTime() : Date.now();
       const elapsed = Math.max(0, Math.floor((Date.now() - startedAt) / 1000));
-      setTimeLeft(Math.max(0, nextRoom.time_per_question - elapsed));
+      setTimeLeft(Math.max(0, nextRoom.duration_seconds - elapsed));
       setSelectedOption(answer?.selected_option || null);
       setAnswered(Boolean(answer));
       setShowResult(Boolean(answer));
+    } else if (nextRoom.status === "paused") {
+      setTimeLeft(Math.max(0, nextRoom.paused_duration_remaining_seconds ?? nextRoom.duration_seconds));
     }
     setLoading(false);
   }, [roomCode, user]);
@@ -375,19 +385,41 @@ const QuizRoom = () => {
     };
   }, [quizEnded, room, user, toast]);
 
-  // Timer
+  // One shared countdown for the entire quiz, independent of whether a
+  // participant has answered the current question.
   useEffect(() => {
-    if (room?.status !== "live" || quizEnded || answered) return;
-    if (timeLeft <= 0) {
-      handleAutoSubmit();
-      return;
-    }
-    timerRef.current = setTimeout(() => {
-      setTimeLeft(t => t - 1);
-      answerTimeRef.current += 1;
-    }, 1000);
-    return () => { if (timerRef.current) clearTimeout(timerRef.current); };
-  }, [timeLeft, room?.status, quizEnded, answered]);
+    if (room?.status !== "live" || quizEnded || !room.started_at) return;
+    const updateRemaining = () => {
+      const startedAt = new Date(room.started_at as string).getTime();
+      const remaining = Math.max(0, Math.ceil(
+        (room.duration_seconds - (Date.now() - startedAt) / 1000)
+      ));
+      setTimeLeft(remaining);
+
+      if (remaining === 0 && isHost && expiryHandledRoom.current !== room.id) {
+        expiryHandledRoom.current = room.id;
+        void (async () => {
+          const { data, error } = await supabase.functions.invoke("live-quiz", {
+            body: { action: "end", room_id: room.id },
+          });
+          if (error || data?.error) {
+            expiryHandledRoom.current = null;
+            toast({
+              title: "Quiz time has ended",
+              description: data?.error || error?.message || "Unable to close the room automatically.",
+              variant: "destructive",
+            });
+          } else {
+            await refreshRoom();
+          }
+        })();
+      }
+    };
+
+    updateRemaining();
+    const interval = setInterval(updateRemaining, 1000);
+    return () => clearInterval(interval);
+  }, [room?.id, room?.status, room?.started_at, room?.duration_seconds, quizEnded, isHost, refreshRoom, toast]);
 
   // Anti-cheating: tab switch detection
   useEffect(() => {
@@ -693,7 +725,7 @@ const QuizRoom = () => {
                 <span>{room.subject}</span><span aria-hidden="true">·</span>
                 <span>{room.room_code?.startsWith("D") ? "1-vs-1 Friend Battle" : "Group Quiz"}</span><span aria-hidden="true">·</span>
                 <span>{questions.length} questions</span><span aria-hidden="true">·</span>
-                <span>{room.time_per_question}s per question</span>
+                <span>{Math.round(room.duration_seconds / 60)} minutes total</span>
               </div>
             </div>
           </header>
@@ -757,7 +789,7 @@ const QuizRoom = () => {
   // LIVE QUIZ
   if (!currentQuestion) return null;
   const progress = ((currentQ + 1) / questions.length) * 100;
-  const timerPercent = room.time_per_question > 0 ? (timeLeft / room.time_per_question) * 100 : 0;
+  const timerPercent = room.duration_seconds > 0 ? (timeLeft / room.duration_seconds) * 100 : 0;
   const sorted = [...participants].sort((a, b) => b.score - a.score);
 
   return (
@@ -790,7 +822,7 @@ const QuizRoom = () => {
             <span className="hidden rounded-full bg-secondary px-2.5 py-1 text-[10px] font-semibold text-muted-foreground sm:inline-flex"><Users className="mr-1 h-3 w-3" />{participants.length} playing</span>
             <div className="flex items-center gap-1.5 rounded-full border border-border/60 bg-background px-3 py-1.5">
             <Clock className={cn("h-3.5 w-3.5", timeLeft <= 5 ? "text-destructive" : "text-muted-foreground")} />
-            <span className={cn("text-sm font-extrabold tabular-nums", timeLeft <= 5 && "text-destructive")}>{timeLeft}s</span>
+            <span className={cn("text-sm font-extrabold tabular-nums", timeLeft <= 5 && "text-destructive")}>{`${Math.floor(timeLeft / 60)}:${String(timeLeft % 60).padStart(2, "0")}`}</span>
             </div>
           </div>
         </div>
