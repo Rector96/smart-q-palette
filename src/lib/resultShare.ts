@@ -211,7 +211,9 @@ function drawLandscapeResultShareCard(canvas: HTMLCanvasElement, data: ResultSha
   roundedRect(context, 56, 466, 1088, 142, 52);
   context.fillStyle = "#ffffff";
   context.fill();
-  const challengeText = data.referralCode\n    ? `Beat my score | ${data.siteHost} | Code: ${data.referralCode}`\n    : `Join ROCKCBT | ${data.siteHost} | Free CBT practice`;
+  const challengeText = data.referralCode
+    ? `Beat my score | ${data.siteHost} | Code: ${data.referralCode}`
+    : `Join ROCKCBT | ${data.siteHost} | Free CBT practice`;
   let challengeFontSize = 33;
   context.fillStyle = "#18345f";
   context.font = `600 ${challengeFontSize}px system-ui, -apple-system, Segoe UI, sans-serif`;
