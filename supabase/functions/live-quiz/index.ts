@@ -269,7 +269,7 @@ let questions: GeneratedQuizQuestion[] | null = null;
 
       if (!subject || !Number.isInteger(requestedCount) || requestedCount < 1 || requestedCount > 100 ||
           !Number.isInteger(durationSeconds) || durationSeconds < 60 || durationSeconds > 10800) {
-        return respond({ error: "Choose a subject, 1Ã¢â‚¬â€œ100 questions and a overall duration between 1 and 180 minutes." }, 400);
+        return respond({ error: "Choose a subject, 1Ã¢â‚¬â€œ100 questions and an overall duration between 1 and 180 minutes." }, 400);
       }
 
       if (quizType === "examination" &&
