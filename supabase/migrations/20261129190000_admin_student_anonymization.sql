@@ -100,6 +100,13 @@ begin
      set display_name = 'Deleted student'
    where student_id = _target_user_id;
 
+  -- Live presence is transient; remove the student's identifying display and page context.
+  update public.online_presence
+     set display_name = 'Deleted student',
+         current_page = null,
+         current_subject = null
+   where user_id = _target_user_id;
+
   -- Revoke public result cards so old shared URLs cannot display the student's name.
   update public.result_share_cards
      set first_name = 'Deleted',
