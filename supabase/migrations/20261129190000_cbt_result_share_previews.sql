@@ -110,6 +110,26 @@ $$;
 revoke all on function public.get_result_share_card(uuid) from public;
 grant execute on function public.get_result_share_card(uuid) to anon, authenticated;
 
+
+create or replace function public.get_my_cbt_result_share_card(p_session_id uuid)
+returns table(token uuid, created_at timestamptz, is_revoked boolean)
+language sql
+stable
+security definer
+set search_path = ''
+as $
+  select c.token, c.created_at, c.is_revoked
+  from public.result_share_cards c
+  where c.session_id = p_session_id
+    and c.user_id = auth.uid()
+    and c.is_cbt_result = true
+  order by c.created_at desc
+  limit 1;
+$;
+
+revoke all on function public.get_my_cbt_result_share_card(uuid) from public, anon;
+grant execute on function public.get_my_cbt_result_share_card(uuid) to authenticated;
+
 create or replace function public.revoke_result_share_card(p_token uuid)
 returns boolean
 language plpgsql
