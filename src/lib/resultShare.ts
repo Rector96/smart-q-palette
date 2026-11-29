@@ -224,6 +224,23 @@ function drawLandscapeResultShareCard(canvas: HTMLCanvasElement, data: ResultSha
   context.textAlign = "start";
 }
 
+export function drawReferralShareCard(canvas: HTMLCanvasElement, referralCode: string, siteHost: string): void {
+  const width = 1200; const height = 675; canvas.width = width; canvas.height = height;
+  const context = canvas.getContext('2d');
+  if (!context) throw new Error('This browser cannot create a share card image.');
+  const background = context.createLinearGradient(0, 0, width, height);
+  background.addColorStop(0, '#102f82'); background.addColorStop(0.58, '#1754cf'); background.addColorStop(1, '#2877e8');
+  context.fillStyle = background; context.fillRect(0, 0, width, height);
+  context.globalAlpha = 0.11; context.fillStyle = '#ffffff'; context.beginPath(); context.arc(1080, 80, 220, 0, Math.PI * 2); context.fill(); context.beginPath(); context.arc(80, 650, 180, 0, Math.PI * 2); context.fill(); context.globalAlpha = 1;
+  context.fillStyle = '#ffffff'; context.font = '800 48px system-ui, -apple-system, Segoe UI, sans-serif'; context.fillText('ROCKCBT', 64, 92);
+  context.fillStyle = 'rgba(255,255,255,.78)'; context.font = '700 25px system-ui, -apple-system, Segoe UI, sans-serif'; context.fillText('REFER  •  PRACTISE  •  EARN', 68, 142);
+  context.font = '800 86px system-ui, -apple-system, Segoe UI, sans-serif'; context.fillStyle = '#ffffff'; context.fillText('Invite friends. Earn', 64, 280);
+  context.fillStyle = '#8ef0c2'; context.font = '900 142px system-ui, -apple-system, Segoe UI, sans-serif'; context.fillText('₦500', 60, 438);
+  context.fillStyle = '#ffffff'; context.font = '650 38px system-ui, -apple-system, Segoe UI, sans-serif'; context.fillText('for every successful subscription', 66, 496);
+  context.fillStyle = '#ffffff'; roundedRect(context, 64, 540, 1072, 90, 26); context.fill();
+  context.fillStyle = '#18345f'; context.font = '700 29px system-ui, -apple-system, Segoe UI, sans-serif'; context.textAlign = 'center';
+  const codeLine = referralCode ? ('My referral code: ' + referralCode + '  •  ' + siteHost) : siteHost; context.fillText(codeLine, width / 2, 596); context.textAlign = 'start';
+}
 function roundedRect(
   context: CanvasRenderingContext2D,
   x: number,
