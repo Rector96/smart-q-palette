@@ -33,6 +33,15 @@ export type Database = {
           token: string
           total_questions: number
           user_id: string
+          is_cbt_result: boolean
+          student_name: string | null
+          exam_label: string | null
+          exam_year: number | null
+          score_percentage: number | null
+          completed_at: string | null
+          session_id: string | null
+          is_revoked: boolean
+          revoked_at: string | null
         }
         Insert: {
           created_at?: string
@@ -45,6 +54,15 @@ export type Database = {
           token?: string
           total_questions: number
           user_id: string
+          is_cbt_result?: boolean
+          student_name?: string | null
+          exam_label?: string | null
+          exam_year?: number | null
+          score_percentage?: number | null
+          completed_at?: string | null
+          session_id?: string | null
+          is_revoked?: boolean
+          revoked_at?: string | null
         }
         Update: {
           created_at?: string
@@ -57,6 +75,15 @@ export type Database = {
           token?: string
           total_questions?: number
           user_id?: string
+          is_cbt_result?: boolean
+          student_name?: string | null
+          exam_label?: string | null
+          exam_year?: number | null
+          score_percentage?: number | null
+          completed_at?: string | null
+          session_id?: string | null
+          is_revoked?: boolean
+          revoked_at?: string | null
         }
         Relationships: []
       }
@@ -217,6 +244,8 @@ export type Database = {
       }
       exam_sessions: {
         Row: {
+          allowed_duration_seconds: number
+          subject_question_counts: Json
           completed: boolean
           completed_at: string | null
           correct_answers: number
@@ -232,6 +261,8 @@ export type Database = {
           user_id: string
         }
         Insert: {
+          allowed_duration_seconds?: number
+          subject_question_counts?: Json
           completed?: boolean
           completed_at?: string | null
           correct_answers?: number
@@ -247,6 +278,8 @@ export type Database = {
           user_id: string
         }
         Update: {
+          allowed_duration_seconds?: number
+          subject_question_counts?: Json
           completed?: boolean
           completed_at?: string | null
           correct_answers?: number
@@ -546,6 +579,7 @@ export type Database = {
           correct_answer: string
           created_at: string
           difficulty: string
+          diagram_file: string | null
           examination: string | null
           exam_hint: string | null
           explanation: string | null
@@ -568,6 +602,7 @@ export type Database = {
           correct_answer: string
           created_at?: string
           difficulty?: string
+          diagram_file?: string | null
           examination?: string | null
           exam_hint?: string | null
           explanation?: string | null
@@ -590,6 +625,7 @@ export type Database = {
           correct_answer?: string
           created_at?: string
           difficulty?: string
+          diagram_file?: string | null
           examination?: string | null
           exam_hint?: string | null
           explanation?: string | null
@@ -971,6 +1007,31 @@ export type Database = {
       }
       get_result_share_card: {
         Args: { p_token: string }
+        Returns: Json
+      }
+      create_cbt_result_share_card: {
+        Args: { p_session_id: string; p_student_name: string }
+        Returns: string
+      }
+      revoke_result_share_card: {
+        Args: { p_token: string }
+        Returns: boolean
+      }
+      get_my_cbt_result_share_card: {
+        Args: { p_session_id: string }
+        Returns: { token: string; created_at: string; is_revoked: boolean; student_name: string }[]
+      }
+      create_cbt_exam_session_with_settings: {
+        Args: {
+          p_allowed_duration_seconds: number
+          p_exam_year: number | null
+          p_examination: string
+          p_mode: string
+          p_question_map: Json
+          p_subject_question_counts: Json
+          p_subjects: string[]
+          p_user_id: string
+        }
         Returns: Json
       }
       create_cbt_exam_session: {

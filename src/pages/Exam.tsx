@@ -23,9 +23,15 @@ import ExamSubmitOverlay from "@/components/ExamSubmitOverlay";
 import { useOnlinePresence } from "@/hooks/useOnlinePresence";
 import "./Exam.css";
 
+const cleanQuestionExplanation = (value?: string | null) =>
+  (value || "")
+    .replace(/^\s*(?:(?:matches\s+pdf\s+answer\s+key|independently\s+verified)[^:]*):\s*/i, "")
+    .trim();
+
 const Exam = () => {
   const [searchParams] = useSearchParams();
   const mode = searchParams.get("mode") || "practice";
+  const useSdashApi = searchParams.get("provider") === "sdashapi";
   const adaptivePractice = searchParams.get("adaptive") === "true" && (mode === "practice" || mode === "revision");
   const examination = searchParams.get("examination") || "";
   const yearParam = searchParams.get("year") || "all";
@@ -40,17 +46,33 @@ const Exam = () => {
   const cbtTour = useOnboardingTour(CBT_TOUR_STORAGE_KEY);
 
   const questionCountParam = searchParams.get("count");
+  const countsParam = searchParams.get("counts");
   const customDuration = timerParam ? Number(timerParam) * 60 : 60 * 60;
   const requestedCount = questionCountParam ? Number(questionCountParam) : 60;
+  let subjectQuestionCounts: Record<string, number> = {};
+  try {
+    const parsedCounts: unknown = countsParam ? JSON.parse(countsParam) : null;
+    if (parsedCounts && typeof parsedCounts === "object" && !Array.isArray(parsedCounts)) {
+      subjectQuestionCounts = Object.fromEntries(Object.entries(parsedCounts).map(([subject, count]) => [subject, Number(count)]));
+    }
+  } catch {
+    subjectQuestionCounts = {};
+  }
+  if (!Object.keys(subjectQuestionCounts).length && subjects.length === 1) {
+    subjectQuestionCounts[subjects[0]] = requestedCount;
+  }
 
   const [questions, setQuestions] = useState<QuestionWithShuffledOptions[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [flagged, setFlagged] = useState<Set<string>>(new Set());
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
+  const [instructionsAccepted, setInstructionsAccepted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [submissionComplete, setSubmissionComplete] = useState(false);
   const [showResult, setShowResult] = useState(false);
   const [timeLeft, setTimeLeft] = useState(customDuration);
+  const [passageFontSize, setPassageFontSize] = useState(16);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [showNav, setShowNav] = useState(false);
   const handleCBTTourStepChange = useCallback((step: number) => setShowNav(step === 4), []);
@@ -62,11 +84,19 @@ const Exam = () => {
   const timerRef = useRef<ReturnType<typeof window.setInterval> | null>(null);
   const deadlineRef = useRef<number | null>(null);
   const answersRef = useRef<Record<string, string>>({});
+  const practiceFeedbackPendingRef = useRef<Set<string>>(new Set());
   const submitRef = useRef<() => Promise<void>>(async () => {});
   const submittingRef = useRef(false);
+  const startRequestPendingRef = useRef(false);
+  const startRequestStorageKeyRef = useRef<string | null>(null);
+  const draftStorageKeyRef = useRef<string | null>(null);
+  const draftRestoredSessionRef = useRef<string | null>(null);
   const startTimeRef = useState<number>(Date.now());
   const questionStartRef = useState<number>(Date.now());
   const feedbackRef = useRef<HTMLParagraphElement | null>(null);
+  const explanationRef = useRef<HTMLDivElement | null>(null);
+  const questionCardRef = useRef<HTMLDivElement | null>(null);
+  const oneMinuteWarningShownRef = useRef(false);
   answersRef.current = answers;
 
   const isTimed = mode === "cbt" || mode === "mock";
@@ -101,46 +131,175 @@ const Exam = () => {
         .eq("user_id", user.id)
         .single();
       if (profile?.full_name) setProfileName(profile.full_name);
-      loadQuestions();
+      // The exam session is created only after the student accepts the instructions.
     };
     checkTrial();
   }, [user]);
 
   const loadQuestions = async () => {
-    if (!user) return;
+    if (!user || startRequestPendingRef.current) return;
+    startRequestPendingRef.current = true;
     setLoading(true);
-    const { data, error } = await supabase.functions.invoke("cbt-start", {
-      body: { subjects, mode, count: requestedCount, examination, year: selectedYear, adaptive: adaptivePractice },
+    const startProvider = useSdashApi ? "sdashapi" : "local";
+    const startConfiguration = JSON.stringify({
+      provider: startProvider, subjects, mode, subjectQuestionCounts,
+      duration: isTimed ? customDuration : 0, examination, year: selectedYear,
+      adaptive: adaptivePractice,
     });
-    let responseData = data;
-    if (error && !responseData && error.context instanceof Response) {
+    const startStorageKey = `rockcbt:exam-start:${user.id}:${startProvider}:${startConfiguration}`;
+    startRequestStorageKeyRef.current = startStorageKey;
+    const draftStorageKey = `${startStorageKey}:draft`;
+    draftStorageKeyRef.current = draftStorageKey;
+    let requestId = localStorage.getItem(startStorageKey);
+    if (!requestId) {
+      requestId = crypto.randomUUID();
+      localStorage.setItem(startStorageKey, requestId);
+    }
+    try {
+      const { data, error } = useSdashApi
+        ? await supabase.functions.invoke("sdashapi-start", {
+            body: {
+              requestId,
+              subjects,
+              mode: mode === "revision" ? "practice" : mode,
+              subjectQuestionCounts,
+              durationSeconds: isTimed ? customDuration : 0,
+              examination,
+              year: selectedYear,
+            },
+          })
+        : await supabase.functions.invoke("cbt-start", {
+            body: { requestId, subjects, mode, count: requestedCount, counts: subjectQuestionCounts, duration_seconds: customDuration, examination, year: selectedYear, adaptive: adaptivePractice },
+          });
+      let responseData = data;
+      if (error && !responseData && error.context instanceof Response) {
+        try {
+          responseData = await error.context.clone().json();
+        } catch {
+          // Use the SDK error message when the response body is not valid JSON.
+        }
+      }
+      const startedSessionId = useSdashApi ? responseData?.sessionId : responseData?.session?.id;
+      if (error || !startedSessionId || !Array.isArray(responseData?.questions)) {
+        const message = responseData?.error || responseData?.message || error?.message || "We could not prepare your exam. Please try again.";
+        if (message === "TRIAL_LIMIT_REACHED") {
+          setTrialBlocked(true);
+          setShowSubscription(true);
+        } else {
+          toast({ title: "Unable to start exam", description: message, variant: "destructive" });
+        }
+        setQuestions([]);
+        setInstructionsAccepted(false);
+        return;
+      }
+      const preparedQuestions: QuestionWithShuffledOptions[] = useSdashApi
+        ? responseData.questions.map((question: { position: number; subject: string; question: string; passage?: string | null; options: Record<string, string>; image?: string | null }) => ({
+            id: `sdashapi:${question.position}`,
+            subject: question.subject,
+            topic: "Past Questions",
+            year: selectedYear,
+            difficulty: "standard",
+            question_text: question.question,
+            options: Object.entries(question.options || {}).map(([label, text]) => ({ label, text, originalLabel: label })),
+            explanation: null,
+            passage: question.passage || null,
+            diagram_url: question.image || null,
+            question_type: "objective",
+            exam_hint: null,
+          }))
+        : responseData.questions as QuestionWithShuffledOptions[];
+      let restoredDraft: { sessionId?: string; answers?: Record<string, string>; flagged?: string[]; currentIndex?: number; activeSubject?: string; questionTimeSpent?: Record<string, number>; deadline?: number } | null = null;
       try {
-        responseData = await error.context.clone().json();
+        const rawDraft = localStorage.getItem(draftStorageKey);
+        const parsed = rawDraft ? JSON.parse(rawDraft) : null;
+        if (parsed && parsed.sessionId === startedSessionId && typeof parsed === "object") restoredDraft = parsed;
       } catch {
-        // Use the SDK error message when the response body is not valid JSON.
+        localStorage.removeItem(draftStorageKey);
       }
-    }
-    if (error || !responseData?.session?.id || !Array.isArray(responseData.questions)) {
-      const message = responseData?.error || error?.message || "We could not prepare your exam. Please try again.";
-      if (message === "TRIAL_LIMIT_REACHED") {
-        setTrialBlocked(true);
-        setShowSubscription(true);
+      questionTimeSpentRef.current = restoredDraft?.questionTimeSpent && typeof restoredDraft.questionTimeSpent === "object"
+        ? Object.fromEntries(Object.entries(restoredDraft.questionTimeSpent).filter(([, value]) => Number.isFinite(value) && Number(value) >= 0).map(([key, value]) => [key, Number(value)]))
+        : {};
+      activeQuestionTimingRef.current = { id: null, startedAt: Date.now() };
+      setQuestions(preparedQuestions);
+      if (restoredDraft) {
+        const validIds = new Set(preparedQuestions.map((question) => question.id));
+        const restoredAnswers = Object.fromEntries(Object.entries(restoredDraft.answers || {}).filter(([id, value]) => validIds.has(id) && typeof value === "string"));
+        setAnswers(restoredAnswers);
+        answersRef.current = restoredAnswers;
+        setFlagged(new Set((restoredDraft.flagged || []).filter((id) => validIds.has(id))));
+        setCurrentIndex(Number.isInteger(restoredDraft.currentIndex) ? Math.max(0, Math.min(Number(restoredDraft.currentIndex), preparedQuestions.length - 1)) : 0);
+        if (restoredDraft.activeSubject && subjects.includes(restoredDraft.activeSubject)) setActiveSubject(restoredDraft.activeSubject);
+        draftRestoredSessionRef.current = startedSessionId;
       } else {
-        toast({ title: "Unable to start exam", description: message, variant: "destructive" });
+        setAnswers({});
+        answersRef.current = {};
+        setFlagged(new Set());
+        setCurrentIndex(0);
+        setActiveSubject(subjects[0] || "");
+        draftRestoredSessionRef.current = startedSessionId;
       }
+      setSessionId(startedSessionId);
+      const serverStartedAt = !useSdashApi && responseData.session?.started_at ? new Date(responseData.session.started_at).getTime() : Date.now();
+      const savedDurationSeconds = useSdashApi ? Number(responseData.durationSeconds) : (Number(responseData.session?.allowed_duration_seconds) || customDuration);
+      deadlineRef.current = restoredDraft?.deadline && Number.isFinite(restoredDraft.deadline)
+        ? Number(restoredDraft.deadline)
+        : serverStartedAt + savedDurationSeconds * 1000;
+      oneMinuteWarningShownRef.current = false;
+      setTimeLeft(Math.max(0, Math.ceil((deadlineRef.current - Date.now()) / 1000)));
+      startTimeRef[1](Date.now());
+      questionStartRef[1](Date.now());
+    } catch (error) {
+      console.error("Unable to start exam request:", error);
       setQuestions([]);
+      setInstructionsAccepted(false);
+      toast({
+        title: "Connection problem",
+        description: "We could not reach the exam service. Check your connection and try again.",
+        variant: "destructive",
+      });
+    } finally {
       setLoading(false);
-      return;
+      startRequestPendingRef.current = false;
     }
-    setQuestions(data.questions as QuestionWithShuffledOptions[]);
-    setSessionId(data.session.id);
-    const serverStartedAt = data.session.started_at ? new Date(data.session.started_at).getTime() : Date.now();
-    deadlineRef.current = serverStartedAt + customDuration * 1000;
-    setTimeLeft(Math.max(0, Math.ceil((deadlineRef.current - Date.now()) / 1000)));
-    setLoading(false);
-    startTimeRef[1](Date.now());
-    questionStartRef[1](Date.now());
   };
+
+  // If the page is refreshed during an active exam, reopen the existing
+  // idempotent server session and restore its locally saved draft instead of
+  // sending the student back through the instruction screen.
+  const autoRestoreAttemptedRef = useRef(false);
+  useEffect(() => {
+    if (!user || autoRestoreAttemptedRef.current || sessionId || loading || trialBlocked) return;
+    const startProvider = useSdashApi ? "sdashapi" : "local";
+    const startConfiguration = JSON.stringify({
+      provider: startProvider, subjects, mode, subjectQuestionCounts,
+      duration: isTimed ? customDuration : 0, examination, year: selectedYear,
+      adaptive: adaptivePractice,
+    });
+    const startStorageKey = `rockcbt:exam-start:${user.id}:${startProvider}:${startConfiguration}`;
+    const draftStorageKey = `${startStorageKey}:draft`;
+    try {
+      const rawDraft = localStorage.getItem(draftStorageKey);
+      const draft = rawDraft ? JSON.parse(rawDraft) : null;
+      if (!draft || typeof draft.sessionId !== "string" || !draft.sessionId) return;
+      autoRestoreAttemptedRef.current = true;
+      setInstructionsAccepted(true);
+      void loadQuestions();
+    } catch (error) {
+      console.warn("Could not inspect the saved exam recovery draft:", error);
+    }
+  }, [user, sessionId, loading, trialBlocked, useSdashApi, subjectsParam, mode, countsParam, questionCountParam, timerParam, examination, yearParam, adaptivePractice]);
+
+  useEffect(() => {
+    if (!sessionId || submitting || submissionComplete) return;
+
+    const warnBeforeLeaving = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+
+    window.addEventListener("beforeunload", warnBeforeLeaving);
+    return () => window.removeEventListener("beforeunload", warnBeforeLeaving);
+  }, [sessionId, submitting, submissionComplete]);
 
   useEffect(() => {
     if (!isTimed || loading || trialBlocked || !sessionId || !deadlineRef.current) return;
@@ -150,8 +309,9 @@ const Exam = () => {
       if (!deadline) return;
       const remaining = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
       setTimeLeft(remaining);
-      if (remaining === 300) {
-        toast({ title: "⏰ 5 minutes remaining!", variant: "destructive" });
+      if (remaining <= 60 && remaining > 0 && !oneMinuteWarningShownRef.current) {
+        oneMinuteWarningShownRef.current = true;
+        toast({ title: "⏰ 1 minute remaining!", description: "Your exam will be submitted automatically when the timer ends.", variant: "destructive" });
       }
       if (remaining <= 0) {
         if (timerRef.current) window.clearInterval(timerRef.current);
@@ -174,14 +334,53 @@ const Exam = () => {
   }, [isTimed, loading, trialBlocked, sessionId]);
 
   const currentQuestion = hasMultipleSubjects ? displayedQuestions[currentIndex] : questions[currentIndex];
+  const activeQuestionIdRef = useRef<string | null>(null);
+  const questionTimeSpentRef = useRef<Record<string, number>>({});
+  const activeQuestionTimingRef = useRef<{ id: string | null; startedAt: number }>({ id: null, startedAt: Date.now() });
+  useEffect(() => {
+    const now = Date.now();
+    const previous = activeQuestionTimingRef.current;
+    if (previous.id) {
+      const elapsed = Math.max(0, now - previous.startedAt);
+      questionTimeSpentRef.current[previous.id] = (questionTimeSpentRef.current[previous.id] || 0) + elapsed;
+    }
+    activeQuestionTimingRef.current = { id: currentQuestion?.id ?? null, startedAt: now };
+  }, [currentQuestion?.id]);
+  activeQuestionIdRef.current = currentQuestion?.id ?? null;
+
+  useEffect(() => {
+    if (!sessionId || draftRestoredSessionRef.current !== sessionId || !draftStorageKeyRef.current || submissionComplete) return;
+    const now = Date.now();
+    const activeTiming = activeQuestionTimingRef.current;
+    const savedQuestionTimes = { ...questionTimeSpentRef.current };
+    if (activeTiming.id) {
+      savedQuestionTimes[activeTiming.id] = (savedQuestionTimes[activeTiming.id] || 0) + Math.max(0, now - activeTiming.startedAt);
+    }
+    const draft = {
+      sessionId,
+      answers,
+      flagged: [...flagged],
+      currentIndex,
+      activeSubject,
+      questionTimeSpent: savedQuestionTimes,
+      deadline: deadlineRef.current,
+      savedAt: now,
+    };
+    try {
+      localStorage.setItem(draftStorageKeyRef.current, JSON.stringify(draft));
+    } catch (error) {
+      console.warn("Could not save the exam recovery draft:", error);
+    }
+  }, [sessionId, answers, flagged, currentIndex, activeSubject, currentQuestion?.id, submissionComplete]);
   const navigatorQuestions = hasMultipleSubjects ? displayedQuestions : questions;
   const totalQuestions = navigatorQuestions.length;
   const answeredCount = navigatorQuestions.filter((question) => answers[question.id]).length;
 
   const selectAnswer = (questionId: string, label: string) => {
     if (showResult && isPractice) return;
+    if (isPractice && useSdashApi && practiceFeedbackPendingRef.current.has(questionId)) return;
     // Allow deselection by clicking same option
-    if (answers[questionId] === label) {
+    if (answers[questionId] === label && !(isPractice && useSdashApi)) {
       setAnswers((prev) => {
         const next = { ...prev };
         delete next[questionId];
@@ -191,13 +390,36 @@ const Exam = () => {
     }
     // Allow changing answer freely
     setAnswers((prev) => ({ ...prev, [questionId]: label }));
-    if (isPractice) setShowResult(true);
+    if (isPractice && useSdashApi) {
+      practiceFeedbackPendingRef.current.add(questionId);
+      const position = Number(questionId.replace("sdashapi:", ""));
+      void supabase.functions.invoke("sdashapi-practice-feedback", {
+        body: { sessionId, position, selectedAnswer: label },
+      }).then(({ data, error }) => {
+        if (error || !data?.feedback) {
+          toast({ title: "Answer saved", description: "Explanation could not be loaded. You can continue practising." });
+          if (activeQuestionIdRef.current === questionId) setShowResult(true);
+          return;
+        }
+        setQuestions((current) => current.map((question) => question.id === questionId
+          ? { ...question, correct_answer: data.feedback.correct_answer, explanation: data.feedback.solution || null }
+          : question));
+        if (activeQuestionIdRef.current === questionId) setShowResult(true);
+      }).catch(() => {
+        toast({ title: "Answer saved", description: "Explanation could not be loaded. You can continue practising." });
+        if (activeQuestionIdRef.current === questionId) setShowResult(true);
+      }).finally(() => {
+        practiceFeedbackPendingRef.current.delete(questionId);
+      });
+    } else if (isPractice) {
+      setShowResult(true);
+    }
   };
 
   useEffect(() => {
     if (!isPractice || !showResult || !currentQuestion) return;
     const frame = window.requestAnimationFrame(() => {
-      feedbackRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      (explanationRef.current || feedbackRef.current)?.scrollIntoView({ behavior: "smooth", block: "start" });
     });
     return () => window.cancelAnimationFrame(frame);
   }, [isPractice, showResult, currentQuestion?.id]);
@@ -232,6 +454,32 @@ const Exam = () => {
     setShowNav(false);
   };
 
+  const moveQuestion = (direction: -1 | 1) => {
+    if (direction === 1 && currentIndex < totalQuestions - 1) {
+      goToQuestion(currentIndex + 1);
+      return;
+    }
+    if (direction === -1 && currentIndex > 0) {
+      goToQuestion(currentIndex - 1);
+      return;
+    }
+
+    const subjectIndex = subjects.indexOf(activeSubject);
+    const adjacentSubject = subjects[subjectIndex + direction];
+    const adjacentQuestions = adjacentSubject ? questionsBySubject[adjacentSubject] || [] : [];
+    if (!adjacentSubject || !adjacentQuestions.length) return;
+
+    questionStartRef[1](Date.now());
+    setActiveSubject(adjacentSubject);
+    setCurrentIndex(direction === 1 ? 0 : adjacentQuestions.length - 1);
+    setShowResult(false);
+    setShowNav(false);
+  };
+
+  const isFirstExamQuestion = subjects.indexOf(activeSubject) === 0 && currentIndex === 0;
+  const isLastExamQuestion = subjects.indexOf(activeSubject) === subjects.length - 1
+    && currentIndex === totalQuestions - 1;
+
   useEffect(() => {
     if (!currentQuestion || showConfirmSubmit || showSubscription || submitting) return;
 
@@ -244,15 +492,15 @@ const Exam = () => {
 
       if (event.altKey || event.ctrlKey || event.metaKey) return;
 
-      if (event.key === "ArrowLeft" && currentIndex > 0) {
+      if (event.key === "ArrowLeft" && !isFirstExamQuestion) {
         event.preventDefault();
-        goToQuestion(currentIndex - 1);
+        moveQuestion(-1);
         return;
       }
 
-      if (event.key === "ArrowRight" && currentIndex < totalQuestions - 1) {
+      if (event.key === "ArrowRight" && !isLastExamQuestion) {
         event.preventDefault();
-        goToQuestion(currentIndex + 1);
+        moveQuestion(1);
         return;
       }
 
@@ -266,7 +514,7 @@ const Exam = () => {
 
     window.addEventListener("keydown", handleExamKeyDown);
     return () => window.removeEventListener("keydown", handleExamKeyDown);
-  }, [currentQuestion, currentIndex, totalQuestions, answers, isPractice, showResult, showConfirmSubmit, showSubscription, submitting]);
+  }, [currentQuestion, currentIndex, totalQuestions, answers, isPractice, showResult, showConfirmSubmit, showSubscription, submitting, isFirstExamQuestion, isLastExamQuestion, activeSubject, subjects, questionsBySubject]);
 
   const handleShare = async () => {
     if (!sessionId || !user) return;
@@ -291,12 +539,8 @@ const Exam = () => {
   };
 
   const confirmAndSubmit = () => {
-    // Check if user has answered at least one question
-    const answeredCount = Object.keys(answers).length;
-    if (answeredCount === 0) {
-      toast({ title: "No answers selected", description: "Please answer at least one question before submitting.", variant: "destructive" });
-      return;
-    }
+    // Allow submission even when every question is blank; the confirmation
+    // dialog shows the unanswered count before the student confirms.
     setShowConfirmSubmit(true);
   };
 
@@ -304,53 +548,147 @@ const Exam = () => {
     if (!user || !sessionId || submittingRef.current) return;
     submittingRef.current = true;
     setShowConfirmSubmit(false);
+    setSubmissionComplete(false);
     setSubmitting(true);
     if (timerRef.current) window.clearInterval(timerRef.current);
     timerRef.current = null;
-    const submission = questions.map((q) => ({
-      question_id: q.id,
-      selected_answer: answersRef.current[q.id] || "X",
-      time_spent_seconds: 0,
-    }));
-    const { data: submitData, error: submitError } = await supabase.functions.invoke("cbt-submit", {
-      body: { session_id: sessionId, answers: submission },
-    });
-    if (submitError || !submitData?.result) {
+    const submissionTime = Date.now();
+    const activeTiming = activeQuestionTimingRef.current;
+    if (activeTiming.id) {
+      const elapsed = Math.max(0, submissionTime - activeTiming.startedAt);
+      questionTimeSpentRef.current[activeTiming.id] = (questionTimeSpentRef.current[activeTiming.id] || 0) + elapsed;
+      activeQuestionTimingRef.current = { ...activeTiming, startedAt: submissionTime };
+    }
+    const submission = useSdashApi
+      ? questions.map((q) => ({
+          position: Number(q.id.replace("sdashapi:", "")),
+          selectedAnswer: answersRef.current[q.id] || null,
+          timeSpentSeconds: Math.floor((questionTimeSpentRef.current[q.id] || 0) / 1000),
+        }))
+      : questions.map((q) => ({
+          question_id: q.id,
+          selected_answer: answersRef.current[q.id] || "X",
+          time_spent_seconds: Math.floor((questionTimeSpentRef.current[q.id] || 0) / 1000),
+        }));
+    let submitData: { ok?: boolean; result?: unknown; error?: string; message?: string } | null = null;
+    let submitError: unknown = null;
+    try {
+      const response = useSdashApi
+        ? await supabase.functions.invoke("sdashapi-submit", { body: { sessionId, answers: submission } })
+        : await supabase.functions.invoke("cbt-submit", { body: { session_id: sessionId, answers: submission } });
+      submitData = response.data;
+      submitError = response.error;
+    } catch (error) {
       submittingRef.current = false;
       setSubmitting(false);
       toast({
         title: "Submission not completed",
-        description: submitData?.error || submitError?.message || "Please try submitting again.",
+        description: error instanceof Error ? error.message : "A network error interrupted submission. Please try again.",
         variant: "destructive",
       });
       return;
     }
+    if (submitError || (useSdashApi ? !submitData?.ok : !submitData?.result)) {
+      const submissionMessage = submitData?.error || submitData?.message || (submitError instanceof Error ? submitError.message : "");
+      // A previous request may have reached the server even if the browser
+      // lost its response. If the retry reports an already-submitted session,
+      // take the student to the saved result instead of trapping them here.
+      if (/already been submitted/i.test(submissionMessage)) {
+        setSubmissionComplete(true);
+        if (startRequestStorageKeyRef.current) localStorage.removeItem(startRequestStorageKeyRef.current);
+        if (draftStorageKeyRef.current) localStorage.removeItem(draftStorageKeyRef.current);
+        navigate(`/results/${sessionId}`);
+        return;
+      }
+      submittingRef.current = false;
+      setSubmitting(false);
+      toast({
+        title: "Submission not completed",
+        description: submissionMessage || "Please try submitting again.",
+        variant: "destructive",
+      });
+      return;
+    }
+    setSubmissionComplete(true);
+    if (startRequestStorageKeyRef.current) localStorage.removeItem(startRequestStorageKeyRef.current);
+        if (draftStorageKeyRef.current) localStorage.removeItem(draftStorageKeyRef.current);
 
-    // Check if this is user's first completed CBT and send email
-    const { count } = await supabase.from("exam_sessions").select("id", { count: "exact", head: true }).eq("user_id", user.id).eq("completed", true);
-    if (count === 1) {
+    // Send the first-exam email in the background so it cannot block results.
+    void (async () => {
       try {
-        const { data: prof } = await supabase.from("profiles").select("full_name").eq("user_id", user.id).single();
+        const { count, error: countError } = await supabase
+          .from("exam_sessions")
+          .select("id", { count: "exact", head: true })
+          .eq("user_id", user.id)
+          .eq("completed", true);
+
+        if (countError || count !== 1) return;
+
+        const { data: prof } = await supabase
+          .from("profiles")
+          .select("full_name")
+          .eq("user_id", user.id)
+          .single();
+
         await supabase.functions.invoke("send-email", {
-          body: { type: "first_cbt", email: user.email, name: prof?.full_name || "Student" },
+          body: {
+            type: "first_cbt",
+            email: user.email,
+            name: prof?.full_name || "Student",
+          },
         });
       } catch (error) {
         console.error("Could not send first-exam email:", error);
       }
-    }
-    
+    })();
     await new Promise(r => setTimeout(r, 2000));
     navigate(`/results/${sessionId}`);
   };
   submitRef.current = handleSubmit;
 
   const formatTime = (seconds: number) => {
-    const m = Math.floor(seconds / 60);
-    const s = seconds % 60;
-    return `${m.toString().padStart(2, "0")}:${s.toString().padStart(2, "0")}`;
+    const safeSeconds = Math.max(0, Math.floor(seconds));
+    const minutes = Math.floor(safeSeconds / 60);
+    const remainingSeconds = safeSeconds % 60;
+    return `${minutes.toString().padStart(2, "0")}:${remainingSeconds.toString().padStart(2, "0")}`;
   };
 
   const getSubjectName = (id: string) => SUBJECTS.find(s => s.id === id)?.name || id;
+
+  if (!instructionsAccepted && !sessionId && !trialBlocked) {
+    return (
+      <div className="min-h-[100dvh] bg-background flex items-center justify-center px-4 py-8">
+        <Card className="w-full max-w-xl overflow-hidden border-border/60 shadow-xl">
+          <CardContent className="p-6 sm:p-8 space-y-5">
+            <div className="text-center space-y-2">
+              <Logo size="lg" showText />
+              <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-primary">Official Computer-Based Examination</p>
+              <h1 className="text-xl sm:text-2xl font-bold">Welcome to your ROCKCBT {mode === "practice" ? "Practice" : mode === "mock" ? "Mock Examination" : "CBT Examination"}</h1>
+              <p className="text-sm text-muted-foreground">You are about to begin. Take a moment to read these instructions.</p>
+            </div>
+            <div className="rounded-2xl border border-border/60 bg-card p-4 space-y-3">
+              <h2 className="text-sm font-semibold">Before you proceed</h2>
+              <ol className="list-decimal pl-5 space-y-2 text-sm text-muted-foreground">
+                <li>Read every question carefully and select the best answer.</li>
+                <li>Use the question navigator to move between questions.</li>
+                {hasMultipleSubjects && <li>Use the subject tabs to switch between your selected subjects.</li>}
+                {isTimed ? <li>Your examination time begins only after you press Proceed to Examination. The timer covers the entire exam.</li> : <li>Practice has no countdown. Work through the questions at your own pace.</li>}
+                <li>Review your answers before submitting your examination.</li>
+              </ol>
+            </div>
+            <div className="rounded-2xl bg-primary/5 border border-primary/15 p-4 text-center">
+              <p className="text-sm font-semibold text-primary">Your preparation starts here.</p>
+              <p className="mt-1 text-sm font-medium">If you can beat it here, you can beat it on examination day.</p>
+            </div>
+            <Button className="h-12 w-full text-sm font-semibold" disabled={loading} onClick={() => { setInstructionsAccepted(true); void loadQuestions(); }}>
+              Proceed to Examination
+            </Button>
+            <Button variant="ghost" className="w-full" onClick={() => navigate("/dashboard")}>Return to Dashboard</Button>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
 
   if (loading) {
     return (
@@ -417,7 +755,7 @@ const Exam = () => {
 
   return (
     <>
-      {submitting && <ExamSubmitOverlay />}
+      {submitting && <ExamSubmitOverlay isComplete={submissionComplete} />}
     <div className="exam-page min-h-[100dvh] overflow-x-clip bg-background flex flex-col">
       {/* Header */}
       <header data-tour="exam-tools" className="exam-mobile-header border-b border-border bg-card/80 backdrop-blur-sm sticky top-0 z-20 lg:hidden">
@@ -460,7 +798,7 @@ const Exam = () => {
             </span>
             <div className="flex shrink-0 items-center gap-1.5">
               {isTimed && (
-                <span className={cn("flex h-8 items-center gap-1 rounded-full bg-secondary px-2.5 font-mono text-[10px] font-bold", timeLeft < 300 && "text-destructive")}>
+                <span role="timer" aria-live={timeLeft <= 60 ? "assertive" : "off"} className={cn("flex h-8 items-center gap-1 rounded-full bg-secondary px-2.5 font-mono text-[10px] font-bold", timeLeft <= 60 && "text-destructive")}>
                   <Clock className="h-3.5 w-3.5" />{formatTime(timeLeft)}
                 </span>
               )}
@@ -594,12 +932,18 @@ const Exam = () => {
         <main className="exam-question-main w-full px-3 py-4 sm:px-4 sm:py-6">
           {currentQuestion && (
             <AnimatePresence mode="wait">
-              <motion.div data-tour="exam-question" className="exam-question-card" key={`${activeSubject}-${currentIndex}`} initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} transition={{ duration: 0.2 }}>
+              <motion.div ref={questionCardRef} data-tour="exam-question" className={cn("exam-question-card scroll-mt-24", currentQuestion.passage && "has-comprehension")} key={`${activeSubject}-${currentIndex}`} initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} transition={{ duration: 0.2 }} onAnimationComplete={() => questionCardRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}>
               {currentQuestion.passage && (
-                <Card className="mb-3 border-border/50">
-                  <CardContent className="p-4 max-h-[40vh] overflow-y-auto">
-                    <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold mb-2">📖 Comprehension Passage</p>
-                    <p className="text-xs leading-relaxed whitespace-pre-wrap">{currentQuestion.passage}</p>
+                <Card className="exam-comprehension-panel mb-3 border-border/50">
+                  <CardContent className="p-4 sm:p-5 max-h-[55vh] sm:max-h-[60vh] lg:max-h-[calc(100dvh-15rem)] overflow-y-auto overscroll-contain">
+                    <div className="mb-3 flex items-center justify-between gap-3">
+                      <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">📖 Comprehension Passage</p>
+                      <div className="flex shrink-0 items-center gap-1" aria-label="Passage text size controls">
+                        <button type="button" onClick={() => setPassageFontSize((size) => Math.max(14, size - 1))} disabled={passageFontSize <= 14} aria-label="Decrease passage text size" className="h-8 min-w-8 rounded-lg border border-border px-2 text-xs font-semibold disabled:opacity-40">A−</button>
+                        <button type="button" onClick={() => setPassageFontSize((size) => Math.min(22, size + 1))} disabled={passageFontSize >= 22} aria-label="Increase passage text size" className="h-8 min-w-8 rounded-lg border border-border px-2 text-xs font-semibold disabled:opacity-40">A+</button>
+                      </div>
+                    </div>
+                    <p className="leading-7 whitespace-pre-wrap" style={{ fontSize: `${passageFontSize}px` }}>{currentQuestion.passage}</p>
                   </CardContent>
                 </Card>
               )}
@@ -652,10 +996,10 @@ const Exam = () => {
                   );
                 })}
               </div>
-              {isPractice && showResult && currentQuestion.explanation && (
-                <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="mt-3 p-3 bg-secondary/50 rounded-lg">
+              {isPractice && showResult && (
+                <motion.div ref={explanationRef} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="mt-3 p-3 bg-secondary/50 rounded-lg scroll-mt-24">
                   <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold mb-1">Explanation</p>
-                  <p className="text-xs leading-relaxed">{currentQuestion.explanation}</p>
+                  <p className="text-xs leading-relaxed">{cleanQuestionExplanation(currentQuestion.explanation) || "An explanation is not available for this question yet."}</p>
                 </motion.div>
               )}
               {isPractice && showResult && (
@@ -718,20 +1062,20 @@ const Exam = () => {
       <div className="exam-desktop-controls">
         <div className="exam-desktop-controls-inner">
           <div className="exam-desktop-controls-actions">
-            <Button variant="outline" className="h-10 rounded-xl" disabled={currentIndex === 0} onClick={() => goToQuestion(currentIndex - 1)}>
+            <Button variant="outline" className="h-10 rounded-xl" disabled={isFirstExamQuestion} onClick={() => moveQuestion(-1)}>
               <ArrowLeft className="mr-2 h-4 w-4" /> Previous
             </Button>
             <Button variant="outline" className={cn("h-10 rounded-xl", flagged.has(currentQuestion.id) && "border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100")} onClick={toggleFlag}>
               <Flag className={cn("mr-2 h-4 w-4", flagged.has(currentQuestion.id) && "fill-current")} />{flagged.has(currentQuestion.id) ? "Flagged" : "Flag for Review"}
             </Button>
             <span className="flex-1" />
-            {currentIndex === totalQuestions - 1 ? (
+            {isLastExamQuestion ? (
               <Button className="h-10 rounded-xl bg-primary px-5" onClick={confirmAndSubmit} disabled={submitting}>
                 Submit Exam <Send className="ml-2 h-4 w-4" />
               </Button>
             ) : (
-              <Button className="h-10 rounded-xl px-5" onClick={() => goToQuestion(currentIndex + 1)}>
-                Next Question <ArrowRight className="ml-2 h-4 w-4" />
+              <Button className="h-10 rounded-xl px-5" onClick={() => moveQuestion(1)}>
+                {currentIndex === totalQuestions - 1 ? "Next Subject" : "Next Question"} <ArrowRight className="ml-2 h-4 w-4" />
               </Button>
             )}
           </div>
@@ -742,16 +1086,16 @@ const Exam = () => {
       {/* Footer */}
       <footer data-tour="exam-bottom-nav" className="exam-mobile-footer border-t border-border bg-card/95 backdrop-blur-xl sticky bottom-0 z-20 safe-area-bottom shadow-[0_-8px_24px_rgba(15,23,42,0.06)] lg:hidden">
         <div className="max-w-4xl mx-auto w-full px-3 sm:px-4 py-3 flex items-center justify-between gap-3">
-          <Button variant="ghost" size="sm" className="h-8 text-xs" disabled={currentIndex === 0} onClick={() => goToQuestion(currentIndex - 1)}>
-            <ArrowLeft className="h-3.5 w-3.5 mr-1" /> Prev
+          <Button variant="ghost" size="sm" className="h-11 min-w-20 rounded-xl text-sm" disabled={isFirstExamQuestion} onClick={() => moveQuestion(-1)}>
+            <ArrowLeft className="h-4 w-4 mr-1" /> Prev
           </Button>
-          {currentIndex === totalQuestions - 1 ? (
+          {isLastExamQuestion ? (
             <Button size="sm" className="h-11 min-w-28 rounded-xl text-xs" onClick={confirmAndSubmit} disabled={submitting}>
               {submitting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5 mr-1" />} Submit
             </Button>
           ) : (
-            <Button size="sm" className="h-8 text-xs" onClick={() => goToQuestion(currentIndex + 1)}>
-              Next <ArrowRight className="h-3.5 w-3.5 ml-1" />
+            <Button size="sm" className="h-11 min-w-20 rounded-xl text-sm" onClick={() => moveQuestion(1)}>
+              {currentIndex === totalQuestions - 1 ? "Next Subject" : "Next"} <ArrowRight className="h-4 w-4 ml-1" />
             </Button>
           )}
         </div>
@@ -773,7 +1117,7 @@ const Exam = () => {
               </div>
               <h3 className="text-base font-bold">Submit Exam?</h3>
               <p className="text-xs text-muted-foreground">
-                {profileName || "Student"}, are you sure you want to submit? You've answered {Object.keys(answers).length} of {questions.length} questions.
+                {profileName || "Student"}, are you sure you want to submit? You've answered {Object.keys(answers).length} of {questions.length} questions across all selected subjects.
               </p>
               <div className="flex gap-3 pt-2">
                 <Button variant="outline" className="flex-1 h-10 text-sm rounded-xl" onClick={() => setShowConfirmSubmit(false)}>

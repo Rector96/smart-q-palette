@@ -154,7 +154,7 @@ const OnboardingTour = ({ active, onDismiss, steps = DASHBOARD_STEPS, onStepChan
       {/* Tour overlay */}
       <AnimatePresence>
         {active && (
-          <motion.div ref={overlayRef} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className={`fixed inset-0 z-[100] ${isCenter ? "flex items-center justify-center p-4" : ""}`} onClick={(e) => { if (e.target === overlayRef.current) skip(); }}>
+          <motion.div ref={overlayRef} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className={`fixed inset-0 z-[100] ${isCenter ? "flex items-center justify-center p-4" : "pointer-events-none"}`} onClick={(e) => { if (e.target === overlayRef.current) skip(); }}>
             {/* Dimming overlay with cutout */}
             <svg className="absolute inset-0 w-full h-full" style={{ pointerEvents: "none" }}>
               <defs>
@@ -192,7 +192,7 @@ const OnboardingTour = ({ active, onDismiss, steps = DASHBOARD_STEPS, onStepChan
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -10 }}
               transition={{ duration: 0.25 }}
-                className={`${isCenter ? "relative max-w-full w-[340px]" : "absolute max-w-[92vw] w-[320px]"} overflow-y-auto rounded-3xl border border-primary/15 bg-card/95 p-5 shadow-[0_24px_90px_-20px_rgba(0,0,0,0.55)] ring-1 ring-white/20 backdrop-blur-xl z-[101]`}
+                className={`${isCenter ? "relative max-w-full w-[340px]" : "absolute max-w-[92vw] w-[320px] pointer-events-auto"} overflow-y-auto rounded-3xl border border-primary/15 bg-card/95 p-5 shadow-[0_24px_90px_-20px_rgba(0,0,0,0.55)] ring-1 ring-white/20 backdrop-blur-xl z-[101]`}
               style={{ ...(!isCenter ? tooltipStyle : {}), maxHeight: "calc(100dvh - 32px)" }}
                 role="dialog"
                 aria-modal="true"
