@@ -6,7 +6,7 @@ grant usage on schema private to service_role;
 alter table public.profiles
   add column if not exists free_live_quiz_used integer not null default 0;
 
-create table public.quiz_rooms (
+create table if not exists public.quiz_rooms (
   id uuid primary key default gen_random_uuid(),
   host_id uuid not null references auth.users(id) on delete cascade,
   subject text not null,
@@ -25,7 +25,14 @@ create table public.quiz_rooms (
   constraint quiz_rooms_questions_array check (jsonb_typeof(questions) = 'array')
 );
 
-create table public.quiz_participants (
+-- Earlier app migrations already created the original live-quiz tables.
+-- Upgrade those tables in place instead of attempting to recreate them.
+alter table public.quiz_rooms
+  add column if not exists game_mode text not null default 'group',
+  add column if not exists reveal_until timestamptz,
+  add column if not exists updated_at timestamptz not null default now();
+
+create table if not exists public.quiz_participants (
   id uuid primary key default gen_random_uuid(),
   room_id uuid not null references public.quiz_rooms(id) on delete cascade,
   user_id uuid not null references auth.users(id) on delete cascade,
@@ -36,7 +43,7 @@ create table public.quiz_participants (
   unique (room_id, user_id)
 );
 
-create table public.quiz_answers (
+create table if not exists public.quiz_answers (
   id uuid primary key default gen_random_uuid(),
   room_id uuid not null references public.quiz_rooms(id) on delete cascade,
   user_id uuid not null references auth.users(id) on delete cascade,
@@ -49,7 +56,28 @@ create table public.quiz_answers (
   unique (room_id, user_id, question_index)
 );
 
-create table private.quiz_room_answer_keys (
+alter table public.quiz_participants
+  add column if not exists score integer not null default 0,
+  add column if not exists is_connected boolean not null default true,
+  add column if not exists joined_at timestamptz not null default now();
+
+alter table public.quiz_answers
+  add column if not exists time_taken integer not null default 0,
+  add column if not exists is_correct boolean not null default false,
+  add column if not exists points_awarded integer not null default 0,
+  add column if not exists answered_at timestamptz not null default now();
+
+do $
+begin
+  if not exists (select 1 from pg_constraint where conrelid='public.quiz_participants'::regclass and conname='quiz_participants_room_id_user_id_key') then
+    alter table public.quiz_participants add constraint quiz_participants_room_id_user_id_key unique (room_id,user_id);
+  end if;
+  if not exists (select 1 from pg_constraint where conrelid='public.quiz_answers'::regclass and conname='quiz_answers_room_user_question_key') then
+    alter table public.quiz_answers add constraint quiz_answers_room_user_question_key unique (room_id,user_id,question_index);
+  end if;
+end $;
+
+create table if not exists private.quiz_room_answer_keys (
   room_id uuid not null references public.quiz_rooms(id) on delete cascade,
   question_index integer not null check (question_index >= 0),
   correct_answer text not null check (correct_answer in ('A','B','C','D')),
