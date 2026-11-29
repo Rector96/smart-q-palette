@@ -157,3 +157,31 @@ begin
   return v_updated = 1;
 end;
 $$;
+
+
+-- Public links remain usable only while their card is explicitly active.
+-- This function is intentionally callable without authentication for sharing.
+create or replace function public.get_result_share_card(p_token uuid)
+returns jsonb
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select jsonb_build_object(
+    'first_name', c.first_name,
+    'score', c.score,
+    'total_questions', c.total_questions,
+    'subject', c.subject,
+    'rank_position', c.rank_position,
+    'participant_count', c.participant_count,
+    'best_score_this_week', c.best_score_this_week
+  )
+  from public.result_share_cards c
+  where c.token = p_token
+    and c.is_revoked = false
+  limit 1;
+$$;
+
+revoke all on function public.get_result_share_card(uuid) from public;
+grant execute on function public.get_result_share_card(uuid) to anon, authenticated;
