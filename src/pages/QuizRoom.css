@@ -1886,3 +1886,53 @@
   }
 }
 
+
+/* All live-quiz result artwork is landscape (1200 × 675); keep its preview ratio exact. */
+.quiz-results-mobile-card-preview {
+  display: flex;
+  width: 100%;
+  height: auto;
+  min-width: 0;
+  aspect-ratio: 16 / 9;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border: 1px solid hsl(var(--border));
+  border-radius: 14px;
+  background: #eef3fb;
+}
+.quiz-results-mobile-card-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: contain;
+}
+@media (min-width: 720px) {
+  .quiz-results-mobile-share {
+    align-items: stretch;
+    gap: 18px;
+  }
+  .quiz-results-mobile-card-preview {
+    flex: 1 1 0;
+    max-width: 620px;
+  }
+  .quiz-results-mobile-share-details {
+    width: min(34%, 280px);
+    gap: 8px;
+  }
+}
+@media (max-width: 719px) {
+  .quiz-results-mobile-share {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .quiz-results-mobile-card-preview {
+    width: 100%;
+  }
+  .quiz-results-mobile-share-details {
+    width: 100%;
+  }
+}
