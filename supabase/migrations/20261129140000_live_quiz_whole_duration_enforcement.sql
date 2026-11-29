@@ -73,7 +73,7 @@ begin
 
   v_elapsed := greatest(
     0,
-    floor(extract(epoch from (clock_timestamp() - v_room.question_started_at)))::integer
+    floor(extract(epoch from (clock_timestamp() - v_room.started_at)))::integer
   );
   v_selected := upper(nullif(trim(p_selected_option), ''));
 
@@ -91,8 +91,17 @@ begin
   if not found then raise exception 'ANSWER_KEY_NOT_FOUND'; end if;
 
   v_correct := v_selected is not null and v_selected = v_key.correct_answer;
-  -- Whole-quiz timing replaces the old per-question speed bonus.
-  v_points := case when v_correct then 10 else 0 end;
+  -- Preserve a modest speed bonus, measured against the shared whole-quiz duration.
+  v_points := case when v_correct then
+    10 + greatest(
+      0,
+      floor(
+        (v_room.duration_seconds - v_elapsed)::numeric
+        / v_room.duration_seconds * 5
+      )::integer
+    )
+    else 0
+  end;
 
   insert into public.quiz_answers
     (room_id, user_id, question_index, selected_option, time_taken, is_correct, points_awarded)
