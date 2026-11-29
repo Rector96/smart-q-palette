@@ -26,7 +26,7 @@ Deno.serve(async (req) => {
     }
 
     const authorization = req.headers.get("Authorization") || "";
-    const token = authorization.replace(/^Bearer\s+/i, "");
+    const token = authorization.replace(/^Bearer\\s+/i, "");
     if (!token || token === authorization) return json({ error: "Please sign in first." }, 401);
 
     const authClient = createClient(supabaseUrl, anonKey, {
@@ -63,6 +63,39 @@ Deno.serve(async (req) => {
       return json({ error: "Administrator access required." }, 403);
     }
 
+    // Remove Paystack beneficiary records before clearing their local recipient
+    // codes. If a provider deletion fails, do not proceed with Auth removal.
+    const { data: bankRows, error: bankLookupError } = await serviceClient
+      .from("referral_bank_accounts")
+      .select("paystack_recipient_code")
+      .eq("user_id", targetId);
+    if (bankLookupError) {
+      console.error("Could not inspect saved payout destinations:", bankLookupError.message);
+      return json({ error: "Saved bank destinations could not be checked. No account data was changed." }, 503);
+    }
+
+    const recipientCodes = [...new Set((bankRows || [])
+      .map((row) => String(row.paystack_recipient_code || ""))
+      .filter((code) => code.startsWith("RCP_")))];
+    const paystackSecret = Deno.env.get("PAYSTACK_SECRET_KEY");
+    if (recipientCodes.length > 0 && !paystackSecret) {
+      return json({ error: "Paystack recipient removal is not configured. No account data was changed." }, 503);
+    }
+
+    for (const recipientCode of recipientCodes) {
+      const response = await fetch(
+        `https://api.paystack.co/transferrecipient/${encodeURIComponent(recipientCode)}`,
+        { method: "DELETE", headers: { Authorization: `Bearer ${paystackSecret}` } },
+      );
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok || payload?.status !== true) {
+        console.error("Paystack recipient removal failed:", recipientCode, response.status);
+        return json({
+          error: "A saved Paystack bank recipient could not be deactivated. No ROCKCBT account data was changed; retry after checking Paystack.",
+        }, 502);
+      }
+    }
+
     const { data: result, error: anonymizeError } = await serviceClient.rpc(
       "admin_anonymize_student",
       { _target_user_id: targetId, _actor_user_id: actorId },
@@ -90,6 +123,7 @@ Deno.serve(async (req) => {
       success: true,
       anonymized: true,
       login_disabled: true,
+      paystack_recipients_deactivated: recipientCodes.length,
       retained: ["exam statistics", "payments and refunds", "referral ledger", "audit history"],
     });
   } catch (error) {
