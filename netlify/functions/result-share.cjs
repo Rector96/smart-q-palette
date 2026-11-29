@@ -116,7 +116,7 @@ exports.handler = async (event) => {
 <meta property="og:image:alt" content="RockCBT quiz challenge result">
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${escapedTitle}">
 <meta name="twitter:description" content="${escapedDescription}"><meta name="twitter:image" content="${escapeHtml(imageUrl.toString())}">
-<meta http-equiv="refresh" content="4;url=${safeLandingUrl}"></head>
+</head>
 <body style="margin:0;background:#f4f7fb;color:#17233c;font:16px system-ui,sans-serif;display:grid;min-height:100vh;place-items:center;text-align:center">
 <main style="width:min(92vw,480px);padding:24px;box-sizing:border-box;background:#fff;border-radius:20px;box-shadow:0 12px 40px #173f9f18">
 <img src="${escapeHtml(imageUrl.toString())}" alt="RockCBT quiz challenge" style="width:100%;border-radius:14px">
@@ -126,7 +126,8 @@ exports.handler = async (event) => {
 <p style="margin:18px 0 6px">See this achievement, then take your own practice exam on ROCKCBT.</p>
 <p style="margin:0 0 18px;font-weight:800;color:#2457c5">Referral code: ${escapedCode}</p>
 <a href="${safeLandingUrl}" style="display:inline-block;padding:12px 20px;border-radius:12px;background:#2457c5;color:#fff;text-decoration:none;font-weight:700">Start practising on ROCKCBT</a>
-</main><script>setTimeout(function(){window.location.replace(${JSON.stringify(landingUrl.toString()).replace(/</g, "\\u003c")});},4000);</script>
+</main><p style="margin:14px 0 0;color:#6b778a;font-size:13px">Practise past questions, take timed CBTs and track your improvement.</p>
+</main>
 </body></html>`;
 
   return htmlResponse(200, html);
