@@ -116,6 +116,11 @@ export function drawResultShareCard(canvas: HTMLCanvasElement, data: ResultShare
         ? "Practice challenge"
         : `Best this week: ${data.bestScoreThisWeek}%`;
   context.fillText(resultLine, 88, 1060);
+  if (data.completedAt) {
+    context.fillStyle = "rgba(255,255,255,.78)";
+    context.font = "500 28px system-ui, -apple-system, Segoe UI, sans-serif";
+    context.fillText(`Completed ${new Date(data.completedAt).toLocaleDateString()}`, 88, 1140);
+  }
 
   context.fillStyle = "#ffffff";
   roundedRect(context, 68, 1285, 944, 500, 38);
@@ -197,6 +202,11 @@ function drawLandscapeResultShareCard(canvas: HTMLCanvasElement, data: ResultSha
         : `Best this week: ${data.bestScoreThisWeek}%`;
   context.font = "500 34px system-ui, -apple-system, Segoe UI, sans-serif";
   context.fillText(placement, 62, 380);
+  if (data.completedAt) {
+    context.fillStyle = "rgba(255,255,255,.78)";
+    context.font = "500 24px system-ui, -apple-system, Segoe UI, sans-serif";
+    context.fillText(`Completed ${new Date(data.completedAt).toLocaleDateString()}`, 62, 430);
+  }
 
   roundedRect(context, 56, 466, 1088, 142, 52);
   context.fillStyle = "#ffffff";
