@@ -9,7 +9,7 @@ interface ExamSubmitOverlayProps {
 
 const ExamSubmitOverlay = ({ isComplete }: ExamSubmitOverlayProps) => {
   const [elapsedMs, setElapsedMs] = useState(0);
-  const [progress, setProgress] = useState(0);
+  const [progress, setProgress] = useState(isComplete ? 100 : 0);
 
   useEffect(() => {
     const interval = window.setInterval(() => {

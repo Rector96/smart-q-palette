@@ -638,7 +638,8 @@ const Exam = () => {
         setSubmissionComplete(true);
         if (startRequestStorageKeyRef.current) localStorage.removeItem(startRequestStorageKeyRef.current);
         if (draftStorageKeyRef.current) localStorage.removeItem(draftStorageKeyRef.current);
-        navigate(`/results/${sessionId}`);
+        await import("./Results");
+        navigate(`/results/${sessionId}`, { state: { showSubmissionOverlay: true } });
         return;
       }
       submittingRef.current = false;
@@ -683,7 +684,8 @@ const Exam = () => {
       }
     })();
     await new Promise(r => setTimeout(r, 2000));
-    navigate(`/results/${sessionId}`);
+    await import("./Results");
+    navigate(`/results/${sessionId}`, { state: { showSubmissionOverlay: true } });
   };
   submitRef.current = handleSubmit;
 

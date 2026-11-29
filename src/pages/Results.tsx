@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,7 @@ import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import type { Database } from "@/integrations/supabase/types";
 import CBTResultSharePanel from "@/components/CBTResultSharePanel";
+import ExamSubmitOverlay from "@/components/ExamSubmitOverlay";
 import "./QuizRoom.css";
 import "./Results.css";
 
@@ -62,7 +63,11 @@ const Results = () => {
   const { toast } = useToast();
   const { sessionId } = useParams();
   const { user } = useAuth();
+  const location = useLocation();
   const navigate = useNavigate();
+  const showSubmissionOverlay = Boolean(
+    (location.state as { showSubmissionOverlay?: boolean } | null)?.showSubmissionOverlay,
+  );
   const [session, setSession] = useState<ExamSession | null>(null);
   const [profileName, setProfileName] = useState("");
   const [referralCode, setReferralCode] = useState("");
@@ -284,6 +289,7 @@ const Results = () => {
     .sort((a, b) => a.accuracy - b.accuracy)[0] || null;
 
   if (loading) {
+    if (showSubmissionOverlay) return <ExamSubmitOverlay isComplete />;
     return <div className="cbt-results-state" role="status">Loading your result…</div>;
   }
   if (!session) {
