@@ -1,4 +1,4 @@
-create table public.questions (
+create table if not exists public.questions (
   id uuid primary key default gen_random_uuid(),
   subject text not null,
   topic text not null,
@@ -16,7 +16,8 @@ create table public.questions (
   exam_hint text,
   created_at timestamptz not null default now()
 );
-create table public.exam_sessions (
+alter table public.questions add column if not exists exam_hint text;
+create table if not exists public.exam_sessions (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
   mode text not null check (mode in ('practice','cbt','mock','revision')),
@@ -29,7 +30,7 @@ create table public.exam_sessions (
   started_at timestamptz not null default now(),
   completed_at timestamptz
 );
-create table public.user_history (
+create table if not exists public.user_history (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
   question_id uuid not null references public.questions(id) on delete cascade,
@@ -46,7 +47,7 @@ create table public.user_seen_questions (
   seen_at timestamptz not null default now(),
   unique (user_id, question_id)
 );
-create table public.shared_exams (
+create table if not exists public.shared_exams (
   id uuid primary key default gen_random_uuid(),
   share_code text not null unique,
   creator_id uuid not null references auth.users(id) on delete cascade,
