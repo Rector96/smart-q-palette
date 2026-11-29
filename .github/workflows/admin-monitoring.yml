@@ -26,7 +26,7 @@ jobs:
         with:
           version: 2.84.2
       - name: Start an isolated local Supabase stack and apply every migration
-        run: supabase start
+        run: supabase start && supabase db reset
 
   verify:
     runs-on: ubuntu-latest
