@@ -6,27 +6,14 @@ import { Button } from "@/components/ui/button";
 import {
   BookOpen,
   CheckCircle2,
-  ChevronDown,
   Clock,
-  Copy,
-  ExternalLink,
-  Linkedin,
   RotateCcw,
-  Share2,
-  Twitter,
   XCircle,
 } from "lucide-react";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import type { Database } from "@/integrations/supabase/types";
-import QuizResultMobileShare from "@/components/QuizResultMobileShare";
+import CBTResultSharePanel from "@/components/CBTResultSharePanel";
 import "./QuizRoom.css";
 import "./Results.css";
 
@@ -86,7 +73,6 @@ const Results = () => {
   const [resultsPassageFontSize, setResultsPassageFontSize] = useState(16);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
-  const [sharing, setSharing] = useState(false);
   const [isSdashApiResult, setIsSdashApiResult] = useState(false);
   const [sessionStatus, setSessionStatus] = useState("");
 
@@ -276,111 +262,6 @@ const Results = () => {
     };
   }, [sessionId, toast, user]);
 
-  const createShareLink = async () => {
-    if (isSdashApiResult) {
-      toast({ title: "Sharing is not available yet", description: "SdashAPI result sharing will be added to the shared results flow." });
-      return "";
-    }
-    if (!session || !sessionId || !user) return "";
-    const code = Math.random().toString(36).substring(2, 8).toUpperCase();
-    const { error } = await supabase.from("shared_exams").insert({
-      share_code: code,
-      creator_id: user.id,
-      session_id: sessionId,
-      mode: session.mode,
-      subjects: session.subjects,
-      examination: session.examination,
-      exam_year: session.exam_year,
-    });
-    if (error) {
-      toast({ title: "Could not create a share link", description: error.message, variant: "destructive" });
-      return "";
-    }
-    return `${window.location.origin}/s/${code}`;
-  };
-
-  const handleCopyLink = async () => {
-    if (sharing) return;
-    setSharing(true);
-    try {
-      const link = await createShareLink();
-      if (!link) return;
-      try {
-        await navigator.clipboard.writeText(link);
-        toast({ title: "Link copied", description: "Your result link is ready to share." });
-      } catch {
-        toast({ title: "Copy your result link", description: link, variant: "destructive" });
-      }
-    } catch (error) {
-      toast({
-        title: "Could not create a share link",
-        description: error instanceof Error ? error.message : "Please try again.",
-        variant: "destructive",
-      });
-    } finally {
-      setSharing(false);
-    }
-  };
-
-  const handleSocialShare = async (platform: "twitter" | "linkedin") => {
-    const shareSession = session;
-    if (sharing || !shareSession) return;
-    setSharing(true);
-    const popup = window.open("about:blank", "_blank");
-    try {
-      const link = await createShareLink();
-      if (!link) {
-        popup?.close();
-        return;
-      }
-      if (!popup) {
-        toast({ title: "Allow pop-ups to share", description: link, variant: "destructive" });
-        return;
-      }
-
-      const score = Math.round(Number(shareSession.score_percentage) || 0);
-      const text = `${profileName || "A RockCBT student"} scored ${score}% in ${getSessionShareSubject(shareSession)}. Can you beat my score?`;
-      const target = platform === "twitter"
-        ? `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(link)}`
-        : `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(link)}`;
-      popup.opener = null;
-      popup.location.href = target;
-    } catch (error) {
-      popup?.close();
-      toast({
-        title: "Could not open the share window",
-        description: error instanceof Error ? error.message : "Please try again.",
-        variant: "destructive",
-      });
-    } finally {
-      setSharing(false);
-    }
-  };
-
-  const handleNativeShare = async () => {
-    const shareSession = session;
-    if (sharing || !navigator.share || !shareSession) return;
-    setSharing(true);
-    try {
-      const link = await createShareLink();
-      if (!link) return;
-      await navigator.share({
-        title: "Can you beat my RockCBT score?",
-        text: `${profileName || "A RockCBT student"} scored ${shareSession.correct_answers}/${shareSession.total_questions} in ${getSessionShareSubject(shareSession)}.`,
-        url: link,
-      });
-    } catch (error) {
-      if (error instanceof Error && error.name === "AbortError") return;
-      toast({
-        title: "Could not share your result",
-        description: error instanceof Error ? error.message : "Please try again.",
-        variant: "destructive",
-      });
-    } finally {
-      setSharing(false);
-    }
-  };
-
   const correctCount = history.filter((answer) => answer.is_correct).length;
   const wrongCount = history.length - correctCount;
   const filteredHistory = useMemo(
@@ -450,37 +331,34 @@ const Results = () => {
           <Button type="button" className="cbt-results-retry" onClick={() => navigate("/select-subjects?mode=practice")}>
             <RotateCcw aria-hidden="true" /> Retry Test
           </Button>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button type="button" className="cbt-results-share" disabled={sharing || isSdashApiResult}>
-                <Share2 aria-hidden="true" /> Share Result <ChevronDown aria-hidden="true" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="cbt-results-share-menu">
-              <DropdownMenuItem onSelect={() => void handleCopyLink()}>
-                <Copy aria-hidden="true" /> Copy Link
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => void handleSocialShare("twitter")}>
-                <Twitter aria-hidden="true" /> Tweet
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => void handleSocialShare("linkedin")}>
-                <Linkedin aria-hidden="true" /> Post to LinkedIn
-              </DropdownMenuItem>
-              {typeof navigator !== "undefined" && "share" in navigator && (
-                <>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem onSelect={() => void handleNativeShare()}>
-                    <ExternalLink aria-hidden="true" /> Share to another app
-                  </DropdownMenuItem>
-                </>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <Button
+            type="button"
+            className="cbt-results-share"
+            disabled={isSdashApiResult}
+            onClick={() => document.getElementById("cbt-result-share")?.scrollIntoView({ behavior: "smooth", block: "center" })}
+          >
+            Share Result
+          </Button>
           <Button type="button" variant="outline" className="cbt-results-dashboard" onClick={() => navigate("/dashboard")}>
             Dashboard
           </Button>
         </div>
       </header>
+
+      <CBTResultSharePanel
+        sessionId={session.id}
+        userId={user?.id || ""}
+        profileName={profileName}
+        referralCode={referralCode}
+        correct={correctAnswers}
+        total={totalQuestions}
+        subject={getSessionShareSubject(session)}
+        examLabel={session.examination || (isUntimedPractice ? "Practice" : String(session.mode || "CBT").toUpperCase())}
+        examYear={session.exam_year}
+        scorePercentage={roundedScore}
+        completedAt={session.completed_at}
+        disabled={isSdashApiResult || !session.completed}
+      />
 
       <div className="cbt-results-grid">
         <div className="cbt-results-left-column">
@@ -635,33 +513,6 @@ const Results = () => {
         </section>
       </div>
 
-      <div className="cbt-results-mobile-share">
-        <div className="quiz-results-page--cbt">
-          <div className="quiz-results-mobile">
-            <QuizResultMobileShare
-              resultId={session.id}
-              isSolo
-              subject={getSessionShareSubject(session)}
-              userId={user?.id || ""}
-              profileName={profileName}
-              referralCode={referralCode}
-              correct={correctAnswers}
-              total={totalQuestions}
-              rank={null}
-              participantCount={null}
-              bestScoreThisWeek={null}
-              secondsUsed={Number(session.duration_seconds) || 0}
-              weakestTopic={weakestTopic}
-              rematchAvailable={false}
-              rematchLoading={false}
-              onRematch={() => undefined}
-              onCreateAnother={() => navigate("/select-subjects?mode=practice")}
-              onDashboard={() => navigate("/dashboard")}
-              sharingEnabled={!isSdashApiResult}
-            />
-          </div>
-        </div>
-      </div>
     </main>
   );
 };
