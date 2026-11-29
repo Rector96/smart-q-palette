@@ -139,7 +139,7 @@ const CreateExam = () => {
     if (!title.trim()) { toast({ title: "Enter exam title", variant: "destructive" }); return; }
 
     setSaving(true);
-    const shareCode = crypto.randomUUID().replaceAll("-", "").slice(0, 24).toUpperCase();
+    const shareCode = crypto.randomUUID().replace(/-/g, "").slice(0, 24).toUpperCase();
     const expiresAt = new Date(Date.now() + Number(expiryHours) * 3600000).toISOString();
 
     const { error } = await supabase.from("custom_exams").insert({
@@ -147,7 +147,7 @@ const CreateExam = () => {
       title: title.trim(),
       instructions: instructions.trim() || null,
       duration_minutes: duration,
-      questions,
+      questions: questions as unknown as import('@/integrations/supabase/types').Json,
       share_code: shareCode,
       expires_at: expiresAt,
     });

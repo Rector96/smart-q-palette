@@ -3,10 +3,12 @@ import { useNavigate, useParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { ArrowLeft, CheckCircle2, XCircle, Loader2, RotateCcw, Trophy } from "lucide-react";
+import { ArrowLeft, CheckCircle2, XCircle, RotateCcw, Trophy } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import ExamSubmitOverlay from "@/components/ExamSubmitOverlay";
 
 type ResultQuestion = {
+  is_correct?: boolean | null;
   position?: number;
   question?: string;
   question_text?: string;
@@ -75,13 +77,7 @@ const SdashApiResult = () => {
   }, [sessionId, toast]);
 
   if (loading) {
-    return (
-      <main className="flex min-h-screen items-center justify-center bg-background">
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Loader2 className="h-5 w-5 animate-spin" /> Loading your result...
-        </div>
-      </main>
-    );
+    return <ExamSubmitOverlay isComplete />;
   }
 
   if (!result) {

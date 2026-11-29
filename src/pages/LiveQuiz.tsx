@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+﻿import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
@@ -17,6 +17,8 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 import "./LiveQuiz.css";
 
 import DesktopHeader from "@/components/DesktopHeader";
+
+type QuizDifficulty = "easy" | "medium" | "hard" | "mixed";
 
 type LiveQuizQuestionInput = {
   question_text: string;
