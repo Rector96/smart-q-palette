@@ -1,4 +1,4 @@
-﻿-- Enforce answer reveal rules in both submission and recovery RPCs.
+-- Enforce answer reveal rules in both submission and recovery RPCs.
 
 create or replace function public.live_quiz_submit_answer_internal(
   p_user_id uuid,

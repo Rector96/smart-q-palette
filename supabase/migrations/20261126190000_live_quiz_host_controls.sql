@@ -1,4 +1,4 @@
-﻿-- Live Quiz host controls. All functions are service-role only.
+-- Live Quiz host controls. All functions are service-role only.
 alter table public.quiz_rooms
   add column if not exists paused_reveal_remaining_seconds integer,
   add column if not exists paused_duration_remaining_seconds integer;
