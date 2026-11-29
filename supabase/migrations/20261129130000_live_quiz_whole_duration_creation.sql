@@ -10,7 +10,8 @@ create or replace function public.live_quiz_create_room_internal(
   p_display_name text,
   p_quiz_type text,
   p_examination text,
-  p_exam_year integer
+  p_exam_year integer,
+  p_host_participates boolean
 )
 returns jsonb
 language plpgsql
@@ -64,7 +65,6 @@ begin
     raise exception 'Invalid question count';
   end if;
 
-  -- Require one correctly indexed private answer key per public question.
   for v_index in 0..v_question_count - 1 loop
     v_question := p_questions -> v_index;
     v_item := p_answer_keys -> v_index;
@@ -119,13 +119,15 @@ begin
 
   insert into public.quiz_rooms
     (host_id, subject, game_mode, num_questions, time_per_question, duration_seconds,
-     room_code, questions, expires_at, quiz_type, examination, exam_year)
+     room_code, questions, expires_at, quiz_type, examination, exam_year,
+     host_participates)
   values
     (p_user_id, trim(p_subject), p_game_mode, v_question_count,
      p_time_per_question, p_duration_seconds, v_room_code, p_questions,
      now() + interval '2 hours', p_quiz_type,
      case when p_quiz_type = 'examination' then p_examination else null end,
-     case when p_quiz_type = 'examination' then p_exam_year else null end)
+     case when p_quiz_type = 'examination' then p_exam_year else null end,
+     coalesce(p_host_participates, false))
   returning id into v_room_id;
 
   for v_item in select value from jsonb_array_elements(p_answer_keys)
@@ -141,21 +143,26 @@ begin
     );
   end loop;
 
-  insert into public.quiz_participants(room_id,user_id,display_name)
-  values (
-    v_room_id,
-    p_user_id,
-    coalesce(nullif(trim(p_display_name),''),'Host')
-  );
+  if coalesce(p_host_participates, false) then
+    insert into public.quiz_participants(room_id,user_id,display_name)
+    values (
+      v_room_id,
+      p_user_id,
+      coalesce(nullif(trim(p_display_name),''),'Host')
+    );
+  end if;
 
   return jsonb_build_object(
     'id',v_room_id,
     'room_code',v_room_code,
-    'status','waiting'
+    'status','waiting',
+    'host_participates',coalesce(p_host_participates,false)
   );
 end;
 $$;
 
+-- Disable both older signatures; only the duration-aware host-participation signature remains callable.
 revoke all on function public.live_quiz_create_room_internal(uuid,text,text,integer,jsonb,jsonb,text,text,text,integer) from public, anon, authenticated, service_role;
-revoke all on function public.live_quiz_create_room_internal(uuid,text,text,integer,integer,jsonb,jsonb,text,text,text,integer) from public, anon, authenticated;
-grant execute on function public.live_quiz_create_room_internal(uuid,text,text,integer,integer,jsonb,jsonb,text,text,text,integer) to service_role;
+revoke all on function public.live_quiz_create_room_internal(uuid,text,text,integer,jsonb,jsonb,text,text,text,integer,boolean) from public, anon, authenticated, service_role;
+revoke all on function public.live_quiz_create_room_internal(uuid,text,text,integer,integer,jsonb,jsonb,text,text,text,integer,boolean) from public, anon, authenticated;
+grant execute on function public.live_quiz_create_room_internal(uuid,text,text,integer,integer,jsonb,jsonb,text,text,text,integer,boolean) to service_role;
