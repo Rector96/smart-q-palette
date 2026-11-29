@@ -19,6 +19,8 @@ interface Participant {
   display_name: string;
   score: number;
   is_connected: boolean;
+  is_submitted?: boolean;
+  submitted_at?: string | null;
 }
 
 interface QuizQuestion {
@@ -164,6 +166,9 @@ const QuizRoom = () => {
   const [currentQ, setCurrentQ] = useState(0);
   const [selectedOption, setSelectedOption] = useState<string | null>(null);
   const [answered, setAnswered] = useState(false);
+  const [answersByQuestion, setAnswersByQuestion] = useState<Record<number, string | null>>({});
+  const [hasSubmitted, setHasSubmitted] = useState(false);
+  const [submittingQuiz, setSubmittingQuiz] = useState(false);
   const [timeLeft, setTimeLeft] = useState(0);
   const [timerWarning, setTimerWarning] = useState<"one-minute" | "thirty-seconds" | "ten-seconds" | null>(null);
   const [passageFontSize, setPassageFontSize] = useState(16);
@@ -209,24 +214,32 @@ const QuizRoom = () => {
     if (!nextRoom) throw new Error("Quiz room not found.");
     setRoom(nextRoom);
     setIsHost(nextRoom.host_id === user.id);
-    setCurrentQ(nextRoom.current_question_index || 0);
     setParticipants(data.participants || []);
-    const answer = parsePrivateAnswer(data.my_answer);
-    setPrivateAnswer(answer);
+    const savedAnswers = Array.isArray(data.my_answers)
+      ? Object.fromEntries(data.my_answers.map((answer: { question_index: number; selected_option: string | null }) => [answer.question_index, answer.selected_option])) as Record<number, string | null>
+      : {};
+    setAnswersByQuestion(savedAnswers);
+    setHasSubmitted(Boolean(data.my_is_submitted));
+    setPrivateAnswer(null);
     if (nextRoom.status === "ended") setQuizEnded(true);
     else setQuizEnded(false);
     if (nextRoom.status === "live") {
       const startedAt = nextRoom.started_at ? new Date(nextRoom.started_at).getTime() : Date.now();
       const elapsed = Math.max(0, Math.floor((Date.now() - startedAt) / 1000));
       setTimeLeft(Math.max(0, nextRoom.duration_seconds - elapsed));
-      setSelectedOption(answer?.selected_option || null);
-      setAnswered(Boolean(answer));
-      setShowResult(Boolean(answer));
+      setShowResult(false);
     } else if (nextRoom.status === "paused") {
       setTimeLeft(Math.max(0, nextRoom.paused_duration_remaining_seconds ?? nextRoom.duration_seconds));
     }
     setLoading(false);
   }, [roomCode, user]);
+
+  useEffect(() => {
+    setSelectedOption(answersByQuestion[currentQ] ?? null);
+    setAnswered(answersByQuestion[currentQ] !== undefined && answersByQuestion[currentQ] !== null);
+    setShowResult(false);
+    setPrivateAnswer(null);
+  }, [currentQ, answersByQuestion]);
 
   useEffect(() => {
     if (!roomCode || !user) return;
@@ -256,9 +269,14 @@ const QuizRoom = () => {
     // Real-time participants
     const channel = supabase.channel(`room-${room.id}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "quiz_participants", filter: `room_id=eq.${room.id}` }, (payload) => {
-  console.info("[Live Quiz] Participant change received:", payload.eventType);
-  void loadParticipants();
-})
+        console.info("[Live Quiz] Participant change received:", payload.eventType);
+        if (payload.eventType === "UPDATE" && payload.new?.is_submitted === true && payload.old?.is_submitted !== true) {
+          const name = typeof payload.new?.display_name === "string" ? payload.new.display_name : "A player";
+          const score = typeof payload.new?.score === "number" ? payload.new.score : 0;
+          toast({ title: `${name} submitted`, description: `Final score: ${score} points.` });
+        }
+        void loadParticipants();
+      })
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "quiz_rooms", filter: `id=eq.${room.id}` }, () => {
         refreshRoom().catch((error: unknown) => {
           console.error("Could not refresh live quiz room:", error);
@@ -505,9 +523,12 @@ const QuizRoom = () => {
   } : undefined;
 
   const submitAnswer = async (option: string | null) => {
-    if (!user || !room || answered) return;
-    setAnswered(true);
+    if (!user || !room || hasSubmitted || room.status !== "live") return;
+    const previous = answersByQuestion[currentQ];
     setSelectedOption(option);
+    setAnswered(option !== null);
+    setShowResult(false);
+    setAnswersByQuestion((current) => ({ ...current, [currentQ]: option }));
     try {
       const { data, error } = await supabase.functions.invoke("live-quiz", {
         body: {
@@ -517,23 +538,22 @@ const QuizRoom = () => {
           selected_option: option,
         },
       });
-      if (error) throw new Error(await getFunctionErrorMessage(error, "Your answer could not be submitted."));
+      if (error) throw new Error(await getFunctionErrorMessage(error, "Your answer could not be saved."));
       if (data?.error) throw new Error(data.error);
       if (data?.result?.quiz_expired) {
         await refreshRoom();
         throw new Error("The quiz time has ended.");
       }
-      setPrivateAnswer({
-        ...(parsePrivateAnswer(data?.result) || {}),
-        selected_option: option,
-      });
-      setShowResult(true);
-      if (isHost) setRevealUntil(Date.now() + 3000);
     } catch (err: unknown) {
-      setAnswered(false);
-      setSelectedOption(option);
-      setShowResult(false);
-      toast({ title: "Answer not submitted", description: errorMessage(err, "Please try again."), variant: "destructive" });
+      setAnswersByQuestion((current) => {
+        const next = { ...current };
+        if (previous === undefined) delete next[currentQ];
+        else next[currentQ] = previous;
+        return next;
+      });
+      setSelectedOption(previous ?? null);
+      setAnswered(previous !== undefined && previous !== null);
+      toast({ title: "Answer not saved", description: errorMessage(err, "Please try again."), variant: "destructive" });
     }
   };
 
@@ -541,36 +561,37 @@ const QuizRoom = () => {
     await submitAnswer(option);
   };
 
-  const advanceQuestion = async () => {
-    if (!room || !isHost || isAdvancing || !answered || revealRemaining > 0) return;
-    setIsAdvancing(true);
-    try {
-      if (!advanceCommitted) {
-        const { data, error } = await supabase.functions.invoke("live-quiz", {
-          body: { action: "advance", room_id: room.id },
-        });
-        if (error || data?.error) {
-          throw new Error(data?.error || error?.message || "Please try again.");
-        }
-        // The server has advanced. Never issue a second advance if refreshing the
-        // client state fails; subsequent clicks only retry the room refresh.
-        setAdvanceCommitted(true);
-      }
+  const advanceQuestion = () => {
+    if (hasSubmitted || !room || currentQ >= room.questions.length - 1) return;
+    setCurrentQ((index) => Math.min(room.questions.length - 1, index + 1));
+  };
 
-      try {
-        await refreshRoom();
-        setAdvanceCommitted(false);
-      } catch (refreshError: unknown) {
-        toast({
-          title: "Question advanced; refresh needed",
-          description: errorMessage(refreshError, "The next question is ready. Tap Refresh question to reload it."),
-          variant: "destructive",
-        });
-      }
-    } catch (err: unknown) {
-      toast({ title: "Unable to advance", description: errorMessage(err, "Please try again."), variant: "destructive" });
+  const goToPreviousQuestion = () => {
+    if (hasSubmitted || currentQ <= 0) return;
+    setCurrentQ((index) => Math.max(0, index - 1));
+  };
+
+  const finalizeQuiz = async () => {
+    if (!room || !user || hasSubmitted || submittingQuiz) return;
+    const answeredCount = Object.values(answersByQuestion).filter((answer) => answer !== null).length;
+    if (!window.confirm(`Submit your quiz now? You have answered ${answeredCount} of ${room.questions.length} questions. You cannot change your answers after submission.`)) return;
+    setSubmittingQuiz(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("live-quiz", {
+        body: { action: "finalize", room_id: room.id },
+      });
+      if (error) throw new Error(await getFunctionErrorMessage(error, "Your quiz could not be submitted."));
+      if (data?.error) throw new Error(data.error);
+      setHasSubmitted(true);
+      toast({
+        title: "Quiz submitted!",
+        description: `Your final score is ${data?.result?.score ?? 0} points. Waiting for the other players.`,
+      });
+      await refreshRoom();
+    } catch (error: unknown) {
+      toast({ title: "Submission failed", description: errorMessage(error, "Please try again."), variant: "destructive" });
     } finally {
-      setIsAdvancing(false);
+      setSubmittingQuiz(false);
     }
   };
 
@@ -938,7 +959,7 @@ const QuizRoom = () => {
           </div>
           <div className="flex items-center gap-2">
             <ScientificCalculator />
-            <span className="hidden rounded-full bg-secondary px-2.5 py-1 text-[10px] font-semibold text-muted-foreground sm:inline-flex"><Users className="mr-1 h-3 w-3" />{participants.length} playing</span>
+            <span className="hidden rounded-full bg-secondary px-2.5 py-1 text-[10px] font-semibold text-muted-foreground sm:inline-flex"><Users className="mr-1 h-3 w-3" />{participants.length} players</span>
             <div className="flex items-center gap-1.5 rounded-full border border-border/60 bg-background px-3 py-1.5">
             <Clock className={cn("h-3.5 w-3.5", timeLeft <= 10 ? "text-destructive" : timeLeft <= 60 ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground")} />
             <span className={cn("text-sm font-extrabold tabular-nums", timeLeft <= 10 && "text-destructive", timeLeft > 10 && timeLeft <= 60 && "text-amber-600 dark:text-amber-400")}>{`${Math.floor(timeLeft / 60)}:${String(timeLeft % 60).padStart(2, "0")}`}</span>
@@ -953,8 +974,22 @@ const QuizRoom = () => {
         </div>
       </div>
 
+      {/* Compact live participant strip */}
+      <div className="mx-auto flex w-full max-w-5xl items-center gap-2 overflow-x-auto px-4 pt-3" aria-label="Quiz participants">
+        {participants.map((participant) => (
+          <div key={participant.id} className="flex shrink-0 items-center gap-1.5 rounded-full border bg-card px-2 py-1">
+            <span className={cn("flex h-7 w-7 items-center justify-center rounded-full text-[10px] font-extrabold", participant.is_submitted ? "bg-[hsl(var(--success))]/15 text-[hsl(var(--success))]" : "bg-primary/10 text-primary")}>
+              {participant.display_name.trim().split(/\\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase()}
+            </span>
+            <span className="max-w-[92px] truncate text-[11px] font-semibold">{participant.display_name}{participant.user_id === user?.id ? " · You" : ""}</span>
+            {participant.is_submitted && <CheckCircle2 className="h-3 w-3 text-[hsl(var(--success))]" aria-label="Submitted" />}
+          </div>
+        ))}
+      </div>
+
       {/* Question */}
       <main className="quiz-live-main mx-auto grid w-full max-w-5xl flex-1 grid-cols-1 gap-5 px-4 py-6 sm:py-8 lg:grid-cols-[minmax(0,1fr)_280px]"><section className="quiz-live-question-column min-w-0 space-y-5">
+        {hasSubmitted && <div className="rounded-2xl border border-[hsl(var(--success))]/25 bg-[hsl(var(--success))]/10 p-4"><p className="text-sm font-bold text-[hsl(var(--success))]">Your quiz has been submitted.</p><p className="mt-1 text-xs text-muted-foreground">Your answers are locked. You can follow the live leaderboard while other players finish.</p></div>}
         <motion.div className="quiz-live-question-motion" key={currentQ} initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }}>
           <div className="quiz-live-question-card relative overflow-hidden rounded-[28px] border border-primary/15 bg-gradient-to-br from-card via-card to-primary/[0.07] p-6 shadow-lg shadow-primary/5 sm:p-9"><div className="absolute -right-10 -top-10 h-36 w-36 rounded-full bg-primary/[0.07] blur-2xl" /><div className="relative"><div className="quiz-live-question-meta mb-4 flex items-center justify-between gap-3"><p className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-primary">Your question</p><span className="rounded-full border border-border/60 bg-background/70 px-3 py-1 text-[10px] font-bold text-muted-foreground">Question {currentQ + 1} of {questions.length}</span></div>{currentQuestion.passage?.trim() && <section aria-label="English comprehension passage" className="mb-5 max-h-[55vh] overflow-y-auto overscroll-contain rounded-2xl border border-primary/15 bg-background/80 p-4 leading-7 sm:max-h-[60vh] sm:p-5 lg:max-h-[calc(100dvh-17rem)]"><div className="mb-2 flex items-center justify-between gap-3"><p className="text-xs font-bold uppercase tracking-wider text-primary">English Comprehension Passage</p><div className="flex shrink-0 items-center gap-1" aria-label="Passage text size controls"><button type="button" onClick={() => setPassageFontSize((size) => Math.max(14, size - 1))} disabled={passageFontSize <= 14} aria-label="Decrease passage text size" className="h-8 min-w-8 rounded-lg border border-border px-2 text-xs font-semibold disabled:opacity-40">A−</button><button type="button" onClick={() => setPassageFontSize((size) => Math.min(22, size + 1))} disabled={passageFontSize >= 22} aria-label="Increase passage text size" className="h-8 min-w-8 rounded-lg border border-border px-2 text-xs font-semibold disabled:opacity-40">A+</button></div></div><p className="whitespace-pre-wrap" style={{ fontSize: `${passageFontSize}px` }}>{currentQuestion.passage}</p></section>}<p className="quiz-live-question-text text-lg font-semibold leading-relaxed sm:text-xl">{currentQuestion.question_text}</p>{currentQuestion.diagram_url && <img src={currentQuestion.diagram_url} alt="Question diagram" className="mt-4 max-h-80 w-full rounded-xl object-contain" loading="lazy" decoding="async" />}</div></div>
         </motion.div>
@@ -976,7 +1011,7 @@ const QuizRoom = () => {
             }
 
             return (
-              <Card key={opt} role="button" tabIndex={answered ? -1 : 0} aria-disabled={answered} className={cn("quiz-live-answer cursor-pointer rounded-2xl border-2 transition-all duration-200 active:scale-[0.99] sm:rounded-2xl", optionClass, isSelected && "ring-2 ring-primary/25 shadow-md shadow-primary/10", answered && "pointer-events-none", !answered && "hover:-translate-y-0.5 hover:shadow-lg hover:shadow-primary/5")} onClick={() => handleAnswer(opt)}>
+              <Card key={opt} role="button" tabIndex={hasSubmitted ? -1 : 0} aria-disabled={hasSubmitted} className={cn("quiz-live-answer cursor-pointer rounded-2xl border-2 transition-all duration-200 active:scale-[0.99] sm:rounded-2xl", optionClass, isSelected && "ring-2 ring-primary/25 shadow-md shadow-primary/10", hasSubmitted && "pointer-events-none", !hasSubmitted && "hover:-translate-y-0.5 hover:shadow-lg hover:shadow-primary/5")} onClick={() => handleAnswer(opt)}>
                 <CardContent className="quiz-live-answer-content flex min-h-[64px] items-center gap-4 p-4 sm:p-5">
                   <div className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-sm font-extrabold", showResult && isCorrect ? "bg-[hsl(var(--success))] text-white" : showResult && isSelected ? "bg-destructive text-white" : "bg-secondary")}>
                     {showResult && isCorrect ? <CheckCircle2 className="h-4 w-4" /> : showResult && isSelected ? <XCircle className="h-4 w-4" /> : opt}
@@ -1044,36 +1079,28 @@ const QuizRoom = () => {
       </aside>
     </main>
     </div>
-    {showResult && typeof document !== "undefined" && createPortal(
-      <AnimatePresence>
-        <motion.div
-          key={currentQ}
-          className="quiz-live-advance-bar"
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: 12 }}
-          transition={{ duration: 0.18 }}
-        >
-          <div className="quiz-live-advance-inner">
-            <div className="quiz-live-advance-actions">
-              {isHost ? (
-                <Button className="quiz-live-advance-button rounded-xl" onClick={advanceQuestion} disabled={isAdvancing || revealRemaining > 0}>
-                  {isAdvancing
-                    ? (advanceCommitted ? "Refreshing question..." : "Loading next question...")
-                    : revealRemaining > 0
-                      ? "Next Question"
-                      : advanceCommitted
-                        ? "Refresh question"
-                        : currentQ === questions.length - 1 ? "Finish Quiz" : "Next Question"}
-                </Button>
+    {typeof document !== "undefined" && createPortal(
+      <div className="quiz-live-advance-bar">
+        <div className="quiz-live-advance-inner">
+          {hasSubmitted ? (
+            <p className="quiz-live-advance-waiting">Submitted · Waiting for other players</p>
+          ) : (
+            <div className="flex w-full items-center justify-between gap-2">
+              <Button variant="outline" className="rounded-xl" onClick={goToPreviousQuestion} disabled={currentQ === 0}>
+                Previous
+              </Button>
+              <span className="text-xs font-semibold text-muted-foreground">{Object.values(answersByQuestion).filter((answer) => answer !== null).length}/{questions.length} answered</span>
+              {currentQ < questions.length - 1 ? (
+                <Button className="rounded-xl" onClick={advanceQuestion}>Next</Button>
               ) : (
-                <p className="quiz-live-advance-waiting">Waiting for the host to continue...</p>
+                <Button className="rounded-xl" onClick={finalizeQuiz} disabled={submittingQuiz}>
+                  {submittingQuiz ? "Submitting..." : "Submit Quiz"}
+                </Button>
               )}
             </div>
-            <div aria-hidden="true" />
-          </div>
-        </motion.div>
-      </AnimatePresence>,
+          )}
+        </div>
+      </div>,
       document.body
     )}
     </>
