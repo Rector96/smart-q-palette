@@ -5,18 +5,15 @@ import { Link, useNavigate } from "react-router-dom";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Users, CreditCard, BookOpen, BarChart3, Settings, LogOut, Shield, Library, Mail, Wifi, ArrowUpRight, Headset, Search, Sparkles, Banknote, ClipboardList } from "lucide-react";
+import { Users, CreditCard, BookOpen, BarChart3, Settings, LogOut, Shield, Library, Mail, ArrowUpRight, Headset, Search, Sparkles, Banknote, ClipboardList } from "lucide-react";
 import Logo from "@/components/Logo";
 import { useAdmin } from "@/hooks/useAdmin";
-
-interface OnlineUser { user_id: string; display_name: string; current_page: string; current_subject: string | null; last_seen: string; }
 
 const AdminDashboard = () => {
   const { signOut } = useAuth();
   const { isAdmin, isSupportAgent } = useAdmin();
   const navigate = useNavigate();
   const [stats, setStats] = useState({ totalUsers: 0, paidUsers: 0, revenue: 0, totalSessions: 0, completedSessions: 0, todaySignups: 0, todaySessions: 0, totalQuestions: 0 });
-  const [onlineUsers, setOnlineUsers] = useState<OnlineUser[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -64,17 +61,6 @@ const AdminDashboard = () => {
     return () => { active = false; };
   }, []);
 
-  useEffect(() => {
-    let active = true;
-    const loadOnline = async () => {
-      const cutoff = new Date(Date.now() - 90000).toISOString();
-      const { data } = await supabase.from("online_presence").select("user_id, display_name, current_page, current_subject, last_seen").gte("last_seen", cutoff);
-      if (active) setOnlineUsers((data as OnlineUser[]) || []);
-    };
-    void loadOnline();
-    const channel = supabase.channel("online-presence-admin").on("postgres_changes", { event: "*", schema: "public", table: "online_presence" }, () => void loadOnline()).subscribe();
-    return () => { active = false; void supabase.removeChannel(channel); };
-  }, []);
 
   const metrics = [
     { icon: Users, label: "Total customers", value: stats.totalUsers.toLocaleString(), hint: "Registered accounts", to: "/admin/users", tone: "text-primary bg-primary/10" },
@@ -97,10 +83,6 @@ const AdminDashboard = () => {
   ];
   const visibleSections = isAdmin ? sections : sections.filter((item) => ["/admin/users", "/admin/payments"].includes(item.to));
   const visibleMetrics = isAdmin ? metrics : metrics.filter((item) => ["/admin/users", "/admin/payments"].includes(item.to));
-  const getPageLabel = (page: string) => {
-    const map: Record<string, string> = { exam: "Taking an exam", dashboard: "Student dashboard", browsing: "Browsing", "ai-tutor": "AI Tutor", library: "Digital library", "live-quiz": "Live quiz" };
-    return map[page] || page;
-  };
 
   return (
     <div className="min-h-screen bg-muted/30">
@@ -167,20 +149,6 @@ const AdminDashboard = () => {
             </div>
           </div>
           <aside className="space-y-3">
-            <Card className="border-border/70">
-              <CardContent className="p-4 sm:p-5">
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-2"><div className="rounded-lg bg-emerald-500/10 p-2 text-emerald-600"><Wifi className="h-4 w-4" /></div><div><h2 className="text-sm font-semibold">Live activity</h2><p className="text-[11px] text-muted-foreground">Active in the last 90 seconds</p></div></div>
-                  <Badge variant="secondary">{onlineUsers.length} online</Badge>
-                </div>
-                <div className="mt-4 space-y-3">
-                  {onlineUsers.slice(0, 5).map((u) => (
-                    <div key={u.user_id} className="flex min-w-0 items-center justify-between gap-3"><div className="min-w-0"><p className="truncate text-xs font-medium">{u.display_name || "Student"}</p><p className="truncate text-[11px] text-muted-foreground">{getPageLabel(u.current_page)}</p></div>{u.current_subject && <Badge variant="outline" className="max-w-[110px] truncate text-[10px]">{u.current_subject}</Badge>}</div>
-                  ))}
-                  {onlineUsers.length === 0 && <p className="py-4 text-center text-xs text-muted-foreground">No students online right now.</p>}
-                </div>
-              </CardContent>
-            </Card>
             {isAdmin && <Card className="border-primary/15 bg-primary/[0.03]"><CardContent className="flex items-start gap-3 p-4"><div className="rounded-lg bg-primary/10 p-2 text-primary"><Headset className="h-4 w-4" /></div><div className="min-w-0"><h3 className="text-sm font-semibold">Customer care shortcut</h3><p className="mt-1 text-xs leading-5 text-muted-foreground">Search a customer, check their access and resolve a payment issue.</p><Link to="/admin/users" className="mt-3 inline-flex items-center text-xs font-semibold text-primary">Open customer list <ArrowUpRight className="ml-1 h-3.5 w-3.5" /></Link></div></CardContent></Card>}
           </aside>
         </section>
