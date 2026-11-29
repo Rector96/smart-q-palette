@@ -1794,3 +1794,95 @@
     padding-bottom: 4.5rem;
   }
 }
+
+/* Live quiz layouts adapt to compact phones, tablets and desktop without changing the visual language. */
+.quiz-live-shell,
+.quiz-live-header,
+.quiz-live-main,
+.quiz-live-question-column,
+.quiz-live-sidebar {
+  min-width: 0;
+}
+
+.quiz-live-header > div,
+.quiz-live-main > *,
+.quiz-live-question-card,
+.quiz-live-answer-section {
+  min-width: 0;
+}
+
+.quiz-live-timer-warning {
+  padding-top: max(0.75rem, env(safe-area-inset-top));
+}
+
+@media (max-width: 640px) {
+  .quiz-live-header {
+    padding-left: max(12px, env(safe-area-inset-left));
+    padding-right: max(12px, env(safe-area-inset-right));
+  }
+
+  .quiz-live-header > div:first-child {
+    align-items: flex-start;
+  }
+
+  .quiz-live-main {
+    gap: 14px;
+    padding: 14px 12px calc(18px + env(safe-area-inset-bottom));
+  }
+
+  .quiz-live-question-card {
+    border-radius: 20px;
+    padding: 16px;
+  }
+
+  .quiz-live-question-text {
+    overflow-wrap: anywhere;
+    font-size: clamp(1rem, 4.2vw, 1.2rem);
+    line-height: 1.5;
+  }
+
+  .quiz-live-answer-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 9px;
+  }
+
+  .quiz-live-answer,
+  .quiz-live-answer-content {
+    min-width: 0;
+    height: auto;
+  }
+
+  .quiz-live-answer-content {
+    min-height: 54px;
+    padding: 11px 13px;
+  }
+
+  .quiz-live-sidebar {
+    position: static;
+    width: 100%;
+  }
+
+  .quiz-live-leaderboard-list {
+    max-height: 260px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+
+@media (min-width: 641px) and (max-width: 1023px) {
+  .quiz-live-main {
+    padding-left: 20px;
+    padding-right: 20px;
+  }
+
+  .quiz-live-answer-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-content: start;
+  }
+
+  .quiz-live-sidebar {
+    position: static;
+    width: 100%;
+  }
+}
+
