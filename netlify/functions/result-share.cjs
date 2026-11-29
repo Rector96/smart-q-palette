@@ -82,8 +82,12 @@ exports.handler = async (event) => {
   shareUrl.searchParams.set("utm_source", app);
   shareUrl.searchParams.set("utm_medium", "share_card");
   const imageUrl = new URL("/rockcbt-share-card.png", origin);
-  const title = `${card.first_name} scored ${card.score}/${card.total_questions} on RockCBT`;
-  const description = `Beat my score in ${card.subject}. Free past questions from 1999 to 2025.`;
+  const displayName = typeof card.student_name === "string" && card.student_name.trim() ? card.student_name : card.first_name;
+  const examDetails = [card.exam_label, card.exam_year, card.subject].filter(Boolean).join(" · ");
+  const title = `${displayName} scored ${card.score}/${card.total_questions} on RockCBT`;
+  const description = card.is_cbt_result
+    ? `See this ${examDetails} result and try your own CBT practice on ROCKCBT.`
+    : `Beat my score in ${card.subject}. Free past questions and CBT practice on ROCKCBT.`;
   const placement = Number.isInteger(card.rank_position) && Number.isInteger(card.participant_count)
     ? `Rank ${card.rank_position} of ${card.participant_count}`
     : Number.isInteger(card.best_score_this_week)
@@ -93,8 +97,10 @@ exports.handler = async (event) => {
   const escapedTitle = escapeHtml(title);
   const escapedDescription = escapeHtml(description);
   const escapedSubject = escapeHtml(card.subject);
-  const escapedName = escapeHtml(card.first_name);
-  const escapedPlacement = escapeHtml(placement);
+  const escapedName = escapeHtml(displayName);
+  const escapedPlacement = escapeHtml(card.is_cbt_result
+    ? `${Number(card.score_percentage || 0)}% · ${examDetails}`
+    : placement);
   const escapedCode = escapeHtml(referralCode);
 
   const html = `<!doctype html>
@@ -114,12 +120,12 @@ exports.handler = async (event) => {
 <body style="margin:0;background:#f4f7fb;color:#17233c;font:16px system-ui,sans-serif;display:grid;min-height:100vh;place-items:center;text-align:center">
 <main style="width:min(92vw,480px);padding:24px;box-sizing:border-box;background:#fff;border-radius:20px;box-shadow:0 12px 40px #173f9f18">
 <img src="${escapeHtml(imageUrl.toString())}" alt="RockCBT quiz challenge" style="width:100%;border-radius:14px">
-<p style="margin:18px 0 6px;color:#2457c5;font-weight:700">ROCKCBT QUIZ CHALLENGE</p>
+<p style="margin:18px 0 6px;color:#2457c5;font-weight:700">${card.is_cbt_result ? "ROCKCBT CBT RESULT" : "ROCKCBT QUIZ CHALLENGE"}</p>
 <h1 style="margin:0;font-size:26px">${escapedName} scored ${escapeHtml(`${card.score}/${card.total_questions}`)}</h1>
 <p style="margin:8px 0;color:#58657d">${escapedSubject} · ${escapedPlacement}</p>
-<p style="margin:18px 0 6px">Beat this score and practise for free.</p>
+<p style="margin:18px 0 6px">See this achievement, then take your own practice exam on ROCKCBT.</p>
 <p style="margin:0 0 18px;font-weight:800;color:#2457c5">Referral code: ${escapedCode}</p>
-<a href="${safeLandingUrl}" style="display:inline-block;padding:12px 20px;border-radius:12px;background:#2457c5;color:#fff;text-decoration:none;font-weight:700">Join RockCBT</a>
+<a href="${safeLandingUrl}" style="display:inline-block;padding:12px 20px;border-radius:12px;background:#2457c5;color:#fff;text-decoration:none;font-weight:700">Start practising on ROCKCBT</a>
 </main><script>setTimeout(function(){window.location.replace(${JSON.stringify(landingUrl.toString()).replace(/</g, "\\u003c")});},4000);</script>
 </body></html>`;
 
