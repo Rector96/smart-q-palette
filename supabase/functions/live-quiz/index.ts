@@ -436,7 +436,7 @@ let questions: GeneratedQuizQuestion[] | null = null;
         return respond({ error: "This quiz session has expired." }, 410);
       }
       const { data: participants, error: participantsError } = await admin.from("quiz_participants")
-        .select("id,user_id,display_name,score,is_connected,joined_at")
+        .select("id,user_id,display_name,score,is_connected,joined_at,is_submitted,submitted_at")
         .eq("room_id", room.id).order("joined_at", { ascending: true });
       if (participantsError) throw participantsError;
       const isHost = room.host_id === user.id;
@@ -446,21 +446,32 @@ let questions: GeneratedQuizQuestion[] | null = null;
         return respond({ error: "You must join this room before viewing it." }, 403);
       }
 
-      let myAnswer = null;
+      let myAnswers: Array<{ question_index: number; selected_option: string | null }> = [];
+      let myIsSubmitted = false;
       if (isParticipant) {
-        const { data, error: answerError } = await admin.rpc("live_quiz_get_my_answer_internal", {
-          p_user_id: user.id,
-          p_room_id: room.id,
-          p_question_index: room.current_question_index,
-        });
+        const [{ data: answers, error: answerError }, { data: participant, error: participantError }] = await Promise.all([
+          admin.from("quiz_answers")
+            .select("question_index,selected_option")
+            .eq("room_id", room.id)
+            .eq("user_id", user.id)
+            .order("question_index", { ascending: true }),
+          admin.from("quiz_participants")
+            .select("is_submitted")
+            .eq("room_id", room.id)
+            .eq("user_id", user.id)
+            .maybeSingle(),
+        ]);
         if (answerError) throw answerError;
-        myAnswer = data ?? null;
+        if (participantError) throw participantError;
+        myAnswers = answers ?? [];
+        myIsSubmitted = Boolean(participant?.is_submitted);
       }
 
       return respond({
         room,
         participants: participants ?? [],
-        my_answer: myAnswer,
+        my_answers: myAnswers,
+        my_is_submitted: myIsSubmitted,
         is_host: isHost,
         is_participant: isParticipant,
       });
@@ -533,11 +544,22 @@ let questions: GeneratedQuizQuestion[] | null = null;
           (selectedOption !== null && !["A", "B", "C", "D", "E"].includes(selectedOption))) {
         return respond({ error: "Invalid answer submission." }, 400);
       }
-      const { data, error } = await admin.rpc("live_quiz_submit_answer_internal", {
+      const { data, error } = await admin.rpc("live_quiz_save_answer_internal", {
         p_user_id: user.id,
         p_room_id: roomId,
         p_question_index: questionIndex,
         p_selected_option: selectedOption,
+      });
+      if (error) throw error;
+      return respond({ result: data });
+    }
+
+    if (action === "finalize") {
+      const roomId = typeof body.room_id === "string" ? body.room_id : "";
+      if (!roomId) return respond({ error: "Room ID is required." }, 400);
+      const { data, error } = await admin.rpc("live_quiz_finalize_participant_internal", {
+        p_user_id: user.id,
+        p_room_id: roomId,
       });
       if (error) throw error;
       return respond({ result: data });
@@ -550,7 +572,7 @@ let questions: GeneratedQuizQuestion[] | null = null;
       const rpcByAction: Record<string, string> = {
         pause: "live_quiz_pause_room_internal",
         resume: "live_quiz_resume_room_internal",
-        end: "live_quiz_end_room_internal",
+        end: "live_quiz_finalize_expired_room_internal",
       };
 
       const { data, error } = await admin.rpc(rpcByAction[action], {
