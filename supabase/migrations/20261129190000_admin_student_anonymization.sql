@@ -59,10 +59,12 @@ begin
     raise exception 'Staff accounts cannot be anonymized through student account removal' using errcode = '42501';
   end if;
 
-  select exists (
-    select 1 from public.profiles
-    where user_id = _target_user_id and anonymized_at is not null
-  ) into v_already_anonymized;
+  -- Lock the profile row so simultaneous admin retries cannot create duplicate audit events.
+  select coalesce(p.anonymized_at is not null, false)
+    into v_already_anonymized
+    from public.profiles as p
+   where p.user_id = _target_user_id
+   for update;
 
   update public.profiles
      set full_name = 'Deleted student',
