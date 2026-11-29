@@ -352,7 +352,7 @@ const Results = () => {
         referralCode={referralCode}
         correct={correctAnswers}
         total={totalQuestions}
-        subject={getSessionShareSubject(session)}
+        subject={(session.subjects || []).join(", ")}
         examLabel={session.examination || (isUntimedPractice ? "Practice" : String(session.mode || "CBT").toUpperCase())}
         examYear={session.exam_year}
         scorePercentage={roundedScore}
