@@ -517,6 +517,22 @@
   text-align: center;
 }
 
+.cbt-result-share-panel {
+  width: 100%;
+  margin-bottom: 2px;
+  border-color: #dce3eb;
+  box-shadow: 0 4px 18px rgb(23 32 44 / 5%);
+}
+
+.cbt-result-share-panel canvas {
+  aspect-ratio: 1200 / 675;
+  object-fit: contain;
+}
+
+.cbt-result-share-panel .text-muted-foreground {
+  line-height: 1.45;
+}
+
 .cbt-results-mobile-share {
   display: none;
 }
@@ -533,6 +549,10 @@
 
   .cbt-results-mobile-share {
     display: none;
+  }
+
+  .cbt-result-share-panel {
+    margin-bottom: 2px;
   }
 
   .cbt-results-grid {
@@ -628,6 +648,13 @@
 
   .cbt-results-header {
     display: none;
+  }
+
+  .cbt-result-share-panel {
+    order: 0;
+    margin: 12px clamp(12px, 4vw, 20px) 4px;
+    width: auto;
+    border-radius: 16px;
   }
 
   .cbt-results-grid {
