@@ -4,6 +4,11 @@ export type ShareApp = "whatsapp" | "instagram" | "tiktok" | "share";
 
 export interface ResultShareCardData {
   firstName: string;
+  displayName?: string;
+  examLabel?: string;
+  examYear?: number | null;
+  scorePercentage?: number;
+  completedAt?: string | null;
   score: number;
   totalQuestions: number;
   subject: string;
@@ -68,7 +73,7 @@ export function drawResultShareCard(canvas: HTMLCanvasElement, data: ResultShare
 
   context.fillStyle = "#ffffff";
   context.font = "600 47px system-ui, -apple-system, Segoe UI, sans-serif";
-  context.fillText(`${getFirstName(data.firstName)} scored`, 86, 440);
+  context.fillText(`${data.displayName || getFirstName(data.firstName)} scored`, 86, 440);
 
   context.font = "800 190px system-ui, -apple-system, Segoe UI, sans-serif";
   const scoreText = `${data.score}/${data.totalQuestions}`;
@@ -97,11 +102,13 @@ export function drawResultShareCard(canvas: HTMLCanvasElement, data: ResultShare
 
   context.fillStyle = "#ffffff";
   context.font = "700 40px system-ui, -apple-system, Segoe UI, sans-serif";
-  const resultLine = data.rankPosition !== null && data.participantCount !== null
-    ? `Rank ${getOrdinal(data.rankPosition)} of ${data.participantCount}`
-    : data.bestScoreThisWeek === null
-      ? "Practice challenge"
-      : `Best this week: ${data.bestScoreThisWeek}%`;
+  const resultLine = data.scorePercentage !== undefined
+    ? `${Math.round(data.scorePercentage)}% score${data.examLabel ? ` · ${data.examLabel}` : ""}${data.examYear ? ` ${data.examYear}` : ""}`
+    : data.rankPosition !== null && data.participantCount !== null
+      ? `Rank ${getOrdinal(data.rankPosition)} of ${data.participantCount}`
+      : data.bestScoreThisWeek === null
+        ? "Practice challenge"
+        : `Best this week: ${data.bestScoreThisWeek}%`;
   context.fillText(resultLine, 88, 1060);
 
   context.fillStyle = "#ffffff";
@@ -159,7 +166,7 @@ function drawLandscapeResultShareCard(canvas: HTMLCanvasElement, data: ResultSha
   context.font = "700 46px system-ui, -apple-system, Segoe UI, sans-serif";
   context.fillText("RockCBT", 60, 92);
 
-  const nameAndScore = `${getFirstName(data.firstName)} scored ${data.score}/${data.totalQuestions}`;
+  const nameAndScore = `${data.displayName || getFirstName(data.firstName)} scored ${data.score}/${data.totalQuestions}`;
   let titleSize = 76;
   context.font = `800 ${titleSize}px system-ui, -apple-system, Segoe UI, sans-serif`;
   while (context.measureText(nameAndScore).width > 1080 && titleSize > 42) {
@@ -168,15 +175,18 @@ function drawLandscapeResultShareCard(canvas: HTMLCanvasElement, data: ResultSha
   }
   context.fillText(nameAndScore, 60, 226);
 
-  const subject = data.subject.length > 48 ? `${data.subject.slice(0, 45)}…` : data.subject;
+  const subjectText = [data.examLabel, data.examYear ? String(data.examYear) : null, data.subject].filter(Boolean).join(" · ");
+  const subject = subjectText.length > 48 ? `${subjectText.slice(0, 45)}…` : subjectText;
   context.font = "500 40px system-ui, -apple-system, Segoe UI, sans-serif";
   context.fillText(subject, 62, 315);
 
-  const placement = data.rankPosition !== null && data.participantCount !== null
-    ? `Rank ${getOrdinal(data.rankPosition)} of ${data.participantCount}`
-    : data.bestScoreThisWeek === null
-      ? "Practice challenge"
-      : `Best this week: ${data.bestScoreThisWeek}%`;
+  const placement = data.scorePercentage !== undefined
+    ? `${Math.round(data.scorePercentage)}% score · Practise and improve on ROCKCBT`
+    : data.rankPosition !== null && data.participantCount !== null
+      ? `Rank ${getOrdinal(data.rankPosition)} of ${data.participantCount}`
+      : data.bestScoreThisWeek === null
+        ? "Practice challenge"
+        : `Best this week: ${data.bestScoreThisWeek}%`;
   context.font = "500 34px system-ui, -apple-system, Segoe UI, sans-serif";
   context.fillText(placement, 62, 380);
 
