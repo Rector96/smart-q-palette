@@ -38,3 +38,5 @@ verify_jwt = true
 
 [functions.sdashapi-result]
 verify_jwt = true
+[functions.admin-anonymize-student]
+verify_jwt = true
