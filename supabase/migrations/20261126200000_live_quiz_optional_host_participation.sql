@@ -1,4 +1,4 @@
-﻿-- Allow the quiz host to participate optionally.
+-- Allow the quiz host to participate optionally.
 -- The host is not registered as a student unless explicitly enabled.
 
 create or replace function public.live_quiz_create_room_internal(
