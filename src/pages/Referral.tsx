@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
-import { Copy, Share2, Wallet, Loader2, Landmark, ArrowDownToLine, CheckCircle2, Coins, Gift, UserPlus, TrendingUp, ArrowLeft, FileText } from "lucide-react";
+import { Share2, Wallet, Loader2, Landmark, ArrowDownToLine, CheckCircle2, Coins, Gift, UserPlus, TrendingUp, ArrowLeft, FileText } from "lucide-react";
 import SEOHead from "@/components/SEOHead";
 import logoImg from "@/assets/logo.png";
 import { shareTransactionReceipt } from "@/lib/transactionReceipt";
@@ -136,26 +136,6 @@ const Referral = () => {
     });
     return () => { active = false; };
   }, []);
-
-  const copyLink = async () => {
-    if (!referralShareUrl) return;
-    try {
-      await navigator.clipboard.writeText(referralShareUrl);
-      toast({ title: "ROCKCBT invite link copied", description: "Share your ROCKCBT invite and spread the word." });
-    } catch {
-      toast({ title: "Could not copy link", description: "Please copy the link manually.", variant: "destructive" });
-    }
-  };
-
-  const shareLink = async () => {
-    if (!referralShareUrl) return;
-    const shareData = { title: "ROCKCBT — the hottest CBT platform", text: "Hey, I'm using ROCKCBT — the hottest CBT platform! Join me for smarter exam practice and referral rewards.", url: referralShareUrl };
-    if (navigator.share) {
-      try { await navigator.share(shareData); } catch (error) {
-        if ((error as Error).name !== "AbortError") toast({ title: "Sharing unavailable", description: "You can copy your referral link instead." });
-      }
-    } else await copyLink();
-  };
 
   const shareReceipt = async (receipt: { type: string; amount: number; status: string; date: string; reference: string; description?: string }) => {
     try {
