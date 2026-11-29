@@ -165,8 +165,6 @@ const QuizRoom = () => {
   const [resultProfileName, setResultProfileName] = useState("");
   const [resultReferralCode, setResultReferralCode] = useState("");
   const loadedResultsRoom = useRef<string | null>(null);
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const answerTimeRef = useRef(0);
   const expiryHandledRoom = useRef<string | null>(null);
 
   useEffect(() => {
@@ -470,11 +468,6 @@ const QuizRoom = () => {
       toast({ title: "Answer not submitted", description: errorMessage(err, "Please try again."), variant: "destructive" });
     }
   };
-
-  const handleAutoSubmit = useCallback(async () => {
-    if (answered) return;
-    await submitAnswer(null);
-  }, [answered, user, room, currentQ, isHost]);
 
   const handleAnswer = async (option: string) => {
     await submitAnswer(option);
