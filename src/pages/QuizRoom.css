@@ -816,10 +816,10 @@
 }
 
 @media (min-width: 960px) {
+  /* Desktop uses the full leaderboard layout above; do not render the
+     compact mobile/share results a second time underneath it. */
   .quiz-results-mobile {
-    display: block;
-    width: min(100%, 1152px);
-    margin: 20px auto 0;
+    display: none;
   }
 
   .quiz-results-mobile-shell {
