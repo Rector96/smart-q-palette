@@ -263,12 +263,13 @@ let questions: GeneratedQuizQuestion[] | null = null;
         : "";
       const examYear = Number(body.exam_year);
       const requestedTopic = typeof body.topic === "string" ? body.topic.trim().slice(0, 300) : "";
-      const timePerQuestion = Number(body.time_per_question);
+      const timePerQuestion = 30; // Retained only for legacy scoring compatibility.
+      const durationSeconds = Number(body.duration_seconds);
       const requestedCount = Number(body.num_questions);
 
       if (!subject || !Number.isInteger(requestedCount) || requestedCount < 1 || requestedCount > 100 ||
-          !Number.isInteger(timePerQuestion) || timePerQuestion < 5 || timePerQuestion > 300) {
-        return respond({ error: "Choose a subject, 1Ã¢â‚¬â€œ100 questions and a timer between 5 and 300 seconds." }, 400);
+          !Number.isInteger(durationSeconds) || durationSeconds < 60 || durationSeconds > 10800) {
+        return respond({ error: "Choose a subject, 1Ã¢â‚¬â€œ100 questions and a overall duration between 1 and 180 minutes." }, 400);
       }
 
       if (quizType === "examination" &&
@@ -398,6 +399,7 @@ let questions: GeneratedQuizQuestion[] | null = null;
         p_subject: subject,
         p_game_mode: gameMode,
         p_time_per_question: timePerQuestion,
+        p_duration_seconds: durationSeconds,
         p_questions: publicQuestions,
         p_answer_keys: answerKeys,
         p_display_name: displayName,
