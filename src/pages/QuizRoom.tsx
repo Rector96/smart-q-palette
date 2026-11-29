@@ -575,7 +575,6 @@ const QuizRoom = () => {
 
   const finalizeQuiz = async () => {
     if (!room || !user || hasSubmitted || submittingQuiz) return;
-    const answeredCount = Object.values(answersByQuestion).filter((answer) => answer !== null).length;
     setSubmittingQuiz(true);
     try {
       const { data, error } = await supabase.functions.invoke("live-quiz", {
