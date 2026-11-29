@@ -1,6 +1,9 @@
 -- Preserve ROCKCBT learning and financial history while removing a student's personal details.
 -- This RPC is intentionally callable only by the trusted Edge Function service role.
 
+alter table public.profiles
+  add column if not exists anonymized_at timestamptz;
+
 alter table public.admin_audit_logs
   drop constraint if exists admin_audit_logs_action_check;
 
@@ -53,6 +56,7 @@ begin
   update public.profiles
      set full_name = 'Deleted student',
          email = null,
+         anonymized_at = coalesce(anonymized_at, now()),
          updated_at = now()
    where user_id = _target_user_id;
   get diagnostics v_profile_count = row_count;
@@ -70,7 +74,7 @@ begin
    where user_id = _target_user_id;
 
   -- Keep bank-account rows because historical withdrawals reference them.
-  -- Remove the destination details and recipient code instead of deleting the rows.
+  -- Remove destination details and recipient codes instead of deleting the rows.
   update public.referral_bank_accounts
      set bank_code = 'REMOVED',
          bank_name = 'Removed',
@@ -91,8 +95,7 @@ begin
      set display_name = 'Deleted student'
    where student_id = _target_user_id;
 
-  -- Revoke public result cards so a previously shared URL cannot continue
-  -- displaying the student's former name. Scores and exam labels remain.
+  -- Revoke public result cards so old shared URLs cannot display the student's name.
   update public.result_share_cards
      set first_name = 'Deleted',
          student_name = 'Deleted student',
@@ -107,8 +110,7 @@ begin
          referral_code = null
    where user_id = _target_user_id;
 
-  -- Preserve the audit event and its timestamp while removing free-text notes
-  -- that could contain personal details.
+  -- Preserve audit entries and timestamps while removing potentially identifying notes.
   update public.referral_admin_audit
      set reason = 'Student account anonymized by administrator'
    where target_user_id = _target_user_id;
