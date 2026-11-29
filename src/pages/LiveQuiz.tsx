@@ -173,6 +173,7 @@ const LiveQuiz = () => {
           examination,
           exam_year: Number(examYear),
           questions,
+          host_participates: true,
         },
       });
 
