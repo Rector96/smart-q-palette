@@ -33,6 +33,15 @@ export type Database = {
           token: string
           total_questions: number
           user_id: string
+          is_cbt_result: boolean
+          student_name: string | null
+          exam_label: string | null
+          exam_year: number | null
+          score_percentage: number | null
+          completed_at: string | null
+          session_id: string | null
+          is_revoked: boolean
+          revoked_at: string | null
         }
         Insert: {
           created_at?: string
@@ -45,6 +54,15 @@ export type Database = {
           token?: string
           total_questions: number
           user_id: string
+          is_cbt_result?: boolean
+          student_name?: string | null
+          exam_label?: string | null
+          exam_year?: number | null
+          score_percentage?: number | null
+          completed_at?: string | null
+          session_id?: string | null
+          is_revoked?: boolean
+          revoked_at?: string | null
         }
         Update: {
           created_at?: string
@@ -57,6 +75,15 @@ export type Database = {
           token?: string
           total_questions?: number
           user_id?: string
+          is_cbt_result?: boolean
+          student_name?: string | null
+          exam_label?: string | null
+          exam_year?: number | null
+          score_percentage?: number | null
+          completed_at?: string | null
+          session_id?: string | null
+          is_revoked?: boolean
+          revoked_at?: string | null
         }
         Relationships: []
       }
@@ -981,6 +1008,14 @@ export type Database = {
       get_result_share_card: {
         Args: { p_token: string }
         Returns: Json
+      }
+      create_cbt_result_share_card: {
+        Args: { p_session_id: string; p_student_name: string }
+        Returns: string
+      }
+      revoke_result_share_card: {
+        Args: { p_token: string }
+        Returns: boolean
       }
       create_cbt_exam_session_with_settings: {
         Args: {
