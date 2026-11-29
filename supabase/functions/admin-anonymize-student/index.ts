@@ -78,6 +78,17 @@ Deno.serve(async (req) => {
       return json({ error: "Administrator access required." }, 403);
     }
 
+    // Confirm the administrator session is still live before any external
+    // Paystack change. The final anonymization RPC repeats this check and locks
+    // the session row to protect against sign-out races.
+    const { data: sessionIsActive, error: sessionCheckError } = await serviceClient.rpc(
+      "admin_assert_anonymization_session",
+      { _actor_user_id: actorId, _actor_session_id: actorSessionId },
+    );
+    if (sessionCheckError || sessionIsActive !== true) {
+      return json({ error: "Your administrator session is no longer active. No payout destination or student data was changed." }, 401);
+    }
+
     // Remove Paystack beneficiary records before clearing their local recipient
     // codes. If a provider deletion fails, do not proceed with Auth removal.
     const { data: bankRows, error: bankLookupError } = await serviceClient
