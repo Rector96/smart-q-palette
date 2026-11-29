@@ -573,6 +573,7 @@ export type Database = {
           trial_count?: number
           updated_at?: string
           user_id?: string
+          anonymized_at?: string | null
         }
         Relationships: []
       }
