@@ -41,16 +41,6 @@ begin
     raise exception 'NOT_A_PARTICIPANT';
   end if;
 
-  -- All participants share the same room deadline. End the room atomically
-  -- when an answer arrives after that deadline.
-  if v_room.started_at is null
-     or clock_timestamp() >= v_room.started_at + make_interval(secs => v_room.duration_seconds) then
-    update public.quiz_rooms
-    set status = 'ended', ended_at = clock_timestamp(), is_locked = true, updated_at = now()
-    where id = p_room_id;
-    return jsonb_build_object('quiz_expired', true, 'status', 'ended');
-  end if;
-
   select * into v_existing
   from public.quiz_answers
   where room_id = p_room_id
@@ -69,6 +59,16 @@ begin
       'explanation', v_key.explanation,
       'exam_hint', v_key.exam_hint
     );
+  end if;
+
+  -- All participants share the same room deadline. End the room atomically
+  -- when an answer arrives after that deadline.
+  if v_room.started_at is null
+     or clock_timestamp() >= v_room.started_at + make_interval(secs => v_room.duration_seconds) then
+    update public.quiz_rooms
+    set status = 'ended', ended_at = clock_timestamp(), is_locked = true, updated_at = now()
+    where id = p_room_id;
+    return jsonb_build_object('quiz_expired', true, 'status', 'ended');
   end if;
 
   v_elapsed := greatest(
