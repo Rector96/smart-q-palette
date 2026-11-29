@@ -112,13 +112,13 @@ grant execute on function public.get_result_share_card(uuid) to anon, authentica
 
 
 create or replace function public.get_my_cbt_result_share_card(p_session_id uuid)
-returns table(token uuid, created_at timestamptz, is_revoked boolean)
+returns table(token uuid, created_at timestamptz, is_revoked boolean, student_name text)
 language sql
 stable
 security definer
 set search_path = ''
 as $
-  select c.token, c.created_at, c.is_revoked
+  select c.token, c.created_at, c.is_revoked, coalesce(c.student_name, c.first_name)
   from public.result_share_cards c
   where c.session_id = p_session_id
     and c.user_id = auth.uid()
