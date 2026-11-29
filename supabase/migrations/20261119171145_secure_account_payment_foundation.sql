@@ -2,9 +2,18 @@ create schema if not exists private;
 revoke all on schema private from public, anon, authenticated;
 grant usage on schema private to authenticated;
 
-create type public.app_role as enum ('admin', 'moderator', 'user');
+do $
+begin
+  if not exists (
+    select 1 from pg_type t join pg_namespace n on n.oid = t.typnamespace
+    where n.nspname = 'public' and t.typname = 'app_role'
+  ) then
+    create type public.app_role as enum ('admin', 'moderator', 'user');
+  end if;
+end;
+$;
 
-create table public.profiles (
+create table if not exists public.profiles (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null unique references auth.users(id) on delete cascade,
   full_name text,
@@ -18,7 +27,7 @@ create table public.profiles (
   updated_at timestamptz not null default now()
 );
 
-create table public.user_roles (
+create table if not exists public.user_roles (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
   role public.app_role not null,
@@ -26,7 +35,7 @@ create table public.user_roles (
   unique (user_id, role)
 );
 
-create table public.payments (
+create table if not exists public.payments (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
   amount numeric(12,2) not null check (amount > 0),
@@ -41,9 +50,17 @@ create table public.payments (
   updated_at timestamptz not null default now()
 );
 
-create index profiles_user_id_idx on public.profiles(user_id);
-create index user_roles_user_id_idx on public.user_roles(user_id);
-create index payments_user_created_idx on public.payments(user_id, created_at desc);
+alter table public.profiles
+  add column if not exists ai_tutor_usage integer not null default 0 check (ai_tutor_usage >= 0),
+  add column if not exists ai_builder_usage integer not null default 0 check (ai_builder_usage >= 0),
+  add column if not exists free_live_quiz_used integer not null default 0 check (free_live_quiz_used >= 0);
+
+alter table public.payments
+  add column if not exists plan_id text not null default 'lifetime_access';
+
+create index if not exists profiles_user_id_idx on public.profiles(user_id);
+create index if not exists user_roles_user_id_idx on public.user_roles(user_id);
+create index if not exists payments_user_created_idx on public.payments(user_id, created_at desc);
 
 create or replace function private.has_role(_user_id uuid, _role public.app_role)
 returns boolean
@@ -80,6 +97,7 @@ $$;
 
 revoke all on function private.handle_new_user() from public, anon, authenticated;
 
+drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created
   after insert on auth.users
   for each row execute function private.handle_new_user();
