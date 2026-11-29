@@ -124,6 +124,18 @@ const parsePrivateAnswer = (value: unknown): PrivateAnswer | null => {
 const errorMessage = (error: unknown, fallback: string) =>
   error instanceof Error ? error.message : fallback;
 
+const getFunctionErrorMessage = async (error: unknown, fallback: string): Promise<string> => {
+  if (isRecord(error) && isRecord(error.context) && typeof error.context.json === "function") {
+    try {
+      const payload = await error.context.json();
+      if (isRecord(payload) && typeof payload.error === "string" && payload.error.trim()) return payload.error;
+    } catch {
+      // Use the SDK message if the response body is unavailable.
+    }
+  }
+  return errorMessage(error, fallback);
+};
+
 const MOTIVATIONAL = [
   "🔥 You're on fire!",
   "🎯 Keep going!",
@@ -454,8 +466,12 @@ const QuizRoom = () => {
           selected_option: option,
         },
       });
-      if (error) throw error;
+      if (error) throw new Error(await getFunctionErrorMessage(error, "Your answer could not be submitted."));
       if (data?.error) throw new Error(data.error);
+      if (data?.result?.quiz_expired) {
+        await refreshRoom();
+        throw new Error("The quiz time has ended.");
+      }
       setPrivateAnswer({
         ...(parsePrivateAnswer(data?.result) || {}),
         selected_option: option,
@@ -464,7 +480,8 @@ const QuizRoom = () => {
       if (isHost) setRevealUntil(Date.now() + 3000);
     } catch (err: unknown) {
       setAnswered(false);
-      setSelectedOption(null);
+      setSelectedOption(option);
+      setShowResult(false);
       toast({ title: "Answer not submitted", description: errorMessage(err, "Please try again."), variant: "destructive" });
     }
   };
@@ -850,7 +867,7 @@ const QuizRoom = () => {
             }
 
             return (
-              <Card key={opt} role="button" tabIndex={answered ? -1 : 0} aria-disabled={answered} className={cn("quiz-live-answer cursor-pointer rounded-2xl border-2 transition-all duration-200 active:scale-[0.99] sm:rounded-2xl", optionClass, answered && "pointer-events-none", !answered && "hover:-translate-y-0.5 hover:shadow-lg hover:shadow-primary/5")} onClick={() => handleAnswer(opt)}>
+              <Card key={opt} role="button" tabIndex={answered ? -1 : 0} aria-disabled={answered} className={cn("quiz-live-answer cursor-pointer rounded-2xl border-2 transition-all duration-200 active:scale-[0.99] sm:rounded-2xl", optionClass, isSelected && "scale-[1.01] ring-2 ring-primary/25 shadow-lg shadow-primary/10", answered && "pointer-events-none", !answered && "hover:-translate-y-0.5 hover:shadow-lg hover:shadow-primary/5")} onClick={() => handleAnswer(opt)}>
                 <CardContent className="quiz-live-answer-content flex min-h-[64px] items-center gap-4 p-4 sm:p-5">
                   <div className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-sm font-extrabold", showResult && isCorrect ? "bg-[hsl(var(--success))] text-white" : showResult && isSelected ? "bg-destructive text-white" : "bg-secondary")}>
                     {showResult && isCorrect ? <CheckCircle2 className="h-4 w-4" /> : showResult && isSelected ? <XCircle className="h-4 w-4" /> : opt}
