@@ -106,7 +106,7 @@ const QuizResultMobileShare = ({
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!sharingEnabled || !canvas || !referralCode) return;
+    if (!canvas) return;
     try {
       drawResultShareCard(canvas, {
         firstName: getFirstName(firstName) || "Your name",
