@@ -79,7 +79,7 @@ const CBTResultSharePanel = ({
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas || disabled || !referralCode) return;
+    if (!canvas) return;
     try {
       drawResultShareCard(canvas, cardData);
     } catch (error) {
@@ -126,7 +126,7 @@ const CBTResultSharePanel = ({
   };
 
   const handleWhatsApp = async () => {
-    if (busy || disabled) return;
+    if (busy) return;
     setBusy(true);
     const popup = window.open("about:blank", "_blank");
     if (popup) popup.opener = null;
@@ -236,15 +236,12 @@ const CBTResultSharePanel = ({
           <span className="hidden rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary sm:inline-flex">Your result, your choice</span>
         </div>
       </CardHeader>
-      <CardContent className="grid gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(250px,0.8fr)]">
+      <CardContent className="cbt-result-share-content grid gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(250px,0.8fr)]">
         <div className="min-w-0 space-y-3">
-          <div className="overflow-hidden rounded-xl border bg-muted/20">
-            {disabled ? (
-              <div className="grid min-h-32 place-items-center p-5 text-center text-sm text-muted-foreground">A public share card is not available for this result provider yet.</div>
-            ) : (
-              <canvas ref={canvasRef} className="block h-auto w-full" aria-label={`${displayName} scored ${correct} out of ${total} in ${subject} on ROCKCBT.`} />
-            )}
+          <div className="cbt-result-share-preview overflow-hidden rounded-xl border bg-muted/20">
+            <canvas ref={canvasRef} className="block h-auto w-full" aria-label={`${displayName} scored ${correct} out of ${total} in ${subject} on ROCKCBT.`} />
           </div>
+          {disabled && <p className="px-1 text-xs text-muted-foreground">Your achievement card is ready to save. Public result links are not available for this result type yet.</p>}
           {shareUrl && (
             <div className="flex min-w-0 items-center gap-2 rounded-lg border bg-muted/30 p-2">
               <Link2 className="h-4 w-4 shrink-0 text-muted-foreground" />
@@ -266,7 +263,7 @@ const CBTResultSharePanel = ({
           <Button type="button" onClick={() => void handleWhatsApp()} disabled={disabled || busy || !referralCode}><MessageCircle className="mr-2 h-4 w-4" />{busy ? "Preparing..." : "Share on WhatsApp"}</Button>
           <Button type="button" variant="outline" onClick={() => void handleCopy()} disabled={disabled || busy || !referralCode}><Copy className="mr-2 h-4 w-4" />Copy result link</Button>
           {typeof navigator !== "undefined" && "share" in navigator && <Button type="button" variant="outline" onClick={() => void handleNativeShare()} disabled={disabled || busy || !referralCode}><Share2 className="mr-2 h-4 w-4" />More sharing options</Button>}
-          <Button type="button" variant="outline" onClick={() => void handleDownload()} disabled={disabled || busy}><Download className="mr-2 h-4 w-4" />Download result card</Button>
+          <Button type="button" variant="outline" onClick={() => void handleDownload()} disabled={busy}><Download className="mr-2 h-4 w-4" />Download result card</Button>
           {token && (
             <Button type="button" variant="ghost" className="text-destructive hover:text-destructive" onClick={() => void handleRevoke()} disabled={busy}><ShieldOff className="mr-2 h-4 w-4" />Disable public link</Button>
           )}
