@@ -89,10 +89,19 @@ Deno.serve(async (req) => {
       );
       const payload = await response.json().catch(() => ({}));
       if (!response.ok || payload?.status !== true) {
-        console.error("Paystack recipient removal failed:", recipientCode, response.status);
-        return json({
-          error: "A saved Paystack bank recipient could not be deactivated. No ROCKCBT account data was changed; retry after checking Paystack.",
-        }, 502);
+        // A previous attempt may already have deactivated this recipient before
+        // failing on another one. Confirm its current state before failing retry.
+        const verifyResponse = await fetch(
+          `https://api.paystack.co/transferrecipient/${encodeURIComponent(recipientCode)}`,
+          { method: "GET", headers: { Authorization: `Bearer ${paystackSecret}` } },
+        );
+        const verifyPayload = await verifyResponse.json().catch(() => ({}));
+        if (!verifyResponse.ok || verifyPayload?.status !== true || verifyPayload?.data?.active !== false) {
+          console.error("Paystack recipient removal could not be confirmed:", recipientCode, response.status);
+          return json({
+            error: "A saved Paystack bank recipient could not be confirmed inactive. No ROCKCBT account data was changed; retry after checking Paystack.",
+          }, 502);
+        }
       }
     }
 
