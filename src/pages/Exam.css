@@ -155,4 +155,53 @@
     background: #f1f5f9;
     color: #1e293b;
   }
+
+  .exam-question-card.has-comprehension {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+    gap: 1rem;
+    max-width: none;
+  }
+
+  .exam-question-card.has-comprehension > .exam-comprehension-panel {
+    grid-column: 1;
+    grid-row: 1 / span 8;
+    position: sticky;
+    top: 7.5rem;
+    min-width: 0;
+    margin: 0;
+  }
+
+  .exam-question-card.has-comprehension > .exam-comprehension-panel > div {
+    max-height: calc(100dvh - 14rem);
+  }
+
+  .exam-question-card.has-comprehension > .exam-comprehension-panel + figure,
+  .exam-question-card.has-comprehension > figure,
+  .exam-question-card.has-comprehension > .mb-5,
+  .exam-question-card.has-comprehension > .exam-answer-list,
+  .exam-question-card.has-comprehension > .mt-3,
+  .exam-question-card.has-comprehension > .mt-2 {
+    grid-column: 2;
+    min-width: 0;
+  }
+
+  .exam-question-card.has-comprehension > .exam-comprehension-panel + figure {
+    grid-row: 1;
+  }
+
+  .exam-question-card.has-comprehension > .exam-comprehension-panel ~ .mb-5 {
+    grid-row: 2;
+  }
+
+  .exam-question-card.has-comprehension > .exam-comprehension-panel ~ .exam-answer-list {
+    grid-row: 3;
+  }
+
+  @media (max-width: 1279px) {
+    .exam-question-card.has-comprehension {
+      grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+    }
+  }
 }

@@ -14,7 +14,7 @@ type AdminWallet = { user_id: string; customer_name: string; customer_email: str
 type AdminTransaction = { id: string; user_id: string; customer_name: string; customer_email: string; transaction_type: string; amount: number; status: string; description: string | null; created_at: string };
 type AdminReward = {
   id: string; amount: number; status: string; created_at: string;
-  referrer_name: string; referred_name: string; payment_reference: string;
+  referrer_name: string; referred_name: string; payment_reference: string; referrer_email: string; payment_amount: number;
 };
 type AdminWithdrawal = Withdrawal & { customer_name: string; customer_email: string };
 type ReferralPayment = {

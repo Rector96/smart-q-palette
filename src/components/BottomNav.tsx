@@ -35,6 +35,8 @@ const BottomNav = () => {
     return () => window.removeEventListener("scroll", handleScroll, true);
   }, []);
 
+  if (location.pathname === "/exam") return null;
+
   const isActive = (path: string) => {
     if (path === "/dashboard") return location.pathname === "/dashboard";
     return location.pathname.startsWith(path);

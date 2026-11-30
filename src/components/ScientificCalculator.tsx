@@ -1,4 +1,4 @@
-import { useState } from "react";
+﻿import { useState } from "react";
 import { Calculator, X, Delete } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -18,17 +18,17 @@ const insertValue = (value: string, current: string) => {
   if (value === "⌫") return current.slice(0, -1);
   if (value === "=") return current;
   return current + value
-    .replaceAll("÷", "/")
-    .replaceAll("×", "*")
-    .replaceAll("−", "-")
-    .replaceAll("π", "Math.PI")
-    .replaceAll("√(", "Math.sqrt(")
-    .replaceAll("sin(", "Math.sin(")
-    .replaceAll("cos(", "Math.cos(")
-    .replaceAll("tan(", "Math.tan(")
-    .replaceAll("log(", "Math.log10(")
-    .replaceAll("ln(", "Math.log(")
-    .replaceAll("^", "**");
+    .replace("÷", "/")
+    .replace("×", "*")
+    .replace("−", "-")
+    .replace("π", "Math.PI")
+    .replace("√(", "Math.sqrt(")
+    .replace("sin(", "Math.sin(")
+    .replace("cos(", "Math.cos(")
+    .replace("tan(", "Math.tan(")
+    .replace("log(", "Math.log10(")
+    .replace("ln(", "Math.log(")
+    .replace("^", "**");
 };
 
 const calculate = (expression: string) => {

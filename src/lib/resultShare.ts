@@ -4,6 +4,11 @@ export type ShareApp = "whatsapp" | "instagram" | "tiktok" | "share";
 
 export interface ResultShareCardData {
   firstName: string;
+  displayName?: string;
+  examLabel?: string;
+  examYear?: number | null;
+  scorePercentage?: number;
+  completedAt?: string | null;
   score: number;
   totalQuestions: number;
   subject: string;
@@ -67,8 +72,14 @@ export function drawResultShareCard(canvas: HTMLCanvasElement, data: ResultShare
   context.fillText("QUIZ CHALLENGE", 86, 220);
 
   context.fillStyle = "#ffffff";
-  context.font = "600 47px system-ui, -apple-system, Segoe UI, sans-serif";
-  context.fillText(`${getFirstName(data.firstName)} scored`, 86, 440);
+  const displayName = data.displayName || getFirstName(data.firstName);
+  let nameFontSize = 47;
+  context.font = `600 ${nameFontSize}px system-ui, -apple-system, Segoe UI, sans-serif`;
+  while (context.measureText(`${displayName} scored`).width > 900 && nameFontSize > 30) {
+    nameFontSize -= 1;
+    context.font = `600 ${nameFontSize}px system-ui, -apple-system, Segoe UI, sans-serif`;
+  }
+  context.fillText(`${displayName} scored`, 86, 440);
 
   context.font = "800 190px system-ui, -apple-system, Segoe UI, sans-serif";
   const scoreText = `${data.score}/${data.totalQuestions}`;
@@ -97,12 +108,19 @@ export function drawResultShareCard(canvas: HTMLCanvasElement, data: ResultShare
 
   context.fillStyle = "#ffffff";
   context.font = "700 40px system-ui, -apple-system, Segoe UI, sans-serif";
-  const resultLine = data.rankPosition !== null && data.participantCount !== null
-    ? `Rank ${getOrdinal(data.rankPosition)} of ${data.participantCount}`
-    : data.bestScoreThisWeek === null
-      ? "Practice challenge"
-      : `Best this week: ${data.bestScoreThisWeek}%`;
+  const resultLine = data.scorePercentage !== undefined
+    ? `${Math.round(data.scorePercentage)}% score${data.examLabel ? ` · ${data.examLabel}` : ""}${data.examYear ? ` ${data.examYear}` : ""}`
+    : data.rankPosition !== null && data.participantCount !== null
+      ? `Rank ${getOrdinal(data.rankPosition)} of ${data.participantCount}`
+      : data.bestScoreThisWeek === null
+        ? "Practice challenge"
+        : `Best this week: ${data.bestScoreThisWeek}%`;
   context.fillText(resultLine, 88, 1060);
+  if (data.completedAt) {
+    context.fillStyle = "rgba(255,255,255,.78)";
+    context.font = "500 28px system-ui, -apple-system, Segoe UI, sans-serif";
+    context.fillText(`Completed ${new Date(data.completedAt).toLocaleDateString()}`, 88, 1140);
+  }
 
   context.fillStyle = "#ffffff";
   roundedRect(context, 68, 1285, 944, 500, 38);
@@ -120,7 +138,7 @@ export function drawResultShareCard(canvas: HTMLCanvasElement, data: ResultShare
     codeFontSize -= 3;
     context.font = `800 ${codeFontSize}px system-ui, -apple-system, Segoe UI, sans-serif`;
   }
-  context.fillText(`Code: ${data.referralCode}`, 112, 1550);
+  context.fillText(data.referralCode ? `Code: ${data.referralCode}` : "Join ROCKCBT for free CBT practice", 112, 1550);
   context.fillStyle = "#56637b";
   context.font = "500 30px system-ui, -apple-system, Segoe UI, sans-serif";
   context.fillText("Practise for free on RockCBT", 112, 1640);
@@ -159,7 +177,9 @@ function drawLandscapeResultShareCard(canvas: HTMLCanvasElement, data: ResultSha
   context.font = "700 46px system-ui, -apple-system, Segoe UI, sans-serif";
   context.fillText("RockCBT", 60, 92);
 
-  const nameAndScore = `${getFirstName(data.firstName)} scored ${data.score}/${data.totalQuestions}`;
+  const fullDisplayName = data.displayName || getFirstName(data.firstName);
+  const cardDisplayName = fullDisplayName.length > 30 ? `${fullDisplayName.slice(0, 27)}…` : fullDisplayName;
+  const nameAndScore = `${cardDisplayName} scored ${data.score}/${data.totalQuestions}`;
   let titleSize = 76;
   context.font = `800 ${titleSize}px system-ui, -apple-system, Segoe UI, sans-serif`;
   while (context.measureText(nameAndScore).width > 1080 && titleSize > 42) {
@@ -168,22 +188,32 @@ function drawLandscapeResultShareCard(canvas: HTMLCanvasElement, data: ResultSha
   }
   context.fillText(nameAndScore, 60, 226);
 
-  const subject = data.subject.length > 48 ? `${data.subject.slice(0, 45)}…` : data.subject;
+  const subjectText = [data.examLabel, data.examYear ? String(data.examYear) : null, data.subject].filter(Boolean).join(" · ");
+  const subject = subjectText.length > 48 ? `${subjectText.slice(0, 45)}…` : subjectText;
   context.font = "500 40px system-ui, -apple-system, Segoe UI, sans-serif";
   context.fillText(subject, 62, 315);
 
-  const placement = data.rankPosition !== null && data.participantCount !== null
-    ? `Rank ${getOrdinal(data.rankPosition)} of ${data.participantCount}`
-    : data.bestScoreThisWeek === null
-      ? "Practice challenge"
-      : `Best this week: ${data.bestScoreThisWeek}%`;
+  const placement = data.scorePercentage !== undefined
+    ? `${Math.round(data.scorePercentage)}% score · Practise and improve on ROCKCBT`
+    : data.rankPosition !== null && data.participantCount !== null
+      ? `Rank ${getOrdinal(data.rankPosition)} of ${data.participantCount}`
+      : data.bestScoreThisWeek === null
+        ? "Practice challenge"
+        : `Best this week: ${data.bestScoreThisWeek}%`;
   context.font = "500 34px system-ui, -apple-system, Segoe UI, sans-serif";
   context.fillText(placement, 62, 380);
+  if (data.completedAt) {
+    context.fillStyle = "rgba(255,255,255,.78)";
+    context.font = "500 24px system-ui, -apple-system, Segoe UI, sans-serif";
+    context.fillText(`Completed ${new Date(data.completedAt).toLocaleDateString()}`, 62, 430);
+  }
 
   roundedRect(context, 56, 466, 1088, 142, 52);
   context.fillStyle = "#ffffff";
   context.fill();
-  const challengeText = `Beat my score | ${data.siteHost} | Code: ${data.referralCode}`;
+  const challengeText = data.referralCode
+    ? `Beat my score | ${data.siteHost} | Code: ${data.referralCode}`
+    : `Join ROCKCBT | ${data.siteHost} | Free CBT practice`;
   let challengeFontSize = 33;
   context.fillStyle = "#18345f";
   context.font = `600 ${challengeFontSize}px system-ui, -apple-system, Segoe UI, sans-serif`;
@@ -196,6 +226,23 @@ function drawLandscapeResultShareCard(canvas: HTMLCanvasElement, data: ResultSha
   context.textAlign = "start";
 }
 
+export function drawReferralShareCard(canvas: HTMLCanvasElement, referralCode: string, siteHost: string): void {
+  const width = 1200; const height = 675; canvas.width = width; canvas.height = height;
+  const context = canvas.getContext('2d');
+  if (!context) throw new Error('This browser cannot create a share card image.');
+  const background = context.createLinearGradient(0, 0, width, height);
+  background.addColorStop(0, '#102f82'); background.addColorStop(0.58, '#1754cf'); background.addColorStop(1, '#2877e8');
+  context.fillStyle = background; context.fillRect(0, 0, width, height);
+  context.globalAlpha = 0.11; context.fillStyle = '#ffffff'; context.beginPath(); context.arc(1080, 80, 220, 0, Math.PI * 2); context.fill(); context.beginPath(); context.arc(80, 650, 180, 0, Math.PI * 2); context.fill(); context.globalAlpha = 1;
+  context.fillStyle = '#ffffff'; context.font = '800 48px system-ui, -apple-system, Segoe UI, sans-serif'; context.fillText('ROCKCBT', 64, 92);
+  context.fillStyle = 'rgba(255,255,255,.78)'; context.font = '700 25px system-ui, -apple-system, Segoe UI, sans-serif'; context.fillText('REFER  •  PRACTISE  •  EARN', 68, 142);
+  context.font = '800 86px system-ui, -apple-system, Segoe UI, sans-serif'; context.fillStyle = '#ffffff'; context.fillText('Invite friends. Earn', 64, 280);
+  context.fillStyle = '#8ef0c2'; context.font = '900 142px system-ui, -apple-system, Segoe UI, sans-serif'; context.fillText('₦500', 60, 438);
+  context.fillStyle = '#ffffff'; context.font = '650 38px system-ui, -apple-system, Segoe UI, sans-serif'; context.fillText('for every successful subscription', 66, 496);
+  context.fillStyle = '#ffffff'; roundedRect(context, 64, 540, 1072, 90, 26); context.fill();
+  context.fillStyle = '#18345f'; context.font = '700 29px system-ui, -apple-system, Segoe UI, sans-serif'; context.textAlign = 'center';
+  const codeLine = referralCode ? ('My referral code: ' + referralCode + '  •  ' + siteHost) : siteHost; context.fillText(codeLine, width / 2, 596); context.textAlign = 'start';
+}
 function roundedRect(
   context: CanvasRenderingContext2D,
   x: number,

@@ -124,13 +124,14 @@ const examContext = quizType === "examination"
   ? `This is a ${examination} examination quiz for the year ${examYear}. Questions must reflect that examination board and year. Do not mix questions from other examination boards or years.`
   : "This is a general knowledge quiz. Do not restrict questions to JAMB, WAEC, NECO or any examination year.";
 
-const prompt = `Create exactly ${count} original multiple-choice quiz questions for the subject "${subject}" on the topic "${topic}". ${examContext} Difficulty: ${difficulty}. Use clear Nigerian secondary-school level language. Return ONLY a JSON array. Every item must contain question_text, option_a, option_b, option_c, option_d, optional option_e, correct_answer (A, B, C, D or E), explanation, and exam_hint. Options must be plausible, and exactly one answer must be correct. If correct_answer is E, option_e must be provided. Do not include markdown or explanations outside JSON.`;
+const prompt = `Create exactly ${count} original multiple-choice quiz questions for the subject "${subject}" on the topic "${topic}". ${examContext} Difficulty: ${difficulty}. Use clear Nigerian secondary-school level language. Return ONLY a JSON array. Every item must contain question_text, optional passage (shared reading passage for comprehension questions), option_a, option_b, option_c, option_d, optional option_e, correct_answer (A, B, C, D or E), explanation, and exam_hint. Options must be plausible, and exactly one answer must be correct. If correct_answer is E, option_e must be provided. Do not include markdown or explanations outside JSON.`;
       const providers = [
         groqKey && { name: "Groq", url: "https://api.groq.com/openai/v1/chat/completions", key: groqKey, model: "openai/gpt-oss-120b" },
         geminiKey && { name: "Gemini", url: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", key: geminiKey, model: "gemini-3.8-flash" },
       ].filter(Boolean) as { name: string; url: string; key: string; model: string }[];
       type GeneratedQuizQuestion = {
         question_text: string;
+        passage?: string | null;
         option_a: string;
         option_b: string;
         option_c: string;
@@ -207,6 +208,7 @@ let questions: GeneratedQuizQuestion[] | null = null;
           )
           .map((q) => ({
             question_text: String(q.question_text ?? "").trim(),
+            passage: typeof q.passage === "string" ? q.passage.trim() || null : null,
             option_a: String(q.option_a ?? "").trim(),
             option_b: String(q.option_b ?? "").trim(),
             option_c: String(q.option_c ?? "").trim(),
@@ -261,12 +263,13 @@ let questions: GeneratedQuizQuestion[] | null = null;
         : "";
       const examYear = Number(body.exam_year);
       const requestedTopic = typeof body.topic === "string" ? body.topic.trim().slice(0, 300) : "";
-      const timePerQuestion = Number(body.time_per_question);
+      const timePerQuestion = 30; // Retained only for legacy scoring compatibility.
+      const durationSeconds = Number(body.duration_seconds);
       const requestedCount = Number(body.num_questions);
 
       if (!subject || !Number.isInteger(requestedCount) || requestedCount < 1 || requestedCount > 100 ||
-          !Number.isInteger(timePerQuestion) || timePerQuestion < 5 || timePerQuestion > 300) {
-        return respond({ error: "Choose a subject, 1Ã¢â‚¬â€œ100 questions and a timer between 5 and 300 seconds." }, 400);
+          !Number.isInteger(durationSeconds) || durationSeconds < 60 || durationSeconds > 10800) {
+        return respond({ error: "Choose a subject, 1-100 questions and an overall duration between 1 and 180 minutes." }, 400);
       }
 
       if (quizType === "examination" &&
@@ -284,6 +287,7 @@ let questions: GeneratedQuizQuestion[] | null = null;
         option_d: string;
         option_e?: string | null;
         diagram_url?: string | null;
+        passage?: string | null;
         topic?: string | null;
         correct_answer: string;
         explanation?: string | null;
@@ -306,6 +310,7 @@ let questions: GeneratedQuizQuestion[] | null = null;
           .map((question, index): LiveQuizQuestion => ({
             id: `ai-${index + 1}`,
             question_text: String(question.question_text ?? "").trim(),
+            passage: typeof question.passage === "string" ? question.passage.trim() || null : null,
             option_a: String(question.option_a ?? "").trim(),
             option_b: String(question.option_b ?? "").trim(),
             option_c: String(question.option_c ?? "").trim(),
@@ -335,7 +340,7 @@ let questions: GeneratedQuizQuestion[] | null = null;
         }
       } else {
         let bankQuery = admin.from("questions")
-          .select("id,subject,topic,question_text,option_a,option_b,option_c,option_d,option_e,diagram_url:diagram_file,correct_answer,explanation,exam_hint")
+          .select("id,subject,topic,question_text,passage,option_a,option_b,option_c,option_d,option_e,diagram_url:diagram_file,correct_answer,explanation,exam_hint")
           .ilike("subject", subject)
           .eq("is_published", true);
 
@@ -367,6 +372,7 @@ let questions: GeneratedQuizQuestion[] | null = null;
       const publicQuestions = selected.map((q) => ({
         id: q.id,
         question_text: q.question_text,
+        passage: typeof q.passage === "string" ? q.passage : null,
         option_a: q.option_a,
         option_b: q.option_b,
         option_c: q.option_c,
@@ -393,6 +399,7 @@ let questions: GeneratedQuizQuestion[] | null = null;
         p_subject: subject,
         p_game_mode: gameMode,
         p_time_per_question: timePerQuestion,
+        p_duration_seconds: durationSeconds,
         p_questions: publicQuestions,
         p_answer_keys: answerKeys,
         p_display_name: displayName,
@@ -429,7 +436,7 @@ let questions: GeneratedQuizQuestion[] | null = null;
         return respond({ error: "This quiz session has expired." }, 410);
       }
       const { data: participants, error: participantsError } = await admin.from("quiz_participants")
-        .select("id,user_id,display_name,score,is_connected,joined_at")
+        .select("id,user_id,display_name,score,is_connected,joined_at,is_submitted,submitted_at")
         .eq("room_id", room.id).order("joined_at", { ascending: true });
       if (participantsError) throw participantsError;
       const isHost = room.host_id === user.id;
@@ -439,21 +446,32 @@ let questions: GeneratedQuizQuestion[] | null = null;
         return respond({ error: "You must join this room before viewing it." }, 403);
       }
 
-      let myAnswer = null;
+      let myAnswers: Array<{ question_index: number; selected_option: string | null }> = [];
+      let myIsSubmitted = false;
       if (isParticipant) {
-        const { data, error: answerError } = await admin.rpc("live_quiz_get_my_answer_internal", {
-          p_user_id: user.id,
-          p_room_id: room.id,
-          p_question_index: room.current_question_index,
-        });
+        const [{ data: answers, error: answerError }, { data: participant, error: participantError }] = await Promise.all([
+          admin.from("quiz_answers")
+            .select("question_index,selected_option")
+            .eq("room_id", room.id)
+            .eq("user_id", user.id)
+            .order("question_index", { ascending: true }),
+          admin.from("quiz_participants")
+            .select("is_submitted")
+            .eq("room_id", room.id)
+            .eq("user_id", user.id)
+            .maybeSingle(),
+        ]);
         if (answerError) throw answerError;
-        myAnswer = data ?? null;
+        if (participantError) throw participantError;
+        myAnswers = answers ?? [];
+        myIsSubmitted = Boolean(participant?.is_submitted);
       }
 
       return respond({
         room,
         participants: participants ?? [],
-        my_answer: myAnswer,
+        my_answers: myAnswers,
+        my_is_submitted: myIsSubmitted,
         is_host: isHost,
         is_participant: isParticipant,
       });
@@ -496,8 +514,15 @@ let questions: GeneratedQuizQuestion[] | null = null;
         .maybeSingle();
 
       if (participantError) throw participantError;
-      if (!participant) {
+      const isHost = room.host_id === user.id;
+      if (!participant && !isHost) {
         return respond({ error: "You are not a participant in this quiz." }, 403);
+      }
+
+      // Hosts may review the final standings even when they chose not to play.
+      // Never expose another player's private answer history to a host-only viewer.
+      if (!participant) {
+        return respond({ answers: [], is_host: true, is_participant: false });
       }
 
       const { data: answers, error: answersError } = await admin
@@ -509,7 +534,7 @@ let questions: GeneratedQuizQuestion[] | null = null;
 
       if (answersError) throw answersError;
 
-      return respond({ answers: answers ?? [] });
+      return respond({ answers: answers ?? [], is_host: isHost, is_participant: true });
     }
     if (action === "submit") {
       const roomId = typeof body.room_id === "string" ? body.room_id : "";
@@ -519,11 +544,22 @@ let questions: GeneratedQuizQuestion[] | null = null;
           (selectedOption !== null && !["A", "B", "C", "D", "E"].includes(selectedOption))) {
         return respond({ error: "Invalid answer submission." }, 400);
       }
-      const { data, error } = await admin.rpc("live_quiz_submit_answer_internal", {
+      const { data, error } = await admin.rpc("live_quiz_save_answer_internal", {
         p_user_id: user.id,
         p_room_id: roomId,
         p_question_index: questionIndex,
         p_selected_option: selectedOption,
+      });
+      if (error) throw error;
+      return respond({ result: data });
+    }
+
+    if (action === "finalize") {
+      const roomId = typeof body.room_id === "string" ? body.room_id : "";
+      if (!roomId) return respond({ error: "Room ID is required." }, 400);
+      const { data, error } = await admin.rpc("live_quiz_finalize_participant_internal", {
+        p_user_id: user.id,
+        p_room_id: roomId,
       });
       if (error) throw error;
       return respond({ result: data });
@@ -536,7 +572,7 @@ let questions: GeneratedQuizQuestion[] | null = null;
       const rpcByAction: Record<string, string> = {
         pause: "live_quiz_pause_room_internal",
         resume: "live_quiz_resume_room_internal",
-        end: "live_quiz_end_room_internal",
+        end: "live_quiz_finalize_expired_room_internal",
       };
 
       const { data, error } = await admin.rpc(rpcByAction[action], {
