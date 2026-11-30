@@ -13,11 +13,11 @@ import { useToast } from "@/hooks/use-toast";
 
 interface ExamQuestion {
   question_text: string;
+  passage?: string | null;
   option_a: string;
   option_b: string;
   option_c: string;
   option_d: string;
-  correct_answer: string;
 }
 
 interface ExamData {
@@ -32,8 +32,9 @@ interface ExamData {
 const isExamQuestion = (value: unknown): value is ExamQuestion => {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
   const question = value as Record<string, unknown>;
-  return ["question_text", "option_a", "option_b", "option_c", "option_d", "correct_answer"]
-    .every((key) => typeof question[key] === "string");
+  return ["question_text", "option_a", "option_b", "option_c", "option_d"]
+    .every((key) => typeof question[key] === "string") &&
+    (question.passage === undefined || question.passage === null || typeof question.passage === "string");
 };
 
 const TakeExam = () => {
@@ -48,8 +49,10 @@ const TakeExam = () => {
   const [currentIdx, setCurrentIdx] = useState(0);
   const [answers, setAnswers] = useState<Record<number, string>>({});
   const [timeLeft, setTimeLeft] = useState(0);
+  const [passageFontSize, setPassageFontSize] = useState(16);
   const [submitted, setSubmitted] = useState(false);
   const [score, setScore] = useState(0);
+  const [review, setReview] = useState<Array<{ passage?: string | null; question_text: string; selected_answer: string | null; correct_answer: string }>>([]);
   const answersRef = useRef<Record<number, string>>({});
   const deadlineRef = useRef<number | null>(null);
   const submitRef = useRef<() => Promise<void>>(async () => {});
@@ -59,8 +62,9 @@ const TakeExam = () => {
   useEffect(() => {
     const load = async () => {
       if (!code) return;
-      const { data } = await supabase.from("custom_exams").select("*").eq("share_code", code).single();
-      if (!data) { setLoading(false); return; }
+      const { data: response, error } = await supabase.functions.invoke("custom-exam", { body: { action: "get", code } });
+      const data = response?.exam;
+      if (error || !response?.ok || !data) { setLoading(false); return; }
       if (!Array.isArray(data.questions) || !data.questions.every(isExamQuestion)) {
         toast({ title: "Unable to load exam", description: "This exam contains invalid question data.", variant: "destructive" });
         setLoading(false);
@@ -119,21 +123,18 @@ const TakeExam = () => {
   const handleSubmit = async () => {
     if (!exam || submittedRef.current) return;
     submittedRef.current = true;
-    setSubmitted(true);
     const finalAnswers = answersRef.current;
-    let correct = 0;
-    exam.questions.forEach((q, i) => {
-      if (finalAnswers[i] === q.correct_answer) correct++;
+    const { data, error } = await supabase.functions.invoke("custom-exam", {
+      body: { action: "submit", code, studentName, answers: finalAnswers },
     });
-    setScore(correct);
-
-    await supabase.from("custom_exam_results").insert({
-      exam_id: exam.id,
-      student_name: studentName || "Anonymous",
-      score: correct,
-      total_questions: exam.questions.length,
-      answers: finalAnswers,
-    });
+    if (error || !data?.ok) {
+      submittedRef.current = false;
+      toast({ title: "Submission failed", description: data?.message || error?.message || "Please try again.", variant: "destructive" });
+      return;
+    }
+    setScore(Number(data.score) || 0);
+    setReview(Array.isArray(data.review) ? data.review : []);
+    setSubmitted(true);
   };
   submitRef.current = handleSubmit;
 
@@ -187,13 +188,19 @@ const TakeExam = () => {
           
           {/* Review answers */}
           <div className="text-left space-y-2 max-h-60 overflow-y-auto">
-            {exam.questions.map((q, i) => {
-              const isCorrect = answers[i] === q.correct_answer;
+            {review.map((q, i) => {
+              const isCorrect = q.selected_answer === q.correct_answer;
               return (
                 <div key={i} className={`p-2.5 rounded-lg border text-xs ${isCorrect ? "bg-[hsl(var(--success))]/5 border-[hsl(var(--success))]/20" : "bg-destructive/5 border-destructive/20"}`}>
+                  {q.passage?.trim() && (
+                    <div className="mb-2 rounded-lg bg-muted/60 p-3">
+                      <div className="mb-1 flex items-center justify-between gap-2"><p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">English Comprehension Passage</p><div className="flex shrink-0 items-center gap-1" aria-label="Passage text size controls"><button type="button" onClick={() => setPassageFontSize((size) => Math.max(14, size - 1))} disabled={passageFontSize <= 14} aria-label="Decrease passage text size" className="h-7 min-w-7 rounded-md border border-border px-1.5 text-[10px] font-semibold disabled:opacity-40">A−</button><button type="button" onClick={() => setPassageFontSize((size) => Math.min(22, size + 1))} disabled={passageFontSize >= 22} aria-label="Increase passage text size" className="h-7 min-w-7 rounded-md border border-border px-1.5 text-[10px] font-semibold disabled:opacity-40">A+</button></div></div>
+                      <p className="max-h-40 overflow-y-auto whitespace-pre-wrap leading-6" style={{ fontSize: `${passageFontSize}px` }}>{q.passage}</p>
+                    </div>
+                  )}
                   <p className="font-medium">{i + 1}. {q.question_text}</p>
                   <p className={isCorrect ? "text-[hsl(var(--success))]" : "text-destructive"}>
-                    {isCorrect ? "✓ Correct" : `✗ Your answer: ${answers[i] || "—"} · Correct: ${q.correct_answer}`}
+                    {isCorrect ? "✓ Correct" : `✗ Your answer: ${q.selected_answer || "—"} · Correct: ${q.correct_answer}`}
                   </p>
                 </div>
               );
@@ -274,7 +281,23 @@ const TakeExam = () => {
 
       <main className="flex-1 max-w-3xl mx-auto px-4 py-5 w-full">
         <p className="text-[10px] text-muted-foreground mb-2">Question {currentIdx + 1} of {exam.questions.length}</p>
-        <p className="text-sm font-medium mb-4">{q.question_text}</p>
+        {q.passage?.trim() && (
+          <Card className="mb-5 border-border/60">
+            <CardContent className="p-4 sm:p-5">
+              <div className="mb-3 flex items-center justify-between gap-3">
+                <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">English Comprehension Passage</p>
+                <div className="flex shrink-0 items-center gap-1" aria-label="Passage text size controls">
+                  <button type="button" onClick={() => setPassageFontSize((size) => Math.max(14, size - 1))} disabled={passageFontSize <= 14} aria-label="Decrease passage text size" className="h-8 min-w-8 rounded-lg border border-border px-2 text-xs font-semibold disabled:opacity-40">A−</button>
+                  <button type="button" onClick={() => setPassageFontSize((size) => Math.min(22, size + 1))} disabled={passageFontSize >= 22} aria-label="Increase passage text size" className="h-8 min-w-8 rounded-lg border border-border px-2 text-xs font-semibold disabled:opacity-40">A+</button>
+                </div>
+              </div>
+              <div className="max-h-[55vh] sm:max-h-[60vh] lg:max-h-[calc(100dvh-17rem)] overflow-y-auto overscroll-contain pr-1">
+                <p className="whitespace-pre-wrap leading-7" style={{ fontSize: `${passageFontSize}px` }}>{q.passage}</p>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+        <p className="text-base font-semibold leading-7 mb-4">{q.question_text}</p>
 
         <div className="space-y-2">
           {(["A", "B", "C", "D"] as const).map(label => {
@@ -300,16 +323,16 @@ const TakeExam = () => {
       </main>
 
       <footer className="border-t border-border bg-card/80 p-4">
-        <div className="max-w-3xl mx-auto flex justify-between">
-          <Button variant="outline" size="sm" disabled={currentIdx === 0} onClick={() => setCurrentIdx(currentIdx - 1)}>
+        <div className="max-w-3xl mx-auto flex flex-wrap justify-between gap-3">
+          <Button variant="outline" className="min-h-11 min-w-24 rounded-xl" disabled={currentIdx === 0} onClick={() => setCurrentIdx(currentIdx - 1)}>
             <ArrowLeft className="h-4 w-4 mr-1" /> Prev
           </Button>
           {currentIdx < exam.questions.length - 1 ? (
-            <Button size="sm" onClick={() => setCurrentIdx(currentIdx + 1)}>
+            <Button className="min-h-11 min-w-24 rounded-xl" onClick={() => setCurrentIdx(currentIdx + 1)}>
               Next <ArrowRight className="h-4 w-4 ml-1" />
             </Button>
           ) : (
-            <Button size="sm" onClick={handleSubmit} className="gap-1">
+            <Button onClick={handleSubmit} className="min-h-11 min-w-24 rounded-xl gap-1">
               <Send className="h-4 w-4" /> Submit
             </Button>
           )}

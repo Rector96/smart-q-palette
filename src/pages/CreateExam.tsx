@@ -14,6 +14,7 @@ import { motion } from "framer-motion";
 import SubscriptionModal from "@/components/SubscriptionModal";
 
 interface Question {
+  passage?: string;
   question_text: string;
   option_a: string;
   option_b: string;
@@ -70,7 +71,7 @@ const CreateExam = () => {
   }, [user]);
 
   const addEmptyQuestion = () => {
-    setQuestions([...questions, { question_text: "", option_a: "", option_b: "", option_c: "", option_d: "", correct_answer: "A" }]);
+    setQuestions([...questions, { passage: "", question_text: "", option_a: "", option_b: "", option_c: "", option_d: "", correct_answer: "A" }]);
   };
 
   const updateQuestion = (idx: number, field: keyof Question, value: string) => {
@@ -91,7 +92,7 @@ const CreateExam = () => {
           stream: false,
           messages: [{
             role: "user",
-            content: `Generate exactly ${aiCount} multiple choice questions about "${aiTopic}" for a JAMB-style exam. Return ONLY a valid JSON array (no markdown, no code blocks) where each object has: question_text, option_a, option_b, option_c, option_d, correct_answer (A/B/C/D). Ensure questions are diverse and well-structured.`
+            content: `Generate exactly ${aiCount} multiple choice questions about "${aiTopic}" for a JAMB-style exam. Where appropriate, group related English comprehension questions around a shared reading passage and include that passage in a "passage" field; otherwise set passage to an empty string. Return ONLY a valid JSON array (no markdown, no code blocks) where each object has: passage, question_text, option_a, option_b, option_c, option_d, correct_answer (A/B/C/D). Ensure questions are diverse and well-structured.`
           }]
         }
       });
@@ -102,6 +103,7 @@ const CreateExam = () => {
       if (jsonMatch) {
         const parsed = JSON.parse(jsonMatch[0]) as Question[];
         setQuestions(parsed.map(q => ({
+          passage: typeof q.passage === "string" ? q.passage : "",
           question_text: q.question_text || "",
           option_a: q.option_a || "",
           option_b: q.option_b || "",
@@ -137,7 +139,7 @@ const CreateExam = () => {
     if (!title.trim()) { toast({ title: "Enter exam title", variant: "destructive" }); return; }
 
     setSaving(true);
-    const shareCode = Math.random().toString(36).substring(2, 8).toUpperCase();
+    const shareCode = crypto.randomUUID().replace(/-/g, "").slice(0, 24).toUpperCase();
     const expiresAt = new Date(Date.now() + Number(expiryHours) * 3600000).toISOString();
 
     const { error } = await supabase.from("custom_exams").insert({
@@ -145,7 +147,7 @@ const CreateExam = () => {
       title: title.trim(),
       instructions: instructions.trim() || null,
       duration_minutes: duration,
-      questions,
+      questions: questions as unknown as import('@/integrations/supabase/types').Json,
       share_code: shareCode,
       expires_at: expiresAt,
     });
@@ -302,6 +304,7 @@ const CreateExam = () => {
                         <Trash2 className="h-3 w-3 text-destructive" />
                       </Button>
                     </div>
+                    <Textarea value={q.passage || ""} onChange={(e) => updateQuestion(idx, "passage", e.target.value)} placeholder="Optional shared reading passage (English comprehension)" rows={4} className="text-xs" />
                     <Textarea value={q.question_text} onChange={(e) => updateQuestion(idx, "question_text", e.target.value)} placeholder="Question text" rows={2} className="text-xs" />
                     <div className="grid grid-cols-2 gap-2">
                       {(["A", "B", "C", "D"] as const).map(l => (

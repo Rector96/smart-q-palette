@@ -1,10 +1,11 @@
-import { useState, useEffect } from "react";
+﻿import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ArrowLeft, Users, Plus, LogIn, Loader2, Copy, Share2, Crown, CheckCircle2, CreditCard, Shield } from "lucide-react";
@@ -16,6 +17,8 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 import "./LiveQuiz.css";
 
 import DesktopHeader from "@/components/DesktopHeader";
+
+type QuizDifficulty = "easy" | "medium" | "hard" | "mixed";
 
 type LiveQuizQuestionInput = {
   question_text: string;
@@ -69,8 +72,10 @@ const LiveQuiz = () => {
       String(new Date().getFullYear() - i)
     )
   );
-  const [numQuestions, setNumQuestions] = useState(10);
-  const [timePerQuestion, setTimePerQuestion] = useState(30);
+  const [numQuestions, setNumQuestions] = useState("10");
+  const [durationMinutes, setDurationMinutes] = useState("30");
+  const [aiTopic, setAiTopic] = useState("");
+  const [generatedQuestions, setGeneratedQuestions] = useState<LiveQuizQuestionInput[] | null>(null);
   const gameMode = "group";
 
   // Join form
@@ -113,12 +118,14 @@ const LiveQuiz = () => {
       toast({ title: "Please select a subject.", variant: "destructive" });
       return;
     }
-    if (!Number.isInteger(numQuestions) || numQuestions < 5 || numQuestions > 50) {
+    const questionCount = Number(numQuestions);
+    const durationSeconds = Number(durationMinutes) * 60;
+    if (!Number.isInteger(questionCount) || questionCount < 5 || questionCount > 50) {
       toast({ title: "Choose between 5 and 50 questions.", variant: "destructive" });
       return;
     }
-    if (!Number.isInteger(timePerQuestion) || timePerQuestion < 10 || timePerQuestion > 120) {
-      toast({ title: "Time per question must be between 10 and 120 seconds.", variant: "destructive" });
+    if (!Number.isInteger(durationSeconds) || durationSeconds < 60 || durationSeconds > 10800) {
+      toast({ title: "Choose a total quiz duration between 1 and 180 minutes.", variant: "destructive" });
       return;
     }
 
@@ -126,13 +133,17 @@ const LiveQuiz = () => {
     try {
       let questions: LiveQuizQuestionInput[] | undefined;
 
-      if (questionSource === "ai") {
+      if (questionSource === "ai" && !generatedQuestions) {
+        if (!aiTopic.trim()) {
+          toast({ title: "Enter a topic for the AI questions.", variant: "destructive" });
+          return;
+        }
         const generated = await supabase.functions.invoke("live-quiz", {
           body: {
             action: "generate",
             subject,
-            topic: `Create original ${examination} ${examYear} examination-style ${subject} questions covering the key syllabus areas. Do not claim these are verbatim past-paper questions.`,
-            num_questions: numQuestions,
+            topic: aiTopic.trim(),
+            num_questions: questionCount,
             difficulty: "mixed",
             quiz_type: "examination",
             examination,
@@ -143,23 +154,28 @@ const LiveQuiz = () => {
           throw new Error(await getFunctionErrorMessage(generated.error, "AI question generation failed."));
         }
         if (generated.data?.error) throw new Error(generated.data.error);
-        if (!Array.isArray(generated.data?.questions) || generated.data.questions.length < numQuestions) {
+        if (!Array.isArray(generated.data?.questions) || generated.data.questions.length !== questionCount) {
           throw new Error("AI could not generate the requested questions. Please try again.");
         }
-        questions = generated.data.questions;
+        setGeneratedQuestions(generated.data.questions);
+        toast({ title: "Questions generated", description: "Review the questions below, then create your quiz room." });
+        return;
       }
+
+      if (questionSource === "ai") questions = generatedQuestions ?? undefined;
 
       const { data, error } = await supabase.functions.invoke("live-quiz", {
         body: {
           action: "create",
           subject,
-          num_questions: numQuestions,
-          time_per_question: timePerQuestion,
+          num_questions: questionCount,
+          duration_seconds: durationSeconds,
           game_mode: "group",
           quiz_type: "examination",
           examination,
           exam_year: Number(examYear),
           questions,
+          host_participates: true,
         },
       });
 
@@ -323,22 +339,39 @@ const LiveQuiz = () => {
               <div className="space-y-2">
                 <Label>Question source</Label>
                 <div className="grid grid-cols-2 gap-2">
-                  <Button type="button" variant={questionSource === "bank" ? "default" : "outline"} className="h-11 rounded-xl" onClick={() => setQuestionSource("bank")}>Question Bank</Button>
-                  <Button type="button" variant={questionSource === "ai" ? "default" : "outline"} className="h-11 rounded-xl" onClick={() => setQuestionSource("ai")}>Generate with AI</Button>
+                  <Button type="button" variant={questionSource === "bank" ? "default" : "outline"} className="h-11 rounded-xl" onClick={() => { setQuestionSource("bank"); setGeneratedQuestions(null); }}>Question Bank</Button>
+                  <Button type="button" variant={questionSource === "ai" ? "default" : "outline"} className="h-11 rounded-xl" onClick={() => { setQuestionSource("ai"); setGeneratedQuestions(null); }}>Generate with AI</Button>
                 </div>
-                {questionSource === "ai" && <p className="text-xs text-muted-foreground">Questions will be generated automatically when you create the quiz.</p>}
+                {questionSource === "ai" && <div className="space-y-2">
+                  <Label htmlFor="quiz-ai-topic">What topic should the questions cover?</Label>
+                  <Textarea id="quiz-ai-topic" value={aiTopic} onChange={e => { setAiTopic(e.target.value); setGeneratedQuestions(null); }} placeholder="e.g. Cell structure, photosynthesis and transport in plants" rows={3} className="rounded-xl resize-y" />
+                  <p className="text-xs text-muted-foreground">AI will create questions specifically about this topic for your selected examination and subject.</p>
+                </div>}
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-2">
                   <Label>Number of questions</Label>
-                  <Input type="number" min={5} max={50} value={numQuestions} onChange={e => setNumQuestions(Number(e.target.value))} className="h-12 rounded-xl" />
+                  <Input type="number" min={5} max={50} value={numQuestions} onChange={e => { setNumQuestions(e.target.value); setGeneratedQuestions(null); }} className="h-12 rounded-xl" />
                 </div>
                 <div className="space-y-2">
-                  <Label>Time per question (seconds)</Label>
-                  <Input type="number" min={10} max={120} value={timePerQuestion} onChange={e => setTimePerQuestion(Number(e.target.value))} className="h-12 rounded-xl" />
+                  <Label>Total quiz duration (minutes)</Label>
+                  <Input type="number" min={1} max={180} step={1} inputMode="numeric" placeholder="e.g. 30" value={durationMinutes} onChange={e => setDurationMinutes(e.target.value)} className="h-12 rounded-xl" />
+                  <p className="text-xs text-muted-foreground">One shared countdown for the entire quiz (1–180 minutes).</p>
                 </div>
               </div>
+
+              {generatedQuestions && questionSource === "ai" && <div className="space-y-3 rounded-xl border bg-muted/30 p-3 sm:p-4">
+                <div className="flex items-center justify-between gap-2"><p className="font-semibold">Question preview</p><span className="text-xs text-muted-foreground">{generatedQuestions.length} questions</span></div>
+                <div className="max-h-[420px] space-y-3 overflow-y-auto pr-1">
+                  {generatedQuestions.map((question, index) => <div key={index} className="rounded-lg border bg-card p-3 space-y-2">
+                    <p className="text-sm font-semibold">{index + 1}. {question.question_text}</p>
+                    {(["a", "b", "c", "d", "e"] as const).map(option => { const value = question[`option_${option}` as keyof LiveQuizQuestionInput]; return value ? <p key={option} className="text-sm text-muted-foreground">{option.toUpperCase()}. {value}</p> : null; })}
+                    <p className="text-xs text-primary">Answer: {question.correct_answer}</p>
+                  </div>)}
+                </div>
+                <Button type="button" variant="outline" className="w-full rounded-xl" onClick={() => setGeneratedQuestions(null)}>Regenerate questions</Button>
+              </div>}
 
               <Button className="h-12 w-full rounded-xl text-base font-semibold" onClick={handleCreate} disabled={
                 loading || !subject ||
@@ -346,7 +379,7 @@ const LiveQuiz = () => {
                   name.trim().toLowerCase() === subject.trim().toLowerCase()
                 ))
               }>
-                {loading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> {questionSource === "ai" ? "Generating questions and creating room..." : "Creating room..."}</> : "Create Quiz"}
+                {loading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> {questionSource === "ai" && !generatedQuestions ? "Generating questions..." : "Creating room..."}</> : questionSource === "ai" && !generatedQuestions ? "Generate questions" : "Create Quiz Room"}
               </Button>
             </section>
           </motion.div>
