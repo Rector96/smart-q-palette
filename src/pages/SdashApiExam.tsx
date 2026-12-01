@@ -45,12 +45,56 @@ const SdashApiExam = () => {
   }, [routeState, sessionId]);
 
   const questions = storedState.questions || [];
+  const draftStorageKey = `sdashapi-draft-${sessionId}`;
+  const timerStorageKey = `sdashapi-timer-${sessionId}`;
+
   const [currentIndex, setCurrentIndex] = useState(0);
-  const [answers, setAnswers] = useState<Record<number, string>>({});
-  const [remainingSeconds, setRemainingSeconds] = useState(storedState.durationSeconds || 0);
+  const [answers, setAnswers] = useState<Record<number, string>>(() => {
+    try {
+      const saved = sessionStorage.getItem(draftStorageKey);
+      const parsed = saved ? JSON.parse(saved) : {};
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+      return Object.fromEntries(
+        Object.entries(parsed).filter(([position, answer]) =>
+          /^\\d+$/.test(position) && typeof answer === "string" && OPTIONS.includes(answer),
+        ),
+      ) as Record<number, string>;
+    } catch {
+      return {};
+    }
+  });
+  const [remainingSeconds, setRemainingSeconds] = useState(() => {
+    try {
+      const saved = sessionStorage.getItem(timerStorageKey);
+      if (saved !== null && /^\\d+$/.test(saved)) return Math.max(0, Number(saved));
+    } catch {
+      // Fall back to the original session duration when storage is unavailable.
+    }
+    return storedState.durationSeconds || 0;
+  });
   const [submitting, setSubmitting] = useState(false);
   const [confirmSubmit, setConfirmSubmit] = useState(false);
   const submittedRef = useRef(false);
+
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(draftStorageKey, JSON.stringify(answers));
+    } catch {
+      toast({
+        title: "Progress could not be saved",
+        description: "Keep this exam tab open until you submit.",
+        variant: "destructive",
+      });
+    }
+  }, [answers, draftStorageKey, toast]);
+
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(timerStorageKey, String(remainingSeconds));
+    } catch {
+      // The countdown continues for this tab even if storage is unavailable.
+    }
+  }, [remainingSeconds, timerStorageKey]);
 
   const currentQuestion = questions[currentIndex];
   const answeredCount = Object.keys(answers).length;
@@ -85,8 +129,10 @@ const SdashApiExam = () => {
 
       try {
         sessionStorage.removeItem(`sdashapi-session-${sessionId}`);
+        sessionStorage.removeItem(draftStorageKey);
+        sessionStorage.removeItem(timerStorageKey);
       } catch {
-        // The result page does not depend on local question storage.
+        // The result page does not depend on local exam storage.
       }
 
       navigate(`/past-questions/result/${sessionId}`, { replace: true });
