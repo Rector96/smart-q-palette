@@ -10,6 +10,29 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
   status, headers: { ...corsHeaders, "Content-Type": "application/json" },
 });
 
+
+// Paystack may add processing fees to the customer's total. Validate the
+// original order amount separately from the gross amount paid.
+const getVerifiedOrderAmountKobo = (
+  transaction: Record<string, unknown>,
+  expectedAmount: number,
+): number | null => {
+  const paidAmount = Number(transaction.amount);
+  const requestedAmount = transaction.requested_amount == null
+    ? paidAmount
+    : Number(transaction.requested_amount);
+
+  if (
+    !Number.isSafeInteger(expectedAmount) || expectedAmount <= 0 ||
+    !Number.isSafeInteger(paidAmount) || paidAmount < expectedAmount ||
+    !Number.isSafeInteger(requestedAmount) || requestedAmount !== expectedAmount
+  ) {
+    return null;
+  }
+
+  return requestedAmount;
+};
+
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
@@ -79,10 +102,13 @@ serve(async (req) => {
     const transaction = verifyData.data;
     if (transaction?.status !== "success") return json({ status: "failed", message: "Paystack has not confirmed a successful payment." });
     const expectedAmount = Math.round(Number(payment.amount) * 100);
-    const verifiedPaidAmount = Number(transaction.amount);
-    if (!Number.isSafeInteger(verifiedPaidAmount) || verifiedPaidAmount !== expectedAmount ||
+    const verifiedOrderAmount = getVerifiedOrderAmountKobo(
+      transaction as Record<string, unknown>,
+      expectedAmount,
+    );
+    if (verifiedOrderAmount === null ||
         transaction.reference !== reference || transaction.currency !== "NGN") {
-      console.error("Payment verification mismatch for reference:", reference);
+      console.error("Payment requested-amount verification mismatch for reference:", reference);
       return json({ status: "failed", message: "The payment details do not match this order. Please contact support." }, 400);
     }
     const paidEmail = String(transaction.customer?.email || "").toLowerCase();
@@ -92,7 +118,7 @@ serve(async (req) => {
 
     const { data: confirmation, error: confirmationError } = await serviceClient.rpc("confirm_paystack_payment", {
       p_reference: reference,
-      p_amount_kobo: verifiedPaidAmount,
+      p_amount_kobo: verifiedOrderAmount,
       p_currency: transaction.currency,
     });
     if (confirmationError) {
