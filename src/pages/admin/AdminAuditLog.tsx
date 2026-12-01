@@ -25,6 +25,8 @@ const labels: Record<string, string> = {
   support_agent_granted: "Customer-care access granted",
   support_agent_revoked: "Customer-care access removed",
   "user.personal_data_anonymized": "Student personal data anonymized",
+  referral_withdrawal_otp_approved: "Referral payout OTP approved",
+  referral_withdrawal_transfer_verified: "Referral payout transfer verified",
 };
 
 const AdminAuditLog = () => {
