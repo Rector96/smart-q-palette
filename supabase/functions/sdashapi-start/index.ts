@@ -124,7 +124,11 @@ Deno.serve(async (req: Request) => {
     const accessToken = providerEnvironment === "production"
       ? Deno.env.get("SDASHAPI_PRODUCTION_ACCESS_TOKEN")
       : Deno.env.get("SDASHAPI_ACCESS_TOKEN");
-    let apiBaseUrl = (Deno.env.get("SDASHAPI_BASE_URL") ?? "https://www.sdashapi.com").trim();
+    const configuredBaseUrl = providerEnvironment === "production"
+      ? Deno.env.get("SDASHAPI_PRODUCTION_BASE_URL")
+      : Deno.env.get("SDASHAPI_SANDBOX_BASE_URL");
+    let apiBaseUrl = (configuredBaseUrl ?? Deno.env.get("SDASHAPI_BASE_URL") ??
+      (providerEnvironment === "production" ? "https://sdashapi.com" : "https://www.sdashapi.com")).trim();
     while (apiBaseUrl.endsWith("/")) apiBaseUrl = apiBaseUrl.slice(0, -1);
     const apiVersion = (Deno.env.get("SDASHAPI_API_VERSION") ?? "v2").trim().toLowerCase();
     if (!apiBaseUrl.startsWith("https://") || !/^v[1-4]$/.test(apiVersion)) {
