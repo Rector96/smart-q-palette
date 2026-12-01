@@ -159,11 +159,21 @@ serve(async (req) => {
       }
       if (!withdrawal) return json({ error: "Withdrawal request was not found." }, 404);
       if (["success", "failed", "reversed"].includes(withdrawal.status)) {
+        const auditRecorded = await recordPayoutAudit(
+          withdrawal.user_id,
+          "referral_withdrawal_transfer_verified",
+          withdrawal.reference,
+          withdrawal.status,
+          "verification",
+        );
         return json({
           verified: true,
           status: withdrawal.status,
-          message: `This transfer is already recorded as ${withdrawal.status}.`,
-        });
+          audit_recorded: auditRecorded,
+          message: auditRecorded
+            ? `This transfer is already recorded as ${withdrawal.status}; the administrator verification was audited.`
+            : `This transfer is already recorded as ${withdrawal.status}, but its admin audit entry could not be saved. Retry verification to record it.`,
+        }, auditRecorded ? 200 : 202);
       }
 
       const response = await fetch(
