@@ -138,7 +138,7 @@ const AdminDashboard = () => {
         )}
 
         <section className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
-          {metrics.map((item) => (
+          {visibleMetrics.map((item) => (
             <Link key={item.label} to={item.to} className="group min-w-0">
               <Card className="h-full border-border/70 transition-all group-hover:-translate-y-0.5 group-hover:border-primary/30 group-hover:shadow-sm">
                 <CardContent className="flex items-start gap-3 p-4 sm:p-5">
