@@ -23,11 +23,48 @@ function shuffle<T>(items: T[]): T[] {
 }
 
 function statusFor(message: string): number {
-  if (message.includes("LIVE_QUIZ_LIMIT_REACHED")) return 403;
+  if (message.includes("LIVE_QUIZ_LIMIT_REACHED") ||
+      message.includes("HOST_ONLY") ||
+      message.includes("NOT_A_PARTICIPANT")) return 403;
   if (message.includes("ROOM_NOT_FOUND") || message.includes("PROFILE_NOT_FOUND")) return 404;
-  if (message.includes("ROOM_FULL") || message.includes("already")) return 409;
-  if (message.includes("HOST_ONLY") || message.includes("NOT_A_PARTICIPANT")) return 403;
+  if (message.includes("QUIZ_TIME_EXPIRED") || message.includes("ROOM_UNAVAILABLE")) return 410;
+  if (message.includes("INVALID_QUESTION_INDEX") ||
+      message.includes("Invalid") ||
+      message.includes("invalid")) return 400;
+  if ([
+    "ROOM_FULL",
+    "ROOM_NOT_WAITING",
+    "ROOM_NOT_LIVE",
+    "QUIZ_ALREADY_SUBMITTED",
+    "DUEL_REQUIRES_TWO_PLAYERS",
+    "QUESTION_TIMER_ACTIVE",
+    "REVEAL_PERIOD_ACTIVE",
+  ].some((code) => message.includes(code))) return 409;
   return 500;
+}
+
+function safeErrorMessage(message: string): string {
+  if (message.includes("LIVE_QUIZ_LIMIT_REACHED")) {
+    return "You have used your 2 free live quiz sessions. Subscribe for unlimited access.";
+  }
+  if (message.includes("ROOM_FULL")) return "This 1-vs-1 battle already has two players.";
+  if (message.includes("ROOM_NOT_FOUND")) return "Quiz room not found.";
+  if (message.includes("PROFILE_NOT_FOUND") || message.toLowerCase().includes("profile not found")) {
+    return "Your player profile could not be found. Please sign out and sign in again.";
+  }
+  if (message.includes("ROOM_UNAVAILABLE")) return "This quiz room has ended or expired. Ask the host for a new room code.";
+  if (message.includes("QUIZ_TIME_EXPIRED")) return "The quiz time has ended. Your answers can no longer be changed.";
+  if (message.includes("QUIZ_ALREADY_SUBMITTED")) return "You have already submitted this quiz.";
+  if (message.includes("NOT_A_PARTICIPANT")) return "Join this quiz before submitting answers or viewing your results.";
+  if (message.includes("HOST_ONLY")) return "Only the room host can perform this action.";
+  if (message.includes("DUEL_REQUIRES_TWO_PLAYERS")) return "A 1-vs-1 battle needs two players before the host can start.";
+  if (message.includes("ROOM_NOT_WAITING")) return "This room has already started or is no longer waiting.";
+  if (message.includes("ROOM_NOT_LIVE")) return "This quiz is not currently in progress.";
+  if (message.includes("REVEAL_PERIOD_ACTIVE") || message.includes("QUESTION_TIMER_ACTIVE")) {
+    return "The current question is still active. Wait until its timer finishes.";
+  }
+  if (message.includes("INVALID_QUESTION_INDEX")) return "That question is no longer available. Refresh the quiz and try again.";
+  return "Live Quiz could not complete that action. Please try again.";
 }
 
 Deno.serve(async (req: Request) => {
@@ -622,17 +659,7 @@ let questions: GeneratedQuizQuestion[] | null = null;
     const message = error instanceof Error ? error.message : "Unexpected server error";
     console.error("live-quiz failed:", error);
     const status = statusFor(message);
-    const safeMessage = message.includes("LIVE_QUIZ_LIMIT_REACHED")
-      ? "You have used your 2 free live quiz sessions. Subscribe for unlimited access."
-      : message.includes("ROOM_FULL")
-        ? "This 1-vs-1 battle already has two players."
-        : message.includes("ROOM_NOT_FOUND")
-          ? "Quiz room not found."
-          : message.includes("REVEAL_PERIOD_ACTIVE") || message.includes("QUESTION_TIMER_ACTIVE")
-            ? "The current question is still active."
-            : message.toLowerCase().includes("profile not found")
-              ? "Your player profile could not be found. Please sign out and sign in again."
-              : "Room creation failed on the server. Please try again; support diagnostics have been recorded.";
+    const safeMessage = safeErrorMessage(message);
     return respond({ error: safeMessage, code: message.slice(0, 160) }, status);
   }
 });
