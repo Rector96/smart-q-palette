@@ -273,15 +273,13 @@ serve(async (req) => {
           error: "Paystack returned a non-final status, but the database could not confirm the latest state. Funds remain reserved.",
         }, 202);
       }
-      const auditRecorded = withdrawal.status === nextStatus
-        ? true
-        : await recordPayoutAudit(
-          withdrawal.user_id,
-          "referral_withdrawal_transfer_verified",
-          withdrawal.reference,
-          transferStatus,
-          "verification",
-        );
+      const auditRecorded = await recordPayoutAudit(
+        withdrawal.user_id,
+        "referral_withdrawal_transfer_verified",
+        withdrawal.reference,
+        transferStatus,
+        "verification",
+      );
       return json({
         verified: true,
         status: transferStatus,
