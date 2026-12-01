@@ -75,6 +75,35 @@ serve(async (req) => {
       .select("user_id").eq("user_id", authData.user.id).eq("role", "admin").maybeSingle();
     if (roleError || !adminRole) return json({ error: "Only platform administrators can manage referral payouts." }, 403);
 
+    const recordPayoutAudit = async (
+      targetUserId: string,
+      auditAction: "referral_withdrawal_otp_approved" | "referral_withdrawal_transfer_verified",
+      reference: string,
+      status: string,
+      method: "otp" | "verification",
+    ) => {
+      const { error } = await serviceClient.from("admin_audit_logs").insert({
+        actor_user_id: authData.user.id,
+        target_user_id: targetUserId,
+        action: auditAction,
+        details: {
+          withdrawal_reference: reference,
+          provider: "paystack",
+          outcome: status,
+          method,
+        },
+      });
+      if (error) {
+        console.error("Confirmed payout action could not be written to the admin audit log:", {
+          reference,
+          action: auditAction,
+          error: error.message,
+        });
+        return false;
+      }
+      return true;
+    };
+
     const body = await req.json().catch(() => ({}));
     const action = typeof body?.action === "string" ? body.action : "";
 
@@ -122,7 +151,7 @@ serve(async (req) => {
       if (!withdrawalId) return json({ error: "Select a withdrawal to verify." }, 400);
 
       const { data: withdrawal, error: lookupError } = await serviceClient.from("referral_withdrawals")
-        .select("id,status,reference,paystack_transfer_code")
+        .select("id,user_id,status,reference,paystack_transfer_code")
         .eq("id", withdrawalId).maybeSingle();
       if (lookupError) {
         console.error("Could not load referral withdrawal for verification:", lookupError.message);
@@ -191,11 +220,21 @@ serve(async (req) => {
             error: "Paystack returned a final status, but the wallet settlement could not be confirmed. Funds remain under reconciliation.",
           }, 202);
         }
+        const auditRecorded = await recordPayoutAudit(
+          withdrawal.user_id,
+          "referral_withdrawal_transfer_verified",
+          withdrawal.reference,
+          transferStatus,
+          "verification",
+        );
         return json({
           verified: true,
           status: transferStatus,
-          message: `Paystack confirmed ${transferStatus}; the withdrawal record was reconciled.`,
-        });
+          audit_recorded: auditRecorded,
+          message: auditRecorded
+            ? `Paystack confirmed ${transferStatus}; the withdrawal record was reconciled and audited.`
+            : `Paystack confirmed ${transferStatus} and the withdrawal was reconciled, but the admin audit entry could not be saved. Retry the verification to record it.`,
+        }, auditRecorded ? 200 : 202);
       }
 
       if (!["otp", "pending", "processing", "queued"].includes(transferStatus)) {
@@ -224,11 +263,23 @@ serve(async (req) => {
           error: "Paystack returned a non-final status, but the database could not confirm the latest state. Funds remain reserved.",
         }, 202);
       }
+      const auditRecorded = withdrawal.status === nextStatus
+        ? true
+        : await recordPayoutAudit(
+          withdrawal.user_id,
+          "referral_withdrawal_transfer_verified",
+          withdrawal.reference,
+          transferStatus,
+          "verification",
+        );
       return json({
         verified: true,
         status: transferStatus,
-        message: `Paystack reports ${transferStatus}. The withdrawal funds remain reserved.`,
-      });
+        audit_recorded: auditRecorded,
+        message: auditRecorded
+          ? `Paystack reports ${transferStatus}. The withdrawal funds remain reserved.`
+          : "Paystack status was saved and funds remain reserved, but the admin audit entry could not be saved. Retry verification to record it.",
+      }, auditRecorded ? 200 : 202);
     }
 
 
@@ -505,14 +556,22 @@ serve(async (req) => {
             warning: "Paystack reported a transfer outcome, but wallet settlement could not be confirmed. The request remains under review.",
           }, 202);
         }
+        const auditRecorded = await recordPayoutAudit(
+          withdrawal.user_id,
+          "referral_withdrawal_otp_approved",
+          withdrawal.reference,
+          transferStatus,
+          "otp",
+        );
         return json({
           finalized: transferStatus === "success",
           status: transferStatus,
           reference: withdrawal.reference,
+          audit_recorded: auditRecorded,
           message: transferStatus === "success"
-            ? "Paystack confirmed the transfer and wallet settlement was recorded."
-            : "Paystack confirmed the transfer did not complete and wallet settlement was recorded.",
-        }, transferStatus === "success" ? 200 : 409);
+            ? (auditRecorded ? "Paystack confirmed the transfer, wallet settlement and admin audit record." : "Paystack confirmed the transfer and wallet settlement, but the admin audit entry could not be saved.")
+            : (auditRecorded ? "Paystack confirmed the transfer did not complete; wallet settlement and admin audit record were saved." : "Paystack confirmed the transfer did not complete and wallet settlement was recorded, but the admin audit entry could not be saved."),
+        }, auditRecorded ? (transferStatus === "success" ? 200 : 409) : 202);
       }
 
       const { data: savedWithdrawal, error: updateError } = await serviceClient.from("referral_withdrawals")
@@ -530,11 +589,21 @@ serve(async (req) => {
           warning: "Paystack accepted the OTP, but the database status could not be confirmed. Do not submit another withdrawal.",
         }, 202);
       }
+      const auditRecorded = await recordPayoutAudit(
+        withdrawal.user_id,
+        "referral_withdrawal_otp_approved",
+        withdrawal.reference,
+        savedWithdrawal.status,
+        "otp",
+      );
       return json({
         finalized: true,
         status: savedWithdrawal.status,
-        message: "Transfer authorisation accepted. Paystack is processing the payout; the customer will be notified when it is confirmed.",
-      });
+        audit_recorded: auditRecorded,
+        message: auditRecorded
+          ? "Transfer authorisation accepted and audited. Paystack is processing the payout; the customer will be notified when it is confirmed."
+          : "Transfer authorisation was accepted and Paystack is processing the payout, but the admin audit entry could not be saved. Retry verification to record the final status.",
+      }, auditRecorded ? 200 : 202);
     }
 
     return json({ error: "Unsupported action." }, 400);
