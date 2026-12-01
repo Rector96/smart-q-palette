@@ -48,8 +48,14 @@ const AdminLibrary = () => {
   const [targetLevel, setTargetLevel] = useState("");
 
   const fetchItems = async () => {
-    const { data } = await supabase.from("digital_library").select("*").order("created_at", { ascending: false });
-    if (data) setItems(data);
+    setLoading(true);
+    const { data, error } = await supabase.from("digital_library").select("*").order("created_at", { ascending: false });
+    if (error) {
+      setItems([]);
+      toast({ title: "Could not load the digital library", description: error.message, variant: "destructive" });
+    } else {
+      setItems(data || []);
+    }
     setLoading(false);
   };
 
