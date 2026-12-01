@@ -124,9 +124,10 @@ Deno.serve(async (req: Request) => {
     const accessToken = providerEnvironment === "production"
       ? Deno.env.get("SDASHAPI_PRODUCTION_ACCESS_TOKEN")
       : Deno.env.get("SDASHAPI_ACCESS_TOKEN");
-    const apiBaseUrl = (Deno.env.get("SDASHAPI_BASE_URL") ?? "https://www.sdashapi.com").trim().replace(/\\/+$/, "");
+    let apiBaseUrl = (Deno.env.get("SDASHAPI_BASE_URL") ?? "https://www.sdashapi.com").trim();
+    while (apiBaseUrl.endsWith("/")) apiBaseUrl = apiBaseUrl.slice(0, -1);
     const apiVersion = (Deno.env.get("SDASHAPI_API_VERSION") ?? "v2").trim().toLowerCase();
-    if (!/^https:\\/\\/[^\\s]+$/i.test(apiBaseUrl) || !/^v[1-4]$/.test(apiVersion)) {
+    if (!apiBaseUrl.startsWith("https://") || !/^v[1-4]$/.test(apiVersion)) {
       return respond({ ok: false, message: "Invalid question-provider endpoint configuration." }, 500);
     }
     if (!supabaseUrl || !serviceKey) {
