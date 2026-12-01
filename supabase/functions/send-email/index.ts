@@ -112,21 +112,65 @@ async function getAllUsers(supabase: SupabaseClient): Promise<User[]> {
 
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+  if (req.method !== "POST") {
+    return new Response(JSON.stringify({ error: "Method not allowed" }), {
+      status: 405,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
 
   try {
     const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY");
-    if (!RESEND_API_KEY) throw new Error("RESEND_API_KEY is not configured");
+    const supabaseUrl = Deno.env.get("SUPABASE_URL");
+    const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
+    const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    if (!RESEND_API_KEY || !supabaseUrl || !anonKey || !supabaseServiceKey) {
+      throw new Error("Email service is not configured");
+    }
 
+    const authorization = req.headers.get("Authorization") || "";
+    const token = authorization.replace(/^Bearer\\s+/i, "");
+    if (!token || token === authorization) {
+      return new Response(JSON.stringify({ error: "Please sign in first" }), {
+        status: 401,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const authClient = createClient(supabaseUrl, anonKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    const { data: authData, error: authError } = await authClient.auth.getUser(token);
+    if (authError || !authData.user) {
+      return new Response(JSON.stringify({ error: "Your session has expired. Please sign in again." }), {
+        status: 401,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const serviceClient = createClient(supabaseUrl, supabaseServiceKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
     const payload = await req.json();
     const { type } = payload;
 
     if (type === "broadcast") {
+      const { data: adminRole, error: roleError } = await serviceClient
+        .from("user_roles")
+        .select("user_id")
+        .eq("user_id", authData.user.id)
+        .eq("role", "admin")
+        .maybeSingle();
+      if (roleError || !adminRole) {
+        return new Response(JSON.stringify({ error: "Only administrators can send email broadcasts." }), {
+          status: 403,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
       const { subject, body: messageBody } = payload;
       if (!subject || !messageBody) throw new Error("Missing subject or body");
 
-      const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-      const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-      const supabase = createClient(supabaseUrl, supabaseServiceKey);
+      const supabase = serviceClient;
 
       const users = await getAllUsers(supabase);
       
@@ -201,6 +245,12 @@ serve(async (req) => {
     // Standard template emails
     const { email, name } = payload;
     if (!type || !email) throw new Error("Missing type or email");
+    if (String(email).trim().toLowerCase() !== String(authData.user.email || "").trim().toLowerCase()) {
+      return new Response(JSON.stringify({ error: "You can only request a template email for your own account." }), {
+        status: 403,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
 
     const templateFn = TEMPLATES[type];
     if (!templateFn) throw new Error(`Unknown email type: ${type}`);
