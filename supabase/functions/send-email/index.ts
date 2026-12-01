@@ -129,7 +129,7 @@ serve(async (req) => {
     }
 
     const authorization = req.headers.get("Authorization") || "";
-    const token = authorization.replace(/^Bearer\\s+/i, "");
+    const token = authorization.replace(/^Bearer\s+/i, "");
     if (!token || token === authorization) {
       return new Response(JSON.stringify({ error: "Please sign in first" }), {
         status: 401,
