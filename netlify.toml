@@ -1,4 +1,4 @@
-﻿[[redirects]]
+[[redirects]]
   from = "/share/:token"
   to = "/.netlify/functions/result-share?token=:token"
   status = 200
