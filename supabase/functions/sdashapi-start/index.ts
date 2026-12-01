@@ -128,12 +128,13 @@ Deno.serve(async (req: Request) => {
       ? Deno.env.get("SDASHAPI_PRODUCTION_BASE_URL")
       : Deno.env.get("SDASHAPI_SANDBOX_BASE_URL");
     let apiBaseUrl = (configuredBaseUrl ?? Deno.env.get("SDASHAPI_BASE_URL") ??
-      (providerEnvironment === "production" ? "https://sdashapi.com" : "https://www.sdashapi.com")).trim();
+      "https://www.sdashapi.com/api").trim();
     while (apiBaseUrl.endsWith("/")) apiBaseUrl = apiBaseUrl.slice(0, -1);
-    const apiVersion = (Deno.env.get("SDASHAPI_API_VERSION") ?? "v2").trim().toLowerCase();
+    const apiVersion = (Deno.env.get("SDASHAPI_API_VERSION") ?? "v4").trim().toLowerCase();
     if (!apiBaseUrl.startsWith("https://") || !/^v[1-4]$/.test(apiVersion)) {
       return respond({ ok: false, message: "Invalid question-provider endpoint configuration." }, 500);
     }
+    const apiRoot = apiBaseUrl.endsWith("/api") ? apiBaseUrl : `${apiBaseUrl}/api`;
     if (!supabaseUrl || !serviceKey) {
       return respond({ ok: false, message: "Server configuration is incomplete." }, 500);
     }
@@ -224,7 +225,7 @@ Deno.serve(async (req: Request) => {
       const questions: NormalizedQuestion[] = [];
 
       for (const subject of subjects) {
-        const url = new URL(`${apiBaseUrl}/api/${apiVersion}/q`);
+        const url = new URL(`${apiRoot}/${apiVersion}/q`);
         url.searchParams.set("subject", subject);
         url.searchParams.set("type", providerType);
         url.searchParams.set("year", String(year));
