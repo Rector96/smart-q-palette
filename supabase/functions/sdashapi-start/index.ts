@@ -11,6 +11,7 @@ type ProviderQuestion = {
   id: number | string;
   question: string;
   passage?: unknown;
+  section?: unknown;
   options?: unknown;
   option?: unknown;
   answer?: unknown;
@@ -73,7 +74,9 @@ function normalizeQuestions(source: unknown[], subject: string): NormalizedQuest
         id: String(q.id),
         subject,
         question: q.question.trim(),
-        passage: typeof q.passage === "string" ? q.passage.trim() || null : null,
+        passage: typeof (q.passage ?? q.section) === "string"
+          ? String(q.passage ?? q.section).trim() || null
+          : null,
         options,
         answer: String(q.answer ?? "").trim().toUpperCase(),
         solution: typeof q.solution === "string" ? q.solution : null,
@@ -114,7 +117,18 @@ Deno.serve(async (req: Request) => {
         console.error("Invalid SUPABASE_SECRET_KEYS configuration.");
       }
     }
-    const accessToken = Deno.env.get("SDASHAPI_ACCESS_TOKEN");
+    const providerEnvironment = (Deno.env.get("SDASHAPI_ENV") ?? "sandbox").trim().toLowerCase();
+    if (providerEnvironment !== "sandbox" && providerEnvironment !== "production") {
+      return respond({ ok: false, message: "Invalid question-provider environment configuration." }, 500);
+    }
+    const accessToken = providerEnvironment === "production"
+      ? Deno.env.get("SDASHAPI_PRODUCTION_ACCESS_TOKEN")
+      : Deno.env.get("SDASHAPI_ACCESS_TOKEN");
+    const apiBaseUrl = (Deno.env.get("SDASHAPI_BASE_URL") ?? "https://www.sdashapi.com").trim().replace(/\\/+$/, "");
+    const apiVersion = (Deno.env.get("SDASHAPI_API_VERSION") ?? "v2").trim().toLowerCase();
+    if (!/^https:\\/\\/[^\\s]+$/i.test(apiBaseUrl) || !/^v[1-4]$/.test(apiVersion)) {
+      return respond({ ok: false, message: "Invalid question-provider endpoint configuration." }, 500);
+    }
     if (!supabaseUrl || !serviceKey) {
       return respond({ ok: false, message: "Server configuration is incomplete." }, 500);
     }
@@ -205,7 +219,7 @@ Deno.serve(async (req: Request) => {
       const questions: NormalizedQuestion[] = [];
 
       for (const subject of subjects) {
-        const url = new URL("https://sdashapi.com/api/v2/q");
+        const url = new URL(`${apiBaseUrl}/api/${apiVersion}/q`);
         url.searchParams.set("subject", subject);
         url.searchParams.set("type", providerType);
         url.searchParams.set("year", String(year));
