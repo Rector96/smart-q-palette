@@ -621,6 +621,16 @@ const Exam = () => {
         : await supabase.functions.invoke("cbt-submit", { body: { session_id: sessionId, answers: submission } });
       submitData = response.data;
       submitError = response.error;
+      // Supabase Functions may place a non-2xx JSON response in error.context
+      // instead of response.data. Read it so an already-completed session can
+      // recover to its saved result after the original response was lost.
+      if (response.error && !submitData && response.error.context instanceof Response) {
+        try {
+          submitData = await response.error.context.clone().json();
+        } catch {
+          // Fall back to the SDK error message when the body is not JSON.
+        }
+      }
     } catch (error) {
       submittingRef.current = false;
       setSubmissionFailed(true);
