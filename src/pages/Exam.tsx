@@ -1142,7 +1142,7 @@ const Exam = () => {
               </div>
             </CardContent>
             <div className="border-t border-slate-100 bg-slate-50 px-3 py-2 text-center text-[10px] text-slate-500">
-              A–D to answer <span className="mx-1 text-slate-300">·</span> ← → to navigate
+              A–E to answer <span className="mx-1 text-slate-300">·</span> ← → to navigate
             </div>
           </Card>
         </aside>
