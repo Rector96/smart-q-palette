@@ -203,14 +203,14 @@ Deno.serve(async (req: Request) => {
     try {
       const providerType = examination === "JAMB" ? "utme" : examination === "NECO" ? "neco" : "wassce";
       const questions: NormalizedQuestion[] = [];
-  
+
       for (const subject of subjects) {
         const url = new URL("https://sdashapi.com/api/v2/q");
         url.searchParams.set("subject", subject);
         url.searchParams.set("type", providerType);
         url.searchParams.set("year", String(year));
         url.searchParams.set("limit", String(allocations[subject]));
-  
+
         let upstream: Response;
         try {
           upstream = await fetch(url, {
@@ -224,7 +224,7 @@ Deno.serve(async (req: Request) => {
             message: "The question provider could not be reached. Please try again.",
           }, 503);
         }
-  
+
         const raw = await upstream.text();
         let result: unknown;
         try {
@@ -232,7 +232,7 @@ Deno.serve(async (req: Request) => {
         } catch {
           return respond({ ok: false, message: "The question provider returned an invalid response." }, 502);
         }
-  
+
         if (!upstream.ok) {
           if (upstream.status === 401) {
             return respond({ ok: false, code: "PROVIDER_TOKEN_INVALID", message: "The provider token is invalid." }, 503);
@@ -249,7 +249,7 @@ Deno.serve(async (req: Request) => {
           console.error("SdashAPI upstream status:", upstream.status);
           return respond({ ok: false, message: "Unable to fetch questions right now." }, 502);
         }
-  
+
         const normalized = normalizeQuestions(getSourceQuestions(result), subject);
         if (normalized.length !== allocations[subject]) {
           return respond({
@@ -261,7 +261,7 @@ Deno.serve(async (req: Request) => {
         }
         questions.push(...normalized);
       }
-  
+
       const responseTemplate = {
         ok: true,
         mode,
@@ -281,13 +281,13 @@ Deno.serve(async (req: Request) => {
           topic: q.topic,
         })),
       };
-  
+
       const { data: responsePayload, error: sessionError } = await admin.rpc(
         "create_idempotent_sdashapi_exam_session",
         {
           p_user_id: userData.user.id,
           p_request_id: reservation.requestId,
-        p_claim_token: reservation.claimToken,
+          p_claim_token: reservation.claimToken,
           p_mode: mode,
           p_examination: examination,
           p_exam_year: year,
@@ -298,7 +298,7 @@ Deno.serve(async (req: Request) => {
           p_response_template: responseTemplate,
         },
       );
-  
+
       if (sessionError || !responsePayload?.sessionId) {
         console.error("SdashAPI atomic session creation failed:", sessionError);
         return respond({
@@ -306,7 +306,7 @@ Deno.serve(async (req: Request) => {
           message: "Questions were fetched, but the exam session could not be saved.",
         }, 500);
       }
-  
+
       examStartCompleted = true;
       return respond(responsePayload);
     } finally {
