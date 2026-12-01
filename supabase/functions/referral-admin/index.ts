@@ -505,7 +505,7 @@ serve(async (req) => {
       }
 
       const { data: withdrawal, error: lookupError } = await serviceClient.from("referral_withdrawals")
-        .select("id,status,reference,paystack_transfer_code,amount")
+        .select("id,user_id,status,reference,paystack_transfer_code,amount")
         .eq("id", withdrawalId).maybeSingle();
       if (lookupError || !withdrawal) return json({ error: "Withdrawal request was not found." }, 404);
       if (withdrawal.status !== "otp" || !withdrawal.paystack_transfer_code) {
