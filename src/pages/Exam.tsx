@@ -75,6 +75,7 @@ const Exam = () => {
   const [instructionsAccepted, setInstructionsAccepted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submissionComplete, setSubmissionComplete] = useState(false);
+  const [submissionFailed, setSubmissionFailed] = useState(false);
   const [showResult, setShowResult] = useState(false);
   const [timeLeft, setTimeLeft] = useState(customDuration);
   const [passageFontSize, setPassageFontSize] = useState(16);
@@ -343,7 +344,7 @@ const Exam = () => {
   }, [sessionId, submitting, submissionComplete]);
 
   useEffect(() => {
-    if (!isTimed || loading || trialBlocked || !sessionId || !deadlineRef.current) return;
+    if (!isTimed || loading || trialBlocked || !sessionId || submitting || submissionFailed || !deadlineRef.current) return;
 
     const updateCountdown = () => {
       const deadline = deadlineRef.current;
@@ -372,7 +373,7 @@ const Exam = () => {
       window.removeEventListener("focus", updateCountdown);
       document.removeEventListener("visibilitychange", updateCountdown);
     };
-  }, [isTimed, loading, trialBlocked, sessionId]);
+  }, [isTimed, loading, trialBlocked, sessionId, submitting, submissionFailed]);
 
   const currentQuestion = hasMultipleSubjects ? displayedQuestions[currentIndex] : questions[currentIndex];
   const activeQuestionIdRef = useRef<string | null>(null);
@@ -588,6 +589,7 @@ const Exam = () => {
   const handleSubmit = async () => {
     if (!user || !sessionId || submittingRef.current) return;
     submittingRef.current = true;
+    setSubmissionFailed(false);
     setShowConfirmSubmit(false);
     setSubmissionComplete(false);
     setSubmitting(true);
@@ -621,6 +623,7 @@ const Exam = () => {
       submitError = response.error;
     } catch (error) {
       submittingRef.current = false;
+      setSubmissionFailed(true);
       setSubmitting(false);
       toast({
         title: "Submission not completed",
@@ -643,6 +646,7 @@ const Exam = () => {
         return;
       }
       submittingRef.current = false;
+      setSubmissionFailed(true);
       setSubmitting(false);
       toast({
         title: "Submission not completed",
