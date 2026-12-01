@@ -20,6 +20,7 @@ const AdminUsers = () => {
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [supportRolesError, setSupportRolesError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const { toast } = useToast();
   const { isAdmin, isSupportAgent } = useAdmin();
@@ -42,8 +43,17 @@ const AdminUsers = () => {
       setUsers(Array.from(unique.values()).sort((a,b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()));
     }
     if (isAdmin) {
-      const { data: roles } = await supabase.from("user_roles").select("user_id").eq("role", "moderator");
-      setSupportIds((roles || []).map((r) => r.user_id));
+      const { data: roles, error: rolesError } = await supabase.from("user_roles").select("user_id").eq("role", "moderator");
+      if (rolesError) {
+        setSupportIds([]);
+        setSupportRolesError("Could not load customer-care roles. Staff role controls are disabled until this is resolved.");
+      } else {
+        setSupportIds((roles || []).map((r) => r.user_id));
+        setSupportRolesError(null);
+      }
+    } else {
+      setSupportIds([]);
+      setSupportRolesError(null);
     }
     setLoading(false);
   };
@@ -134,6 +144,7 @@ const AdminUsers = () => {
         </CardContent></Card>
 
         {loadError && <p className="text-xs text-destructive" role="alert">{loadError}</p>}
+        {supportRolesError && <p className="text-xs text-destructive" role="alert">{supportRolesError}</p>}
         {isSupportAgent && !isAdmin && <div className="rounded-xl border border-primary/20 bg-primary/[0.04] p-3 text-xs text-muted-foreground">Customer-care access is active. To verify a bank transfer and activate paid access, open <Link to="/admin/payments" className="font-semibold text-primary underline">Payments & access</Link>.</div>}
         <div className="space-y-3">
           {loading && <div className="flex items-center justify-center gap-2 py-10 text-xs text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Loading customers…</div>}
@@ -144,14 +155,14 @@ const AdminUsers = () => {
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2"><p className="truncate text-sm font-semibold">{u.full_name || "Unnamed customer"}</p><Badge variant={u.is_subscribed ? "default" : "secondary"}>{u.is_subscribed ? "Paid access" : "Free account"}</Badge>{isSupport && <Badge variant="outline" className="border-primary/30 text-primary"><Headset className="mr-1 h-3 w-3" /> Customer care</Badge>}</div>
                   <p className="mt-1 break-all text-xs text-muted-foreground">{u.email || "No email on profile"}</p>
-                  <p className="mt-1 text-[11px] text-muted-foreground">Joined {new Date(u.created_at).toLocaleDateString()} · Trial uses: {u.trial_count}/2</p>
+                  <p className="mt-1 text-[11px] text-muted-foreground">Joined {new Date(u.created_at).toLocaleDateString()} · Trial uses: {u.trial_count}/3</p>
                 </div>
                 {isAdmin && <div className="flex flex-wrap gap-2">
                   <Button variant={u.is_subscribed ? "outline" : "default"} size="sm" onClick={() => void toggleSubscription(u.user_id, u.is_subscribed)} disabled={busyId === u.user_id}>
                     {u.is_subscribed ? <><UserX className="mr-1.5 h-3.5 w-3.5" /> Remove access</> : <><Crown className="mr-1.5 h-3.5 w-3.5" /> Grant access</>}
                   </Button>
                   <Button variant="outline" size="sm" onClick={() => void resetTrials(u.user_id)} disabled={busyId === u.user_id}><UserCheck className="mr-1.5 h-3.5 w-3.5" /> Reset trials</Button>
-                  <Button variant="outline" size="sm" onClick={() => void toggleSupportRole(u.user_id)} disabled={busyId === u.user_id}><Headset className="mr-1.5 h-3.5 w-3.5" /> {isSupport ? "Remove care role" : "Make care agent"}</Button>
+                  <Button variant="outline" size="sm" onClick={() => void toggleSupportRole(u.user_id)} disabled={busyId === u.user_id || !!supportRolesError}><Headset className="mr-1.5 h-3.5 w-3.5" /> {isSupport ? "Remove care role" : "Make care agent"}</Button>
                   <Button variant="destructive" size="sm" onClick={() => void anonymizeStudent(u)} disabled={busyId === u.user_id || isSupport}>
                     {busyId === u.user_id ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Trash2 className="mr-1.5 h-3.5 w-3.5" />}
                     Anonymize & remove
