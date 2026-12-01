@@ -97,6 +97,29 @@ const verifySignature = async (rawBody: string, req: Request) => {
   return constantTimeEqual(expected, legacyHeader);
 };
 
+
+// Paystack may add processing fees to the customer's total. Validate the
+// original order amount separately from the gross amount paid.
+const getVerifiedOrderAmountKobo = (
+  transaction: Record<string, unknown>,
+  expectedAmount: number,
+): number | null => {
+  const paidAmount = Number(transaction.amount);
+  const requestedAmount = transaction.requested_amount == null
+    ? paidAmount
+    : Number(transaction.requested_amount);
+
+  if (
+    !Number.isSafeInteger(expectedAmount) || expectedAmount <= 0 ||
+    !Number.isSafeInteger(paidAmount) || paidAmount < expectedAmount ||
+    !Number.isSafeInteger(requestedAmount) || requestedAmount !== expectedAmount
+  ) {
+    return null;
+  }
+
+  return requestedAmount;
+};
+
 serve(async (req) => {
   if (req.method !== "POST") {
     return json({ error: "Method not allowed" }, 405);
@@ -479,11 +502,13 @@ serve(async (req) => {
     }
 
     const expectedAmount = Math.round(Number(payment.amount) * 100);
-    const webhookPaidAmount = Number(transaction.amount);
+    const verifiedOrderAmount = getVerifiedOrderAmountKobo(
+      transaction as Record<string, unknown>,
+      expectedAmount,
+    );
 
     if (
-      !Number.isSafeInteger(webhookPaidAmount) ||
-      webhookPaidAmount !== expectedAmount ||
+      verifiedOrderAmount === null ||
       payment.currency !== "NGN" ||
       (
         transaction.metadata?.user_id &&
@@ -491,7 +516,7 @@ serve(async (req) => {
       )
     ) {
       console.error(
-        "Webhook amount, currency or owner mismatch:",
+        "Webhook requested amount, currency or owner mismatch:",
         reference,
       );
       return json({
@@ -511,7 +536,7 @@ serve(async (req) => {
         "confirm_paystack_payment",
         {
           p_reference: reference,
-          p_amount_kobo: webhookPaidAmount,
+          p_amount_kobo: verifiedOrderAmount,
           p_currency: transaction.currency,
         },
       );
