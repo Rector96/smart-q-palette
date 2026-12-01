@@ -798,7 +798,7 @@ const Exam = () => {
           </div>
 
           <p className="mt-5 text-xs text-slate-400">
-            Tip: Use keys A–D to answer faster and N/P to move between questions.
+            Tip: Use keys A–E to answer faster and the left/right arrow keys to move between questions.
           </p>
         </section>
       </div>
