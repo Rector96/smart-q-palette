@@ -68,3 +68,32 @@ export async function completeExamStart(
   }
   return data.response as Record<string, unknown>;
 }
+
+
+export async function failExamStartReservation(
+  admin: SupabaseClient,
+  userId: string,
+  provider: "local" | "sdashapi",
+  requestId: string,
+  claimToken: string,
+  reason: string,
+) {
+  const { error } = await admin
+    .from("exam_start_requests")
+    .update({
+      status: "failed",
+      lease_expires_at: new Date().toISOString(),
+      last_error: reason.slice(0, 500),
+      updated_at: new Date().toISOString(),
+    })
+    .eq("user_id", userId)
+    .eq("provider", provider)
+    .eq("request_id", requestId)
+    .eq("claim_token", claimToken)
+    .eq("status", "preparing");
+
+  if (error) {
+    console.error("Could not release failed exam-start reservation:", error);
+  }
+  return { error };
+}
