@@ -39,6 +39,8 @@ const AdminPayments = () => {
     if (error) {
       toast({ title: "Could not load payments", description: error.message, variant: "destructive" });
       setPayments([]);
+      setCustomerLabels({});
+      setCustomerLabelsError(null);
     } else {
       const rows = (data || []) as Payment[];
       setPayments(rows);
@@ -69,7 +71,7 @@ const AdminPayments = () => {
     let active = true;
     const runSearch = async () => {
       const term = customerSearch.trim();
-      if (term.length < 3) { setCustomers([]); return; }
+      if (term.length < 3) { setCustomers([]); setCustomerSearchError(null); setSearching(false); return; }
       setSearching(true);
       const [byEmail, byName] = await Promise.all([
         supabase.from("profiles").select("user_id, full_name, email, is_subscribed").ilike("email", "%" + term + "%").limit(6),
