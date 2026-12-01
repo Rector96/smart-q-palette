@@ -18,7 +18,7 @@ Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return respond({ ok: false, message: "Method not allowed." }, 405);
 
   try {
-    const token = req.headers.get("Authorization")?.replace(/^Bearer\s+/i, "").trim();
+    const token = req.headers.get("Authorization")?.replace(/^Bearer\\s+/i, "").trim();
     if (!token) return respond({ ok: false, message: "Sign in to continue." }, 401);
 
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
@@ -43,13 +43,12 @@ Deno.serve(async (req: Request) => {
     }
 
     const accessToken = Deno.env.get("SDASHAPI_ACCESS_TOKEN");
-    // Until the paid provider plan is activated, retain the local test catalog.
     if (!accessToken) return respond({ ok: true, active: false });
 
     const headers = { AccessToken: accessToken, Accept: "application/json" };
     const endpoints = ["subjects", "exams", "years"];
     const responses = await Promise.all(endpoints.map(async (endpoint) => {
-      const response = await fetch(`https://sdashapi.com/api/v1/${endpoint}`, {
+      const response = await fetch(`https://www.sdashapi.com/api/v1/${endpoint}`, {
         headers,
         signal: AbortSignal.timeout(15000),
       });
