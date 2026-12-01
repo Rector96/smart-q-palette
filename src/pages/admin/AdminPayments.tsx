@@ -29,6 +29,8 @@ const AdminPayments = () => {
   const [searching, setSearching] = useState(false);
   const [saving, setSaving] = useState(false);
   const [customerLabels, setCustomerLabels] = useState<Record<string, string>>({});
+  const [customerLabelsError, setCustomerLabelsError] = useState<string | null>(null);
+  const [customerSearchError, setCustomerSearchError] = useState<string | null>(null);
   const { toast } = useToast();
 
   const fetchPayments = async () => {
@@ -42,10 +44,20 @@ const AdminPayments = () => {
       setPayments(rows);
       const ids = Array.from(new Set(rows.map((p) => p.user_id)));
       if (ids.length) {
-        const { data: profiles } = await supabase.from("profiles").select("user_id, full_name, email").in("user_id", ids);
-        const labels: Record<string, string> = {};
-        (profiles || []).forEach((p) => { labels[p.user_id] = p.full_name || p.email || "Customer"; });
-        setCustomerLabels(labels);
+        const { data: profiles, error: profilesError } = await supabase.from("profiles").select("user_id, full_name, email").in("user_id", ids);
+        if (profilesError) {
+          setCustomerLabels({});
+          setCustomerLabelsError("Customer names could not be loaded. Payment records are shown with fallback labels.");
+          toast({ title: "Could not load customer names", description: profilesError.message, variant: "destructive" });
+        } else {
+          const labels: Record<string, string> = {};
+          (profiles || []).forEach((p) => { labels[p.user_id] = p.full_name || p.email || "Customer"; });
+          setCustomerLabels(labels);
+          setCustomerLabelsError(null);
+        }
+      } else {
+        setCustomerLabels({});
+        setCustomerLabelsError(null);
       }
     }
     setLoading(false);
@@ -64,9 +76,17 @@ const AdminPayments = () => {
         supabase.from("profiles").select("user_id, full_name, email, is_subscribed").ilike("full_name", "%" + term + "%").limit(6),
       ]);
       if (active) {
-        const unique = new Map<string, Customer>();
-        [...(byEmail.data || []), ...(byName.data || [])].forEach((p) => unique.set(p.user_id, p as Customer));
-        setCustomers(Array.from(unique.values()).slice(0, 8));
+        const searchError = byEmail.error || byName.error;
+        if (searchError) {
+          setCustomers([]);
+          setCustomerSearchError("Customer search failed. Check your access and try again.");
+          toast({ title: "Could not search customers", description: searchError.message, variant: "destructive" });
+        } else {
+          const unique = new Map<string, Customer>();
+          [...(byEmail.data || []), ...(byName.data || [])].forEach((p) => unique.set(p.user_id, p as Customer));
+          setCustomers(Array.from(unique.values()).slice(0, 8));
+          setCustomerSearchError(null);
+        }
         setSearching(false);
       }
     };
@@ -137,6 +157,7 @@ const AdminPayments = () => {
                   <label className="text-xs font-semibold">Find customer</label>
                   <div className="relative"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" /><Input value={customerSearch} onChange={(e) => { setCustomerSearch(e.target.value); setSelected(null); }} placeholder="Search by email or full name" className="pl-9" /></div>
                   {searching && <p className="text-xs text-muted-foreground">Searching customers…</p>}
+                  {customerSearchError && <p className="text-xs text-destructive" role="alert">{customerSearchError}</p>}
                   {customers.length > 0 && !selected && (
                     <div className="max-h-48 overflow-y-auto rounded-xl border bg-background">
                       {customers.map((customer) => <button type="button" key={customer.user_id} onClick={() => { setSelected(customer); setCustomerSearch(customer.email || customer.full_name || "Customer"); setCustomers([]); }} className="flex w-full items-center justify-between gap-3 border-b px-3 py-2.5 text-left last:border-0 hover:bg-muted/60">
@@ -171,6 +192,7 @@ const AdminPayments = () => {
                 <Table>
                   <TableHeader><TableRow><TableHead>Customer</TableHead><TableHead>Reference</TableHead><TableHead>Amount</TableHead><TableHead>Method</TableHead><TableHead>Status</TableHead><TableHead>Date</TableHead></TableRow></TableHeader>
                   <TableBody>
+                    {customerLabelsError && <TableRow><TableCell colSpan={6} className="text-xs text-destructive">{customerLabelsError}</TableCell></TableRow>}
                     {payments.map((p) => <TableRow key={p.id}>
                       <TableCell className="min-w-[140px] text-xs font-medium">{customerLabels[p.user_id] || "Customer"}</TableCell>
                       <TableCell className="max-w-[180px] truncate font-mono text-[11px]">{p.reference || "—"}</TableCell>
