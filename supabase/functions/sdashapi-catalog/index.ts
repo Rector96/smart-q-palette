@@ -42,8 +42,22 @@ Deno.serve(async (req: Request) => {
       return respond({ ok: false, message: "Your session is invalid. Please sign in again." }, 401);
     }
 
-    const accessToken = Deno.env.get("SDASHAPI_ACCESS_TOKEN");
-    if (!accessToken) return respond({ ok: true, active: false });
+    const providerEnvironment = (Deno.env.get("SDASHAPI_ENV") ?? "sandbox").trim().toLowerCase();
+    if (providerEnvironment !== "sandbox" && providerEnvironment !== "production") {
+      return respond({ ok: false, message: "Invalid question-provider environment configuration." }, 500);
+    }
+    const accessToken = providerEnvironment === "production"
+      ? Deno.env.get("SDASHAPI_PRODUCTION_ACCESS_TOKEN")
+      : Deno.env.get("SDASHAPI_ACCESS_TOKEN");
+    if (!accessToken) {
+      return respond({
+        ok: false,
+        active: false,
+        message: providerEnvironment === "production"
+          ? "The production SdashAPI access token is not configured."
+          : "The sandbox SdashAPI access token is not configured as SDASHAPI_ACCESS_TOKEN.",
+      }, 503);
+    }
 
     const headers = { AccessToken: accessToken, Accept: "application/json" };
     const endpoints = ["subjects", "exams", "years"];
