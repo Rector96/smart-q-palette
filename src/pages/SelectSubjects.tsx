@@ -294,6 +294,24 @@ const SelectSubjects = () => {
                     <p className="text-[11px] text-muted-foreground">{examination} · {selectedYear} · {selected.length}/{maxSubjects} selected</p>
                   </div>
                 </div>
+                {isMock && (
+                  <div
+                    role="status"
+                    aria-live="polite"
+                    className={cn(
+                      "mb-3 rounded-lg border px-3 py-2.5 text-sm",
+                      selected.length === 4
+                        ? "border-primary/30 bg-primary/5 text-foreground"
+                        : "border-destructive/30 bg-destructive/5 text-foreground",
+                    )}
+                  >
+                    {availableSubjects.length < 4
+                      ? `Mock Exam requires exactly 4 subjects, but only ${availableSubjects.length} subject${availableSubjects.length === 1 ? "" : "s"} are available for ${examination} ${selectedYear}. Choose another examination or year with at least 4 available subjects.`
+                      : selected.length === 4
+                        ? "You have selected all 4 required subjects. You can start your Mock Exam."
+                        : `Mock Exam requires exactly 4 subjects. You have selected ${selected.length} of 4. Select ${4 - selected.length} more subject${4 - selected.length === 1 ? "" : "s"} to continue.`}
+                  </div>
+                )}
                 {availableSubjects.length === 0 ? (
                   <Card className="border-dashed border-border/70"><CardContent className="p-5 text-center">
                     <BookOpen className="h-7 w-7 mx-auto mb-2 text-muted-foreground" />
