@@ -131,13 +131,13 @@ if (insertError || !payment) {
 }
 
    const allowedOrigins = new Set([
-  "https://rockcraft.netlify.app",
+  "https://weblinescbts.netlify.app",
 ]);
 
 const origin = req.headers.get("origin");
 const callbackUrl = origin && allowedOrigins.has(origin)
   ? `${origin}/dashboard?payment=verify`
-  : "https://rockcraft.netlify.app/dashboard?payment=verify";
+  : "https://weblinescbts.netlify.app/dashboard?payment=verify";
   let paystackRes: Response;
 
 try {
