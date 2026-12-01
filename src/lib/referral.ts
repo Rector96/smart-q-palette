@@ -1,4 +1,4 @@
-const REFERRAL_STORAGE_KEY = "rockcbt_referral_attribution";
+﻿const REFERRAL_STORAGE_KEY = "rockcbt_referral_attribution";
 const REFERRAL_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const REFERRAL_CODE_PATTERN = /^[A-Z0-9]{4,20}$/;
 
@@ -31,6 +31,24 @@ export function captureReferralFromSearch(
   return attribution;
 }
 
+
+export function captureReferralFromPath(
+  value: string | undefined,
+  storage: Pick<Storage, "setItem"> = window.localStorage,
+  now = Date.now(),
+): ReferralAttribution | null {
+  const code = normalizeReferralCode(value);
+  if (!code) return null;
+
+  const attribution: ReferralAttribution = {
+    code,
+    source: "link",
+    expiresAt: now + REFERRAL_TTL_MS,
+  };
+
+  storage.setItem(REFERRAL_STORAGE_KEY, JSON.stringify(attribution));
+  return attribution;
+}
 export function getSavedReferralAttribution(
   storage: Pick<Storage, "getItem"> & Partial<Pick<Storage, "removeItem">> = window.localStorage,
   now = Date.now(),
@@ -78,6 +96,6 @@ export function getFirstName(value: string): string {
   return value
     .trim()
     .split(/\s+/)[0]
-    ?.replace(/[^A-Za-zÀ-ÖØ-öø-ÿ'-]/g, "")
+    ?.replace(/[^\p{L}\p{M}'-]/gu, "")
     .slice(0, 32) || "";
 }
