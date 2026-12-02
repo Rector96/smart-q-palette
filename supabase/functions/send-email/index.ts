@@ -294,7 +294,8 @@ serve(async (req) => {
       const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (character) => ({
         "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
       })[character] || character);
-      const safeSubject = escapeHtml(subject.trim().slice(0, 160));
+      const rawSubject = subject.trim().slice(0, 160);
+      const safeSubject = escapeHtml(rawSubject);
       const htmlBody = messageBody.split("\n").map((line: string) =>
         line.trim() ? `<p style="color:#555;font-size:14px;line-height:1.7;margin:0 0 8px;">${escapeHtml(line.slice(0, 4000))}</p>` : "<br/>"
       ).join("");
@@ -316,7 +317,7 @@ serve(async (req) => {
               body: JSON.stringify({
                 from: `ROCKCBT <noreply@rockcbt.com>`,
                 to: [email],
-                subject: safeSubject,
+                subject: rawSubject,
                 html,
               }),
             });
