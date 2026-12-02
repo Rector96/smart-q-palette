@@ -9,7 +9,7 @@ const corsHeaders = {
 const BRAND = {
   name: "ROCKCBT",
   url: "https://rockcbt.com",
-  email: "noreply@rockcbt.com",
+  email: "rockwavedigital@gmail.com",
   color: "#7521e8",
   logo: "https://rockcbt.com/logo.png",
 };
@@ -330,7 +330,7 @@ serve(async (req) => {
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { Authorization: `Bearer ${RESEND_API_KEY}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from: `ROCKCBT <no-reply@weblines.org>`, to: [email], subject, html }),
+      body: JSON.stringify({ from: `ROCKCBT <noreply@rockcbt.com>`, to: [email], subject, html }),
     });
 
     const data = await res.json();
