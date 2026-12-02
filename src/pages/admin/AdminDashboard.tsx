@@ -13,7 +13,7 @@ const AdminDashboard = () => {
   const { signOut } = useAuth();
   const { isAdmin, isSupportAgent } = useAdmin();
   const navigate = useNavigate();
-  const [stats, setStats] = useState({ totalUsers: 0, paidUsers: 0, revenue: 0, totalSessions: 0, completedSessions: 0, todaySignups: 0, todaySessions: 0, totalQuestions: 0 });
+  const [stats, setStats] = useState({ totalUsers: 0, paidUsers: 0, revenue: 0, refunds: 0, totalSessions: 0, completedSessions: 0, todaySignups: 0, todaySessions: 0, totalQuestions: 0 });
   const [loading, setLoading] = useState(true);
   const [statsError, setStatsError] = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -29,12 +29,12 @@ const AdminDashboard = () => {
       const results = await Promise.all([
         supabase.from("profiles").select("*", { count: "exact", head: true }).is("anonymized_at", null),
         supabase.from("profiles").select("*", { count: "exact", head: true }).is("anonymized_at", null).eq("is_subscribed", true),
-        supabase.from("payments").select("amount").eq("status", "success"),
+        supabase.from("payments").select("amount, refunded_amount_kobo").in("status", ["success", "refunded"]),
         supabase.from("exam_sessions").select("*", { count: "exact", head: true }),
         supabase.from("exam_sessions").select("*", { count: "exact", head: true }).eq("completed", true),
         supabase.from("profiles").select("*", { count: "exact", head: true }).is("anonymized_at", null).gte("created_at", todayIso),
         supabase.from("exam_sessions").select("*", { count: "exact", head: true }).gte("started_at", todayIso),
-        supabase.from("questions").select("*", { count: "exact", head: true }),
+        supabase.from("questions").select("*", { count: "exact", head: true }).eq("is_published", true),
       ]);
       const failed = results.find((result) => result.error);
       if (failed?.error) throw failed.error;
@@ -48,12 +48,14 @@ const AdminDashboard = () => {
         { count: todaySessions },
         { count: totalQuestions },
       ] = results;
-      const revenue = payments?.reduce((sum, payment) => sum + Number(payment.amount || 0), 0) || 0;
+      const refunds = payments?.reduce((sum, payment) => sum + Number(payment.refunded_amount_kobo || 0) / 100, 0) || 0;
+      const revenue = payments?.reduce((sum, payment) => sum + Number(payment.amount || 0) - Number(payment.refunded_amount_kobo || 0) / 100, 0) || 0;
       if (active) {
         setStats({
           totalUsers: totalUsers || 0,
           paidUsers: paidUsers || 0,
           revenue,
+          refunds,
           totalSessions: totalSessions || 0,
           completedSessions: completedSessions || 0,
           todaySignups: todaySignups || 0,
@@ -77,8 +79,9 @@ const AdminDashboard = () => {
   const metrics = [
     { icon: Users, label: "Total customers", value: stats.totalUsers.toLocaleString(), hint: "Registered accounts", to: "/admin/users", tone: "text-primary bg-primary/10" },
     { icon: CreditCard, label: "Paid customers", value: stats.paidUsers.toLocaleString(), hint: "Active access", to: "/admin/users", tone: "text-emerald-600 bg-emerald-500/10" },
-    { icon: BarChart3, label: "Payments received", value: "₦" + stats.revenue.toLocaleString(), hint: "Successful payments", to: "/admin/payments", tone: "text-amber-600 bg-amber-500/10" },
-    { icon: BookOpen, label: "Question bank", value: stats.totalQuestions.toLocaleString(), hint: "Available questions", to: "/admin/content", tone: "text-violet-600 bg-violet-500/10" },
+    { icon: BarChart3, label: "Net payments", value: "₦" + stats.revenue.toLocaleString(), hint: "Successful payments after refunds", to: "/admin/payments", tone: "text-amber-600 bg-amber-500/10" },
+    { icon: Banknote, label: "Refunds issued", value: "₦" + stats.refunds.toLocaleString(), hint: "Recorded Paystack refunds", to: "/admin/payments", tone: "text-orange-600 bg-orange-500/10" },
+    { icon: BookOpen, label: "Available questions", value: stats.totalQuestions.toLocaleString(), hint: "Published questions", to: "/admin/content", tone: "text-violet-600 bg-violet-500/10" },
     { icon: Users, label: "New today", value: stats.todaySignups.toLocaleString(), hint: "Student registrations today", to: "/admin/users", tone: "text-sky-600 bg-sky-500/10" },
     { icon: BarChart3, label: "Exams today", value: stats.todaySessions.toLocaleString(), hint: "Exam sessions started today", to: "/admin/users", tone: "text-indigo-600 bg-indigo-500/10" },
     { icon: BookOpen, label: "Completed exams", value: stats.completedSessions.toLocaleString(), hint: "Successfully completed sessions", to: "/admin/users", tone: "text-teal-600 bg-teal-500/10" },
