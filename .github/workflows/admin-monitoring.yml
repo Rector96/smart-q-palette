@@ -10,6 +10,13 @@ on:
       - "supabase/functions/admin-anonymize-student/**"
       - "supabase/migrations/*admin_student_anonymization*"
       - ".github/workflows/admin-monitoring.yml"
+      - "supabase/config.toml"
+      - "supabase/migrations/*financial_email_outbox*"
+      - "supabase/functions/financial-email-dispatch/**"
+      - "supabase/functions/_shared/dispatch-financial-emails.ts"
+      - "supabase/functions/paystack-webhook/**"
+      - "supabase/functions/paystack-verify/**"
+      - "supabase/functions/referral-withdraw/**"
   push:
     branches: ["feature/admin-monitoring-clean"]
 
