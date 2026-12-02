@@ -142,7 +142,11 @@ const Referral = () => {
       const result = await shareTransactionReceipt({ brand: "ROCKCBT", ...receipt, logoSrc: logoImg });
       if (result === "downloaded") toast({ title: "Receipt image ready", description: "Your ROCKCBT receipt was downloaded. You can now attach it to any social app." });
     } catch (error) {
-      if ((error as Error).name !== "AbortError") toast({ title: "Could not share receipt", description: (error as Error).message || "Please try again.", variant: "destructive" });
+      if ((error as Error).name !== "AbortError") toast({
+        title: "We couldn't prepare your receipt",
+        description: "Please try again. If the problem continues, contact ROCKCBT support.",
+        variant: "destructive",
+      });
     }
   };
 
@@ -181,8 +185,8 @@ const Referral = () => {
     setBankBusy(false);
     if (error || !data?.saved) {
       toast({
-        title: "Test bank setup failed",
-        description: data?.error || error?.message || "Please try again.",
+        title: "We couldn't add this bank account",
+        description: "Please check the bank details and try again. If the problem continues, contact ROCKCBT support.",
         variant: "destructive",
       });
       return;
