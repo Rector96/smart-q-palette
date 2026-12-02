@@ -163,7 +163,7 @@ serve(async (req) => {
     }
     if (normalizeName(accountName) !== normalizeName(registeredName)) {
       return json({
-        error: `The bank account name ( ${accountName} ) does not match your ROCKCBT signup name ( ${registeredName} ). For security, use a bank account registered in your name.`,
+        error: "The bank account name does not match the name on your ROCKCBT profile. Please use an account registered in your name.",
       }, action === "resolve_account" ? 200 : 422);
     }
 
@@ -214,7 +214,7 @@ serve(async (req) => {
     // FunctionsHttpError, which can hide the useful response body in the UI.
     if (requestedAction === "resolve_account") {
       console.warn("Referral bank account resolution was rejected:", message);
-      return json({ verified: false, error: message });
+      return json({ verified: false, error: "We couldn't verify this bank account right now. Please check the details and try again." });
     }
     console.error("Referral bank operation failed:", message);
     return json({ error: message }, 502);
