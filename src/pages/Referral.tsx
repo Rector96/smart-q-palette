@@ -158,22 +158,13 @@ const Referral = () => {
     });
     setBankBusy(false);
     if (error || !data?.verified) {
-      // Supabase may place a non-2xx Edge Function response body on error.context
-      // instead of returning it as data. Read that body so the user sees the
-      // actual safe validation message (e.g. Paystack or registered-name error).
-      let serverMessage = data?.error as string | undefined;
-      const responseContext = error && "context" in error && error.context instanceof Response ? error.context : null;
-      if (!serverMessage && responseContext && typeof responseContext.clone === "function") {
-        try {
-          const responseBody = await responseContext.clone().json();
-          serverMessage = responseBody?.error || responseBody?.message;
-        } catch {
-          // Fall back to the SDK error message if the response is not JSON.
-        }
-      }
+      const reason = String(data?.error || "");
+      const isNameMismatch = /does not match|name mismatch|registered name/i.test(reason);
       toast({
-        title: "Account verification failed",
-        description: serverMessage || error?.message || "Please check the bank details and try again.",
+        title: isNameMismatch ? "This account name doesn't match" : "We couldn't verify this account",
+        description: isNameMismatch
+          ? "Please use a bank account registered in the same name as your ROCKCBT profile. If you need help, contact our support team."
+          : "Please check the bank and 10-digit account number, then try again. If the problem continues, contact support.",
         variant: "destructive",
       });
       return;
@@ -211,7 +202,11 @@ const Referral = () => {
     });
     setBankBusy(false);
     if (error || !data?.saved) {
-      toast({ title: "Could not save bank account", description: data?.error || error?.message || "Please try again.", variant: "destructive" });
+      toast({
+        title: "We couldn't save this bank account",
+        description: "Please check the account details and try again. If the problem continues, contact ROCKCBT support.",
+        variant: "destructive",
+      });
       return;
     }
     setAccountNumber("");
@@ -228,8 +223,8 @@ const Referral = () => {
     const amount = Number(withdrawAmount);
     if (withdrawalsBlocked) {
       toast({
-        title: "Withdrawals temporarily restricted",
-        description: profile?.withdrawals_block_reason || "Please contact ROCKCBT support for assistance.",
+        title: "Your withdrawals are temporarily on hold",
+        description: "Please contact ROCKCBT support for help with your referral wallet.",
         variant: "destructive",
       });
       return;
@@ -247,8 +242,30 @@ const Referral = () => {
       body: { amount, bank_account_id: withdrawBankId },
     });
     setWithdrawBusy(false);
+    if (data?.pending_reconciliation) {
+      toast({
+        title: "Your withdrawal is being checked",
+        description: "Your request has been received, but the transfer is not yet confirmed. Please don't submit another request. Check your withdrawal history or contact support.",
+        variant: "default",
+      });
+      await loadReferralData();
+      return;
+    }
     if (error || !data?.accepted) {
-      toast({ title: "Withdrawal not submitted", description: data?.error || error?.message || "Please try again.", variant: "destructive" });
+      const message = String(data?.error || "");
+      const friendlyMessage = /insufficient|balance/i.test(message)
+        ? "Your available referral balance may have changed. Refresh your wallet and try again."
+        : /verified bank|bank account/i.test(message)
+        ? "Please choose a verified bank account in your name."
+        : /restricted|blocked/i.test(message)
+        ? "Withdrawals are temporarily on hold. Please contact ROCKCBT support."
+        : "We couldn't submit your withdrawal. Please check your details and try again. If the problem continues, contact support.";
+      toast({
+        title: "We couldn't submit your withdrawal",
+        description: friendlyMessage,
+        variant: "destructive",
+      });
+      await loadReferralData();
       return;
     }
     const selectedBank = bankAccounts.find((account) => account.id === withdrawBankId);
@@ -434,8 +451,7 @@ const Referral = () => {
                       Withdrawals temporarily restricted
                     </p>
                     <p className="mt-1 text-xs text-muted-foreground">
-                      {profile?.withdrawals_block_reason ||
-                        "Your referral wallet is temporarily restricted. Please contact ROCKCBT support for assistance."}
+                      Your referral withdrawals are temporarily on hold. Please contact ROCKCBT support so we can help you.
                     </p>
                   </div>
                 )}
