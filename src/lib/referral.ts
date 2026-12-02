@@ -99,3 +99,22 @@ export function getFirstName(value: string): string {
     ?.replace(/[^\p{L}\p{M}'-]/gu, "")
     .slice(0, 32) || "";
 }
+
+
+export function saveReferralAttribution(
+  value: string,
+  source: "link" | "typed",
+  storage: Pick<Storage, "setItem"> = window.localStorage,
+  now = Date.now(),
+): ReferralAttribution | null {
+  const code = normalizeReferralCode(value);
+  if (!code) return null;
+
+  const attribution: ReferralAttribution = {
+    code,
+    source,
+    expiresAt: now + REFERRAL_TTL_MS,
+  };
+  storage.setItem(REFERRAL_STORAGE_KEY, JSON.stringify(attribution));
+  return attribution;
+}

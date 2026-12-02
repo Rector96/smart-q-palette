@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { supabase } from "@/integrations/supabase/client";
-import { clearSavedReferralAttribution, getSavedReferralAttribution, normalizeReferralCode } from "@/lib/referral";
+import { clearSavedReferralAttribution, getSavedReferralAttribution, normalizeReferralCode, saveReferralAttribution } from "@/lib/referral";
 import "./Auth.css";
 
 const Auth = () => {
@@ -96,11 +96,22 @@ const Auth = () => {
   };
 
   const handleGoogleSignIn = async () => {
+    // Keep a typed signup code locally while Google redirects away and back.
+    // The authenticated server RPC applies it only to a newly-created Google account.
+    const typedCode = normalizeReferralCode(referralCode);
+    if (mode === "signup" && typedCode) {
+      const source = typedCode === initialReferral?.code ? initialReferral.source : "typed";
+      saveReferralAttribution(typedCode, source);
+    }
+
     setLoading(true);
     try {
       const { error } = await supabase.auth.signInWithOAuth({
         provider: "google",
-        options: { redirectTo: `${window.location.origin}${getPostAuthRedirect()}` },
+        options: {
+          redirectTo: `${window.location.origin}${getPostAuthRedirect()}`,
+          queryParams: { prompt: "select_account" },
+        },
       });
 
       if (error) {
