@@ -35,6 +35,7 @@ const Auth = () => {
   const [referralCode, setReferralCode] = useState(initialReferral?.code || "");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
   const { signIn, signUp } = useAuth();
   const { toast } = useToast();
   const navigate = useNavigate();
@@ -104,7 +105,7 @@ const Auth = () => {
       saveReferralAttribution(typedCode, source);
     }
 
-    setLoading(true);
+    setGoogleLoading(true);
     try {
       const { error } = await supabase.auth.signInWithOAuth({
         provider: "google",
@@ -124,7 +125,7 @@ const Auth = () => {
         variant: "destructive",
       });
     } finally {
-      setLoading(false);
+      setGoogleLoading(false);
     }
   };
 
@@ -253,7 +254,7 @@ const Auth = () => {
                   </div>
                 )}
 
-                <Button type="submit" className="auth-submit app-tap mt-1 h-11 w-full rounded-full bg-gradient-to-r from-[#7521e8] to-[#8a20f5] text-sm font-bold text-white shadow-[0_8px_20px_rgba(123,32,248,0.22)] hover:brightness-105" disabled={loading}>
+                <Button type="submit" className="auth-submit app-tap mt-1 h-11 w-full rounded-full bg-gradient-to-r from-[#7521e8] to-[#8a20f5] text-sm font-bold text-white shadow-[0_8px_20px_rgba(123,32,248,0.22)] hover:brightness-105" disabled={loading || googleLoading}>
                   {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
                   {mode === "login" ? "Log in" : mode === "signup" ? "Create account" : "Send reset link"}
                   {!loading && <ArrowRight className="ml-1 h-4 w-4" />}
@@ -270,10 +271,10 @@ const Auth = () => {
                   <button
                     type="button"
                     onClick={handleGoogleSignIn}
-                    disabled={loading}
+                    disabled={loading || googleLoading}
                     className="auth-google mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-full border border-[#dedee8] bg-white text-sm font-semibold text-[#293247] shadow-[0_1px_2px_rgba(28,36,64,0.03)] transition-colors hover:bg-[#f8f7fc] disabled:cursor-not-allowed disabled:opacity-60"
                   >
-                    {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : (
+                    {googleLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : (
                       <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5">
                         <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.55-.2-2.27H12v4.3h6.48c-.28 1.4-1.1 2.59-2.32 3.39v2.77h3.76c2.2-2.03 3.57-5.02 3.57-8.19z" />
                         <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.94l-3.76-2.77c-1.04.7-2.37 1.11-4.17 1.11-3.2 0-5.91-2.16-6.88-5.07H1.24v2.84A12 12 0 0 0 12 24z" />
