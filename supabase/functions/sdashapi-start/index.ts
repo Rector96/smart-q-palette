@@ -114,14 +114,23 @@ Deno.serve(async (req: Request) => {
         console.error("Invalid SUPABASE_SECRET_KEYS configuration.");
       }
     }
-    const accessToken = Deno.env.get("SDASHAPI_ACCESS_TOKEN");
+    const providerEnvironment = (Deno.env.get("SDASHAPI_ENV") ?? "sandbox").trim().toLowerCase();
+    if (providerEnvironment !== "sandbox" && providerEnvironment !== "production") {
+      return respond({ ok: false, message: "Invalid question-provider environment configuration." }, 500);
+    }
+    const accessToken = providerEnvironment === "production"
+      ? Deno.env.get("SDASHAPI_PRODUCTION_ACCESS_TOKEN")
+      : Deno.env.get("SDASHAPI_ACCESS_TOKEN");
     if (!supabaseUrl || !serviceKey) {
       return respond({ ok: false, message: "Server configuration is incomplete." }, 500);
     }
     if (!accessToken) {
       return respond({
-        ok: false, code: "PROVIDER_TOKEN_MISSING",
-        message: "The question provider is temporarily unavailable.",
+        ok: false,
+        code: providerEnvironment === "production" ? "PRODUCTION_PROVIDER_TOKEN_MISSING" : "PROVIDER_TOKEN_MISSING",
+        message: providerEnvironment === "production"
+          ? "The production question-provider token is not configured."
+          : "The sandbox question-provider token is not configured.",
       }, 503);
     }
 
