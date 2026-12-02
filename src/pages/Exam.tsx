@@ -655,34 +655,7 @@ const Exam = () => {
     if (startRequestStorageKeyRef.current) localStorage.removeItem(startRequestStorageKeyRef.current);
         if (draftStorageKeyRef.current) localStorage.removeItem(draftStorageKeyRef.current);
 
-    // Send the first-exam email in the background so it cannot block results.
-    void (async () => {
-      try {
-        const { count, error: countError } = await supabase
-          .from("exam_sessions")
-          .select("id", { count: "exact", head: true })
-          .eq("user_id", user.id)
-          .eq("completed", true);
-
-        if (countError || count !== 1) return;
-
-        const { data: prof } = await supabase
-          .from("profiles")
-          .select("full_name")
-          .eq("user_id", user.id)
-          .single();
-
-        await supabase.functions.invoke("send-email", {
-          body: {
-            type: "first_cbt",
-            email: user.email,
-            name: prof?.full_name || "Student",
-          },
-        });
-      } catch (error) {
-        console.error("Could not send first-exam email:", error);
-      }
-    })();
+    // Keep post-exam navigation independent of optional email delivery.
     await new Promise(r => setTimeout(r, 2000));
     await import("./Results");
     navigate(`/results/${sessionId}`, { state: { showSubmissionOverlay: true } });
