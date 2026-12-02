@@ -108,7 +108,10 @@ const Auth = () => {
     try {
       const { error } = await supabase.auth.signInWithOAuth({
         provider: "google",
-        options: { redirectTo: `${window.location.origin}${getPostAuthRedirect()}` },
+        options: {
+          redirectTo: `${window.location.origin}${getPostAuthRedirect()}`,
+          queryParams: { prompt: "select_account" },
+        },
       });
 
       if (error) {
