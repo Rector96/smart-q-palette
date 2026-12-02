@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { dispatchFinancialEmails } from "../_shared/dispatch-financial-emails.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -85,7 +86,9 @@ serve(async (req) => {
         console.error("Referral reward processing failed:", referralError.message);
         return json({ error: "Payment confirmed; referral reward processing is still pending. Please refresh shortly." }, 500);
       }
-      return json({ status: "success", message: "Payment verified and Pro access activated." });
+      await dispatchFinancialEmails();
+      await dispatchFinancialEmails();
+    return json({ status: "success", message: "Payment verified and Pro access activated." });
     }
 
     if (payment.status !== "pending") return json({ status: "failed", message: "This payment is not awaiting verification." }, 409);
