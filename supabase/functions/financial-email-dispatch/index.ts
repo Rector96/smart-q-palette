@@ -19,7 +19,7 @@ serve(async (req) => {
   const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
   const resendKey = Deno.env.get("RESEND_API_KEY") ?? "";
   const authorization = req.headers.get("Authorization") ?? "";
-  const bearer = authorization.replace(/^Bearer\\s+/i, "");
+  const bearer = authorization.startsWith("Bearer ") ? authorization.slice(7).trim() : "";
   if (!serviceKey || !supabaseUrl || !resendKey) return json({ error: "Financial email delivery is not configured." }, 503);
   if (!bearer || bearer === authorization || bearer !== serviceKey) return json({ error: "Service authorization required." }, 401);
 
