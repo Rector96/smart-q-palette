@@ -126,7 +126,7 @@ serve(async (req) => {
     // Welcome emails are bound to the authenticated user, never to a client-supplied address.
     if (type === "welcome") {
       const authorization = req.headers.get("Authorization") ?? "";
-      const token = authorization.replace(/^Bearer\\s+/i, "");
+      const token = authorization.replace(/^Bearer\s+/i, "");
       if (!token || token === authorization) {
         return new Response(JSON.stringify({ error: "Authentication required" }), {
           status: 401,
