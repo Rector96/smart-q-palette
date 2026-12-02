@@ -3,6 +3,7 @@ import { createClient, type SupabaseClient, type User } from "https://esm.sh/@su
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
 
@@ -199,9 +200,10 @@ serve(async (req) => {
       }
 
       const rawName = String(user.user_metadata?.full_name || user.user_metadata?.name || "Student");
-      const safeName = rawName.replace(/[&<>"']/g, (character) => ({
+      const htmlEntities: Record<string, string> = {
         "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
-      })[character] || character);
+      };
+      const safeName = rawName.replace(/[&<>"']/g, (character) => htmlEntities[character]);
       const { subject, html } = TEMPLATES.welcome(safeName);
       try {
         const response = await fetch("https://api.resend.com/emails", {
