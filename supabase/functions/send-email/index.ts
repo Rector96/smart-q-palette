@@ -316,7 +316,7 @@ serve(async (req) => {
               body: JSON.stringify({
                 from: `ROCKCBT <noreply@rockcbt.com>`,
                 to: [email],
-                subject,
+                subject: safeSubject,
                 html,
               }),
             });
