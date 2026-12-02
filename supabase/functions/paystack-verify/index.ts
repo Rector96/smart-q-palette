@@ -87,8 +87,7 @@ serve(async (req) => {
         return json({ error: "Payment confirmed; referral reward processing is still pending. Please refresh shortly." }, 500);
       }
       await dispatchFinancialEmails();
-      await dispatchFinancialEmails();
-    return json({ status: "success", message: "Payment verified and Pro access activated." });
+      return json({ status: "success", message: "Payment verified and Pro access activated." });
     }
 
     if (payment.status !== "pending") return json({ status: "failed", message: "This payment is not awaiting verification." }, 409);
@@ -138,6 +137,7 @@ serve(async (req) => {
       console.error("Referral reward processing failed:", referralError.message);
       return json({ error: "Payment confirmed; referral reward processing is still pending. Please refresh shortly." }, 500);
     }
+    await dispatchFinancialEmails();
     return json({ status: "success", message: "Payment verified and Pro access activated." });
   } catch (error: unknown) {
     console.error("Payment verification error:", error);
