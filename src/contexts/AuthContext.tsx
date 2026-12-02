@@ -67,13 +67,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       // The server checks the signup outbox and sends at most one welcome email.
       // Calling on every sign-in also covers users who verify their email later.
       if (_event === "SIGNED_IN" && session?.user) {
-        void supabase.functions.invoke("send-email", {
-          body: { type: "welcome" },
-        }).then(({ error }) => {
-          if (error) console.error("Could not send welcome email:", error.message);
-        }).catch((error: unknown) => {
-          console.error("Could not send welcome email:", error);
-        });
+        // Defer Supabase work until the auth callback releases its internal lock.
+        setTimeout(() => {
+          void supabase.functions.invoke("send-email", {
+            body: { type: "welcome" },
+          }).then(({ error }) => {
+            if (error) console.error("Could not send welcome email:", error.message);
+          }).catch((error: unknown) => {
+            console.error("Could not send welcome email:", error);
+          });
+        }, 0);
       }
     });
 
