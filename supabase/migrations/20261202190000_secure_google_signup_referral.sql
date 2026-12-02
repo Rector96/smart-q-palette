@@ -28,8 +28,10 @@ begin
     return jsonb_build_object('applied', false, 'reason', 'invalid_code');
   end if;
 
-  if p_source not in ('link', 'typed') then
+  if coalesce(p_source, 'typed') not in ('link', 'typed') then
     p_source := 'typed';
+  else
+    p_source := coalesce(p_source, 'typed');
   end if;
 
   select created_at into v_created_at
