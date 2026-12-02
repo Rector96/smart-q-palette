@@ -17,6 +17,7 @@ interface Profile {
 const AdminUsers = () => {
   const [users, setUsers] = useState<Profile[]>([]);
   const [supportIds, setSupportIds] = useState<string[]>([]);
+  const [adminIds, setAdminIds] = useState<string[]>([]);
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -42,8 +43,9 @@ const AdminUsers = () => {
       setUsers(Array.from(unique.values()).sort((a,b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()));
     }
     if (isAdmin) {
-      const { data: roles } = await supabase.from("user_roles").select("user_id").eq("role", "moderator");
-      setSupportIds((roles || []).map((r) => r.user_id));
+      const { data: roles } = await supabase.from("user_roles").select("user_id, role").in("role", ["admin", "moderator"]);
+      setSupportIds((roles || []).filter((r) => r.role === "moderator").map((r) => r.user_id));
+      setAdminIds((roles || []).filter((r) => r.role === "admin").map((r) => r.user_id));
     }
     setLoading(false);
   };
@@ -139,10 +141,12 @@ const AdminUsers = () => {
           {loading && <div className="flex items-center justify-center gap-2 py-10 text-xs text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Loading customers…</div>}
           {!loading && users.map((u) => {
             const isSupport = supportIds.includes(u.user_id);
+            const isAdminAccount = adminIds.includes(u.user_id);
+            const isStaffAccount = isSupport || isAdminAccount;
             return <Card key={u.user_id} className="border-border/70">
               <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
                 <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2"><p className="truncate text-sm font-semibold">{u.full_name || "Unnamed customer"}</p><Badge variant={u.is_subscribed ? "default" : "secondary"}>{u.is_subscribed ? "Paid access" : "Free account"}</Badge>{isSupport && <Badge variant="outline" className="border-primary/30 text-primary"><Headset className="mr-1 h-3 w-3" /> Customer care</Badge>}</div>
+                  <div className="flex flex-wrap items-center gap-2"><p className="truncate text-sm font-semibold">{u.full_name || "Unnamed customer"}</p><Badge variant={u.is_subscribed ? "default" : "secondary"}>{u.is_subscribed ? "Paid access" : "Free account"}</Badge>{isAdminAccount && <Badge variant="outline" className="border-primary/30 text-primary">Administrator</Badge>}{isSupport && <Badge variant="outline" className="border-primary/30 text-primary"><Headset className="mr-1 h-3 w-3" /> Customer care</Badge>}</div>
                   <p className="mt-1 break-all text-xs text-muted-foreground">{u.email || "No email on profile"}</p>
                   <p className="mt-1 text-[11px] text-muted-foreground">Joined {new Date(u.created_at).toLocaleDateString()} · Trial uses: {u.trial_count}/2</p>
                 </div>
@@ -152,9 +156,9 @@ const AdminUsers = () => {
                   </Button>
                   <Button variant="outline" size="sm" onClick={() => void resetTrials(u.user_id)} disabled={busyId === u.user_id}><UserCheck className="mr-1.5 h-3.5 w-3.5" /> Reset trials</Button>
                   <Button variant="outline" size="sm" onClick={() => void toggleSupportRole(u.user_id)} disabled={busyId === u.user_id}><Headset className="mr-1.5 h-3.5 w-3.5" /> {isSupport ? "Remove care role" : "Make care agent"}</Button>
-                  <Button variant="destructive" size="sm" onClick={() => void anonymizeStudent(u)} disabled={busyId === u.user_id || isSupport}>
+                  <Button variant="destructive" size="sm" onClick={() => void anonymizeStudent(u)} disabled={busyId === u.user_id || isStaffAccount} title={isStaffAccount ? "Staff accounts cannot be removed from the student list" : "Anonymize personal data and disable this student login"}>
                     {busyId === u.user_id ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Trash2 className="mr-1.5 h-3.5 w-3.5" />}
-                    Anonymize & remove
+                    {isStaffAccount ? "Staff account protected" : "Anonymize & remove"}
                   </Button>
                 </div>}
               </CardContent>
