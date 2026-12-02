@@ -158,22 +158,13 @@ const Referral = () => {
     });
     setBankBusy(false);
     if (error || !data?.verified) {
-      // Supabase may place a non-2xx Edge Function response body on error.context
-      // instead of returning it as data. Read that body so the user sees the
-      // actual safe validation message (e.g. Paystack or registered-name error).
-      let serverMessage = data?.error as string | undefined;
-      const responseContext = error && "context" in error && error.context instanceof Response ? error.context : null;
-      if (!serverMessage && responseContext && typeof responseContext.clone === "function") {
-        try {
-          const responseBody = await responseContext.clone().json();
-          serverMessage = responseBody?.error || responseBody?.message;
-        } catch {
-          // Fall back to the SDK error message if the response is not JSON.
-        }
-      }
+      const reason = String(data?.error || "");
+      const isNameMismatch = /does not match|name mismatch|registered name/i.test(reason);
       toast({
-        title: "Account verification failed",
-        description: serverMessage || error?.message || "Please check the bank details and try again.",
+        title: isNameMismatch ? "This account name doesn't match" : "We couldn't verify this account",
+        description: isNameMismatch
+          ? "Please use a bank account registered in the same name as your ROCKCBT profile. If you need help, contact our support team."
+          : "Please check the bank and 10-digit account number, then try again. If the problem continues, contact support.",
         variant: "destructive",
       });
       return;
