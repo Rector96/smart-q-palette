@@ -42,9 +42,23 @@ Deno.serve(async (req: Request) => {
       return respond({ ok: false, message: "Your session is invalid. Please sign in again." }, 401);
     }
 
-    const accessToken = Deno.env.get("SDASHAPI_ACCESS_TOKEN");
-    // Until the paid provider plan is activated, retain the local test catalog.
-    if (!accessToken) return respond({ ok: true, active: false });
+    const providerEnvironment = (Deno.env.get("SDASHAPI_ENV") ?? "sandbox").trim().toLowerCase();
+    if (providerEnvironment !== "sandbox" && providerEnvironment !== "production") {
+      return respond({ ok: false, message: "Invalid question-provider environment configuration." }, 500);
+    }
+    const accessToken = providerEnvironment === "production"
+      ? Deno.env.get("SDASHAPI_PRODUCTION_ACCESS_TOKEN")
+      : Deno.env.get("SDASHAPI_ACCESS_TOKEN");
+    // Keep the local test catalog only when sandbox mode has no token.
+    if (!accessToken) {
+      if (providerEnvironment === "sandbox") return respond({ ok: true, active: false });
+      return respond({
+        ok: false,
+        active: false,
+        code: "PRODUCTION_PROVIDER_TOKEN_MISSING",
+        message: "The production SdashAPI access token is not configured.",
+      }, 503);
+    }
 
     const headers = { AccessToken: accessToken, Accept: "application/json" };
     const endpoints = ["subjects", "exams", "years"];
