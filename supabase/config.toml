@@ -46,3 +46,6 @@ verify_jwt = true
 
 [functions.send-email]
 verify_jwt = true
+
+[functions.financial-email-dispatch]
+verify_jwt = true

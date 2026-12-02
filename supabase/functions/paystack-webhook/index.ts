@@ -5,6 +5,7 @@ import {
   isRefundEventRecorded,
   isTransferSettlementRecorded,
 } from "../_shared/financial-reconciliation.ts";
+import { dispatchFinancialEmails } from "../_shared/dispatch-financial-emails.ts";
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -320,6 +321,7 @@ serve(async (req) => {
         }, 500);
       }
 
+      await dispatchFinancialEmails();
       console.info(
         "Referral transfer webhook processed:",
         transferReference,
@@ -420,6 +422,7 @@ serve(async (req) => {
         }, 500);
       }
 
+      await dispatchFinancialEmails();
       console.info(
         "Referral refund event processed:",
         paymentReference,
@@ -585,6 +588,7 @@ serve(async (req) => {
       );
     }
 
+    await dispatchFinancialEmails();
     return json({ received: true });
   } catch (error) {
     console.error("Paystack webhook processing failed:", error);

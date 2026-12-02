@@ -1,6 +1,7 @@
 
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { dispatchFinancialEmails } from "../_shared/dispatch-financial-emails.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -367,6 +368,7 @@ try {
       }, 202);
     }
 
+    await dispatchFinancialEmails();
     return json({
       accepted: false,
       status: paystackStatus,
@@ -394,6 +396,7 @@ try {
       }, 202);
     }
 
+    await dispatchFinancialEmails();
     return json({
       accepted: true,
       status: "success",
