@@ -8,10 +8,10 @@ const corsHeaders = {
 
 const BRAND = {
   name: "ROCKCBT",
-  url: "https://www.weblines.org",
-  email: "weblinescbt@gmail.com",
-  color: "#3b82f6",
-  logo: "https://www.weblines.org/logo.png",
+  url: "https://rockcbt.com",
+  email: "noreply@rockcbt.com",
+  color: "#7521e8",
+  logo: "https://rockcbt.com/logo.png",
 };
 
 function emailTemplate(title: string, body: string, buttonText: string, buttonUrl: string): string {
@@ -44,17 +44,20 @@ ${body}
 
 const TEMPLATES: Record<string, (name: string) => { subject: string; html: string }> = {
   welcome: (name: string) => ({
-    subject: "Welcome to ROCKCBT! 🎓 Your Exam Success Starts Here",
+    subject: "Welcome to ROCKCBT 🎓 — Your Exam Success Journey Starts Here!",
     html: emailTemplate(
       `Welcome, ${name}! 🎉`,
-      `<p style="color:#555;font-size:14px;line-height:1.7;">We're thrilled to have you join the ROCKCBT family!</p>
-<ul style="color:#555;font-size:14px;line-height:2;">
-<li>📝 Practice JAMB, WAEC & NECO with real CBT simulations</li>
-<li>📊 Track your performance with detailed analytics</li>
-<li>🤖 Get help from our AI Tutor anytime</li>
-<li>🔗 Share exams with friends and compete</li>
-</ul>`,
-      "Start Practicing Now",
+      `<p style="color:#4b5563;font-size:15px;line-height:1.8;margin:0 0 16px;">We're excited to have you join ROCKCBT. You've taken an important step towards building confidence and preparing for your examinations.</p>
+<p style="color:#24113f;font-size:14px;font-weight:700;margin:20px 0 8px;">Here's what you can do on ROCKCBT:</p>
+<ul style="color:#4b5563;font-size:14px;line-height:2;padding-left:22px;margin:0;">
+<li>Practise JAMB, WAEC and NECO questions across different subjects.</li>
+<li>Take timed CBT practice examinations.</li>
+<li>Review your results and track your progress.</li>
+<li>Get study support from the AI Tutor.</li>
+</ul>
+<p style="color:#4b5563;font-size:14px;line-height:1.8;margin:18px 0 0;">Choose an examination, select a subject and start practising. Keep showing up, learn from every attempt and celebrate your progress.</p>
+<p style="color:#24113f;font-size:14px;font-weight:700;margin:18px 0 0;">Prepare. Practice. Achieve.</p>`,
+      "Start Practising",
       `${BRAND.url}/dashboard`
     ),
   }),
@@ -120,6 +123,123 @@ serve(async (req) => {
     const payload = await req.json();
     const { type } = payload;
 
+    // Welcome emails are bound to the authenticated user, never to a client-supplied address.
+    if (type === "welcome") {
+      const authorization = req.headers.get("Authorization") ?? "";
+      const token = authorization.replace(/^Bearer\\s+/i, "");
+      if (!token || token === authorization) {
+        return new Response(JSON.stringify({ error: "Authentication required" }), {
+          status: 401,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
+      const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
+      const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+      const admin = createClient(supabaseUrl, serviceKey, {
+        auth: { autoRefreshToken: false, persistSession: false },
+      });
+      const { data: authData, error: authError } = await admin.auth.getUser(token);
+      const user = authData.user;
+      if (authError || !user?.email || !user.email_confirmed_at) {
+        return new Response(JSON.stringify({ error: "A verified signed-in account is required" }), {
+          status: 403,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
+      const { data: delivery, error: lookupError } = await admin
+        .from("welcome_email_outbox")
+        .select("status, attempts, sending_at")
+        .eq("user_id", user.id)
+        .maybeSingle();
+      if (lookupError) throw lookupError;
+      if (!delivery) {
+        return new Response(JSON.stringify({ success: true, skipped: true, reason: "not_eligible" }), {
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      if (delivery.status === "sent") {
+        return new Response(JSON.stringify({ success: true, already_sent: true }), {
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
+      const now = new Date();
+      const nowIso = now.toISOString();
+      const staleBefore = new Date(now.getTime() - 10 * 60 * 1000).toISOString();
+      let claim = admin.from("welcome_email_outbox").update({
+        status: "sending",
+        sending_at: nowIso,
+        attempts: (delivery.attempts || 0) + 1,
+        last_error: null,
+      }).eq("user_id", user.id);
+
+      if (delivery.status === "sending") {
+        if (!delivery.sending_at || delivery.sending_at >= staleBefore) {
+          return new Response(JSON.stringify({ success: true, processing: true }), {
+            headers: { ...corsHeaders, "Content-Type": "application/json" },
+          });
+        }
+        claim = claim.eq("status", "sending").lt("sending_at", staleBefore);
+      } else if (delivery.status === "pending" || delivery.status === "failed") {
+        claim = claim.in("status", ["pending", "failed"]);
+      } else {
+        return new Response(JSON.stringify({ success: true, processing: true }), {
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
+      const { data: claimed, error: claimError } = await claim.select("user_id").maybeSingle();
+      if (claimError) throw claimError;
+      if (!claimed) {
+        return new Response(JSON.stringify({ success: true, processing: true }), {
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
+      const rawName = String(user.user_metadata?.full_name || user.user_metadata?.name || "Student");
+      const safeName = rawName.replace(/[&<>"']/g, (character) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+      })[character] || character);
+      const { subject, html } = TEMPLATES.welcome(safeName);
+      try {
+        const response = await fetch("https://api.resend.com/emails", {
+          method: "POST",
+          headers: { Authorization: `Bearer ${RESEND_API_KEY}`, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            from: `ROCKCBT <noreply@rockcbt.com>`,
+            to: [user.email],
+            subject,
+            html,
+          }),
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.message || "Failed to send welcome email");
+
+        const { error: sentError } = await admin.from("welcome_email_outbox").update({
+          status: "sent",
+          sent_at: new Date().toISOString(),
+          resend_message_id: result.id || null,
+          sending_at: null,
+          last_error: null,
+        }).eq("user_id", user.id).eq("status", "sending");
+        if (sentError) throw sentError;
+
+        return new Response(JSON.stringify({ success: true, id: result.id }), {
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      } catch (sendError) {
+        const message = sendError instanceof Error ? sendError.message : "Welcome email delivery failed";
+        await admin.from("welcome_email_outbox").update({
+          status: "failed",
+          sending_at: null,
+          last_error: message.slice(0, 500),
+        }).eq("user_id", user.id).eq("status", "sending");
+        throw sendError;
+      }
+    }
+
     if (type === "broadcast") {
       const { subject, body: messageBody } = payload;
       if (!subject || !messageBody) throw new Error("Missing subject or body");
@@ -158,7 +278,7 @@ serve(async (req) => {
               method: "POST",
               headers: { Authorization: `Bearer ${RESEND_API_KEY}`, "Content-Type": "application/json" },
               body: JSON.stringify({
-                from: `ROCKCBT <no-reply@weblines.org>`,
+                from: `ROCKCBT <noreply@rockcbt.com>`,
                 to: [email],
                 subject,
                 html,
