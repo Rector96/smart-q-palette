@@ -1,16 +1,4 @@
-User-agent: Googlebot
+﻿User-agent: *
 Allow: /
 
-User-agent: Bingbot
-Allow: /
-
-User-agent: Twitterbot
-Allow: /
-
-User-agent: facebookexternalhit
-Allow: /
-
-User-agent: *
-Allow: /
-
-Sitemap: https://www.weblines.org/sitemap.xml
+Sitemap: https://rockcbt.com/sitemap.xml

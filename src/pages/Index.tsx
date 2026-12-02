@@ -14,6 +14,7 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/
 import SubscriptionModal from "@/components/SubscriptionModal";
 import MotivationalModal from "@/components/MotivationalModal";
 import Logo from "@/components/Logo";
+import SEOHead from "@/components/SEOHead";
 
 const fadeUp = {
   initial: { opacity: 0, y: 20 },
@@ -33,7 +34,7 @@ const Index = () => {
     { icon: BarChart3, title: "Progress Tracking", desc: "Monitor your performance with detailed analytics and identify areas for improvement." },
     { icon: Target, title: "Adaptive Learning", desc: "Questions adapt to your skill level, focusing on topics where you need more practice." },
     { icon: Zap, title: "Instant Feedback", desc: "Get immediate feedback on your answers with detailed explanations for each question." },
-    { icon: BookOpenCheck, title: "25,000+ Questions", desc: "Access our extensive database of past exam questions across all subjects." },
+    { icon: BookOpenCheck, title: "Extensive Question Bank", desc: "Access our extensive database of past exam questions across all subjects." },
   ];
 
   const steps = [
@@ -65,7 +66,7 @@ const Index = () => {
 
   const pricingBenefits = [
     "Unlimited exam sessions",
-    "All subjects & 25,000+ questions",
+    "All available subjects and practice questions",
     "AI Tutor — 24/7 access",
     "Progress tracking & analytics",
     "Exam sharing with friends",
@@ -74,6 +75,7 @@ const Index = () => {
 
   return (
     <div className="min-h-screen overflow-x-clip bg-background">
+      <SEOHead title="ROCKCBT | JAMB, WAEC & NECO CBT Practice Online" description="Prepare for JAMB, WAEC and NECO with ROCKCBT. Practise online with CBT-style questions, instant AI explanations, three free exam sessions and progress tracking." path="/" />
       <MotivationalModal />
 
       {/* Nav */}
@@ -114,7 +116,7 @@ const Index = () => {
               Ace Your Exams with ROCKCBT
             </h1>
             <p className="mt-4 text-sm sm:text-base text-muted-foreground max-w-lg mx-auto lg:mx-0 leading-relaxed">
-              Practice with real CBT questions for JAMB, WAEC, NECO & more. Get instant AI explanations and track your progress. Join 50,000+ students preparing smarter.
+              Practice with real CBT questions for JAMB, WAEC, NECO & more. Get instant AI explanations and track your progress. Start preparing smarter with ROCKCBT.
             </p>
             <div className="mt-6 flex items-center justify-center lg:justify-start gap-3">
               {isLoggedIn ? (
@@ -151,15 +153,9 @@ const Index = () => {
             </div>
             {!isLoggedIn && (
               <div className="mt-3 text-xs text-muted-foreground">
-                ✨ 3 free exam sessions · No credit card required
+                3 free exam sessions · No credit card required
               </div>
             )}
-            <div className="mt-3 flex items-center justify-center lg:justify-start gap-1">
-              {[...Array(5)].map((_, i) => (
-                <Star key={i} className="h-3.5 w-3.5 text-warning fill-warning" />
-              ))}
-              <span className="text-xs text-muted-foreground ml-1.5">Rated 4.9/5 by 50,000+ students</span>
-            </div>
           </motion.div>
 
           {/* Dashboard Preview */}
@@ -330,12 +326,12 @@ const Index = () => {
                 <div className="bg-primary/5 px-4 py-2 border-b border-border/50 flex items-center gap-2">
                   <Bot className="h-4 w-4 text-primary" />
                   <span className="text-xs font-semibold">ROCKCBT AI Tutor</span>
-                  <span className="text-[10px] text-success ml-auto">● Online</span>
+                  <span className="text-[10px] text-success ml-auto">Online</span>
                 </div>
                 <CardContent className="p-4 space-y-3">
                   <div className="flex justify-end">
                     <div className="bg-primary text-primary-foreground rounded-2xl rounded-br-md px-3 py-2 text-xs max-w-[75%]">
-                      I don't understand how to solve quadratic equations 😕
+                      I don't understand how to solve quadratic equations.
                     </div>
                   </div>
                   <div className="flex gap-2">
@@ -445,7 +441,7 @@ const Index = () => {
               Create Free Account <ArrowRight className="h-4 w-4 ml-1" />
             </Button>
           )}
-          {!isLoggedIn && <p className="text-xs text-muted-foreground mt-3">3 free exams · No credit card required</p>}
+          {!isLoggedIn && <p className="text-xs text-muted-foreground mt-3">3 free exam sessions · No credit card required</p>}
         </motion.div>
       </section>
 

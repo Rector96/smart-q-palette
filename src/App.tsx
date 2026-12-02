@@ -1,9 +1,9 @@
-﻿import { lazy, Suspense } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { AuthProvider } from "@/contexts/AuthContext";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import AdminRoute from "@/components/AdminRoute";
@@ -50,13 +50,46 @@ const AdminAuditLog = lazy(() => import("./pages/admin/AdminAuditLog"));
 
 const queryClient = new QueryClient();
 
+const RouteIndexing = () => {
+  const location = useLocation();
+
+  useEffect(() => {
+    const indexablePaths = new Set([
+      "/",
+      "/about",
+      "/faq",
+      "/contact",
+      "/privacy",
+      "/terms",
+    ]);
+
+    const isIndexable = indexablePaths.has(location.pathname);
+
+    let robots = document.querySelector(
+      'meta[name="robots"]'
+    ) as HTMLMetaElement | null;
+
+    if (!robots) {
+      robots = document.createElement("meta");
+      robots.name = "robots";
+      document.head.appendChild(robots);
+    }
+
+    robots.content = isIndexable
+      ? "index, follow"
+      : "noindex, nofollow";
+  }, [location.pathname]);
+
+  return null;
+};
+
 const App = () => (
   <QueryClientProvider client={queryClient}>
     <TooltipProvider>
       <Toaster />
       <Sonner />
       <BrowserRouter>
-        <AuthProvider>
+                  <RouteIndexing /><AuthProvider>
           <ScrollToTop />
           <Suspense fallback={<PageLoader />}>
             <Routes>
