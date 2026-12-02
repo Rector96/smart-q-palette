@@ -28,7 +28,7 @@ serve(async (req) => {
     const staleBefore = new Date(Date.now() - 10 * 60 * 1000).toISOString();
     const { data: rows, error: queueError } = await admin.from("financial_email_outbox")
       .select("id,event_key,event_type,user_id,reference_id,status,attempts,sending_at")
-      .or(`and(status.in.(pending,failed),attempts.lt.5),and(status.eq.sending,sending_at.lt.${staleBefore})`)
+      .or(`and(status.in.(pending,failed),attempts.lt.5),and(status.eq.sending,sending_at.lt.${staleBefore},attempts.lt.5)`)
       .order("created_at", { ascending:true }).limit(10);
     if (queueError) throw queueError;
     let sent = 0, failed = 0, skipped = 0;
@@ -38,7 +38,7 @@ serve(async (req) => {
         status:"sending", sending_at:new Date().toISOString(), attempts:(row.attempts || 0)+1, last_error:null,
       }).eq("id", row.id);
       claim = row.status === "sending"
-        ? claim.eq("status","sending").lt("sending_at",staleBefore)
+        ? claim.eq("status","sending").lt("sending_at",staleBefore).lt("attempts",5)
         : claim.in("status",["pending","failed"]).lt("attempts",5);
       const { data: claimed, error: claimError } = await claim.select("id").maybeSingle();
       if (claimError) { failed++; console.error("Financial email claim failed", claimError.message); continue; }
