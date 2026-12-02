@@ -2,7 +2,7 @@ import React, { createContext, useContext, useEffect, useState, useRef } from "r
 import { Session, User } from "@supabase/supabase-js";
 import { useLocation } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
-import { captureReferralFromSearch } from "@/lib/referral";
+import { captureReferralFromSearch, clearSavedReferralAttribution, getSavedReferralAttribution } from "@/lib/referral";
 
 interface AuthContextType {
   session: Session | null;
@@ -28,6 +28,37 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   useEffect(() => {
     captureReferralFromSearch(location.search);
   }, [location.search]);
+
+  // OAuth providers cannot safely attach our app's referral metadata to signup.
+  // Apply a saved code through a user-scoped RPC only for a freshly-created Google account.
+  useEffect(() => {
+    if (!user || user.app_metadata?.provider !== "google") return;
+
+    const createdAt = new Date(user.created_at).getTime();
+    const accountAge = Date.now() - createdAt;
+    if (!Number.isFinite(createdAt) || accountAge < 0 || accountAge > 10 * 60 * 1000) return;
+
+    const attribution = getSavedReferralAttribution();
+    if (!attribution) return;
+
+    const applyReferral = supabase.rpc as unknown as (
+      functionName: string,
+      args: { p_referral_code: string; p_source: string },
+    ) => Promise<{ error: { message: string } | null }>;
+
+    void applyReferral("apply_google_signup_referral", {
+      p_referral_code: attribution.code,
+      p_source: attribution.source,
+    }).then(({ error }) => {
+      if (error) {
+        console.error("Could not apply Google signup referral:", error.message);
+        return;
+      }
+      clearSavedReferralAttribution();
+    }).catch((error: unknown) => {
+      console.error("Could not apply Google signup referral:", error);
+    });
+  }, [user]);
 
   useEffect(() => {
     const { data: { subscription } } = supabase.auth.onAuthStateChange(async (_event, session) => {
