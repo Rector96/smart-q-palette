@@ -43,3 +43,6 @@ verify_jwt = false
 
 [functions.admin-anonymize-student]
 verify_jwt = true
+
+[functions.send-email]
+verify_jwt = true

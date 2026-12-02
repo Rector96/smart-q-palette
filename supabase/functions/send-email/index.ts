@@ -3,15 +3,16 @@ import { createClient, type SupabaseClient, type User } from "https://esm.sh/@su
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
 
 const BRAND = {
   name: "ROCKCBT",
-  url: "https://www.weblines.org",
-  email: "weblinescbt@gmail.com",
-  color: "#3b82f6",
-  logo: "https://www.weblines.org/logo.png",
+  url: "https://rockcbt.com",
+  email: "rockwavedigital@gmail.com",
+  color: "#7521e8",
+  logo: "https://rockcbt.com/logo.png",
 };
 
 function emailTemplate(title: string, body: string, buttonText: string, buttonUrl: string): string {
@@ -44,17 +45,20 @@ ${body}
 
 const TEMPLATES: Record<string, (name: string) => { subject: string; html: string }> = {
   welcome: (name: string) => ({
-    subject: "Welcome to ROCKCBT! 🎓 Your Exam Success Starts Here",
+    subject: "Welcome to ROCKCBT 🎓 — Your Exam Success Journey Starts Here!",
     html: emailTemplate(
       `Welcome, ${name}! 🎉`,
-      `<p style="color:#555;font-size:14px;line-height:1.7;">We're thrilled to have you join the ROCKCBT family!</p>
-<ul style="color:#555;font-size:14px;line-height:2;">
-<li>📝 Practice JAMB, WAEC & NECO with real CBT simulations</li>
-<li>📊 Track your performance with detailed analytics</li>
-<li>🤖 Get help from our AI Tutor anytime</li>
-<li>🔗 Share exams with friends and compete</li>
-</ul>`,
-      "Start Practicing Now",
+      `<p style="color:#4b5563;font-size:15px;line-height:1.8;margin:0 0 16px;">We're excited to have you join ROCKCBT. You've taken an important step towards building confidence and preparing for your examinations.</p>
+<p style="color:#24113f;font-size:14px;font-weight:700;margin:20px 0 8px;">Here's what you can do on ROCKCBT:</p>
+<ul style="color:#4b5563;font-size:14px;line-height:2;padding-left:22px;margin:0;">
+<li>Practise JAMB, WAEC and NECO questions across different subjects.</li>
+<li>Take timed CBT practice examinations.</li>
+<li>Review your results and track your progress.</li>
+<li>Get study support from the AI Tutor.</li>
+</ul>
+<p style="color:#4b5563;font-size:14px;line-height:1.8;margin:18px 0 0;">Choose an examination, select a subject and start practising. Keep showing up, learn from every attempt and celebrate your progress.</p>
+<p style="color:#24113f;font-size:14px;font-weight:700;margin:18px 0 0;">Prepare. Practice. Achieve.</p>`,
+      "Start Practising",
       `${BRAND.url}/dashboard`
     ),
   }),
@@ -120,30 +124,183 @@ serve(async (req) => {
     const payload = await req.json();
     const { type } = payload;
 
+    // Welcome emails are bound to the authenticated user, never to a client-supplied address.
+    if (type === "welcome") {
+      const authorization = req.headers.get("Authorization") ?? "";
+      const token = authorization.replace(/^Bearer\s+/i, "");
+      if (!token || token === authorization) {
+        return new Response(JSON.stringify({ error: "Authentication required" }), {
+          status: 401,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
+      const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
+      const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+      const admin = createClient(supabaseUrl, serviceKey, {
+        auth: { autoRefreshToken: false, persistSession: false },
+      });
+      const { data: authData, error: authError } = await admin.auth.getUser(token);
+      const user = authData.user;
+      if (authError || !user?.email || !user.email_confirmed_at) {
+        return new Response(JSON.stringify({ error: "A verified signed-in account is required" }), {
+          status: 403,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
+      const { data: delivery, error: lookupError } = await admin
+        .from("welcome_email_outbox")
+        .select("status, attempts, sending_at")
+        .eq("user_id", user.id)
+        .maybeSingle();
+      if (lookupError) throw lookupError;
+      if (!delivery) {
+        return new Response(JSON.stringify({ success: true, skipped: true, reason: "not_eligible" }), {
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      if (delivery.status === "sent") {
+        return new Response(JSON.stringify({ success: true, already_sent: true }), {
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
+      const now = new Date();
+      const nowIso = now.toISOString();
+      const staleBefore = new Date(now.getTime() - 10 * 60 * 1000).toISOString();
+      let claim = admin.from("welcome_email_outbox").update({
+        status: "sending",
+        sending_at: nowIso,
+        attempts: (delivery.attempts || 0) + 1,
+        last_error: null,
+      }).eq("user_id", user.id);
+
+      if (delivery.status === "sending") {
+        if (!delivery.sending_at || delivery.sending_at >= staleBefore) {
+          return new Response(JSON.stringify({ success: true, processing: true }), {
+            headers: { ...corsHeaders, "Content-Type": "application/json" },
+          });
+        }
+        claim = claim.eq("status", "sending").lt("sending_at", staleBefore);
+      } else if (delivery.status === "pending" || delivery.status === "failed") {
+        claim = claim.in("status", ["pending", "failed"]);
+      } else {
+        return new Response(JSON.stringify({ success: true, processing: true }), {
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
+      const { data: claimed, error: claimError } = await claim.select("user_id").maybeSingle();
+      if (claimError) throw claimError;
+      if (!claimed) {
+        return new Response(JSON.stringify({ success: true, processing: true }), {
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
+      const rawName = String(user.user_metadata?.full_name || user.user_metadata?.name || "Student");
+      const htmlEntities: Record<string, string> = {
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+      };
+      const safeName = rawName.replace(/[&<>"']/g, (character) => htmlEntities[character]);
+      const { subject, html } = TEMPLATES.welcome(safeName);
+      try {
+        const response = await fetch("https://api.resend.com/emails", {
+          method: "POST",
+          headers: { Authorization: `Bearer ${RESEND_API_KEY}`, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            from: `ROCKCBT <noreply@rockcbt.com>`,
+            to: [user.email],
+            subject,
+            html,
+          }),
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.message || "Failed to send welcome email");
+
+        const { error: sentError } = await admin.from("welcome_email_outbox").update({
+          status: "sent",
+          sent_at: new Date().toISOString(),
+          resend_message_id: result.id || null,
+          sending_at: null,
+          last_error: null,
+        }).eq("user_id", user.id).eq("status", "sending");
+        if (sentError) throw sentError;
+
+        return new Response(JSON.stringify({ success: true, id: result.id }), {
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      } catch (sendError) {
+        const message = sendError instanceof Error ? sendError.message : "Welcome email delivery failed";
+        await admin.from("welcome_email_outbox").update({
+          status: "failed",
+          sending_at: null,
+          last_error: message.slice(0, 500),
+        }).eq("user_id", user.id).eq("status", "sending");
+        throw sendError;
+      }
+    }
+
     if (type === "broadcast") {
-      const { subject, body: messageBody } = payload;
-      if (!subject || !messageBody) throw new Error("Missing subject or body");
+      const authorization = req.headers.get("Authorization") ?? "";
+      const token = authorization.replace(/^Bearer\s+/i, "");
+      if (!token || token === authorization) {
+        return new Response(JSON.stringify({ error: "Authentication required" }), {
+          status: 401,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
 
       const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
       const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-      const supabase = createClient(supabaseUrl, supabaseServiceKey);
+      const supabase = createClient(supabaseUrl, supabaseServiceKey, {
+        auth: { autoRefreshToken: false, persistSession: false },
+      });
+      const { data: authData, error: authError } = await supabase.auth.getUser(token);
+      if (authError || !authData.user) {
+        return new Response(JSON.stringify({ error: "A valid signed-in account is required" }), {
+          status: 401,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
+      const { data: adminRole, error: roleError } = await supabase
+        .from("user_roles")
+        .select("role")
+        .eq("user_id", authData.user.id)
+        .eq("role", "admin")
+        .maybeSingle();
+      if (roleError || !adminRole) {
+        return new Response(JSON.stringify({ error: "Administrator access required" }), {
+          status: 403,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
+      const { subject, body: messageBody } = payload;
+      if (typeof subject !== "string" || !subject.trim() || typeof messageBody !== "string" || !messageBody.trim()) {
+        throw new Error("Missing subject or body");
+      }
 
       const users = await getAllUsers(supabase);
-      
-      // Deduplicate emails
       const emailSet = new Set<string>();
       for (const u of users) {
-        if (u.email) emailSet.add(u.email.toLowerCase().trim());
+        if (u.email && u.email_confirmed_at) emailSet.add(u.email.toLowerCase().trim());
       }
       const validEmails = Array.from(emailSet);
+      console.log(`Broadcasting to ${validEmails.length} verified unique users (fetched ${users.length} total)`);
 
-      console.log(`Broadcasting to ${validEmails.length} unique users (fetched ${users.length} total)`);
+      const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (character) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+      })[character] || character);
+      const rawSubject = subject.trim().slice(0, 160);
+      const safeSubject = escapeHtml(rawSubject);
+      const htmlBody = messageBody.split("\n").map((line: string) =>
+        line.trim() ? `<p style="color:#555;font-size:14px;line-height:1.7;margin:0 0 8px;">${escapeHtml(line.slice(0, 4000))}</p>` : "<br/>"
+      ).join("");
 
-      const htmlBody = messageBody.split('\n').map((line: string) =>
-        line.trim() ? `<p style="color:#555;font-size:14px;line-height:1.7;margin:0 0 8px;">${line}</p>` : '<br/>'
-      ).join('');
-
-      const html = emailTemplate(subject, htmlBody, "Visit ROCKCBT", BRAND.url + "/dashboard");
+      const html = emailTemplate(safeSubject, htmlBody, "Visit ROCKCBT", BRAND.url + "/dashboard");
 
       let sentCount = 0;
       let failedCount = 0;
@@ -158,9 +315,9 @@ serve(async (req) => {
               method: "POST",
               headers: { Authorization: `Bearer ${RESEND_API_KEY}`, "Content-Type": "application/json" },
               body: JSON.stringify({
-                from: `ROCKCBT <no-reply@weblines.org>`,
+                from: `ROCKCBT <noreply@rockcbt.com>`,
                 to: [email],
-                subject,
+                subject: rawSubject,
                 html,
               }),
             });
@@ -198,30 +355,11 @@ serve(async (req) => {
       });
     }
 
-    // Standard template emails
-    const { email, name } = payload;
-    if (!type || !email) throw new Error("Missing type or email");
-
-    const templateFn = TEMPLATES[type];
-    if (!templateFn) throw new Error(`Unknown email type: ${type}`);
-
-    const { subject, html } = templateFn(name || "Student");
-
-    const res = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${RESEND_API_KEY}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from: `ROCKCBT <no-reply@weblines.org>`, to: [email], subject, html }),
-    });
-
-    const data = await res.json();
-    if (!res.ok) {
-      console.error("Resend error:", data);
-      throw new Error(data.message || "Failed to send email");
-    }
-
-    return new Response(JSON.stringify({ success: true, id: data.id }), {
+    return new Response(JSON.stringify({ error: "Unsupported email event" }), {
+      status: 400,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
+
   } catch (e) {
     console.error("send-email error:", e);
     return new Response(JSON.stringify({ error: e instanceof Error ? e.message : "Unknown error" }), {
