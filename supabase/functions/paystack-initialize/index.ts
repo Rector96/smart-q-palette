@@ -130,14 +130,18 @@ if (insertError || !payment) {
   return json({ error: "We could not prepare your payment. Please try again." }, 500);
 }
 
+   // Only allow the production ROCKCBT origin for the Paystack return URL.
+   // Never build a payment callback from an arbitrary browser-supplied origin.
    const allowedOrigins = new Set([
-  "https://rockcraft.netlify.app",
-]);
+     "https://rockcbt.com",
+     "https://www.rockcbt.com",
+   ]);
 
-const origin = req.headers.get("origin");
-const callbackUrl = origin && allowedOrigins.has(origin)
-  ? `${origin}/dashboard?payment=verify`
-  : "https://rockcraft.netlify.app/dashboard?payment=verify";
+   const origin = req.headers.get("origin") || "";
+   const callbackOrigin = allowedOrigins.has(origin)
+     ? origin
+     : "https://rockcbt.com";
+   const callbackUrl = `${callbackOrigin}/dashboard?payment=verify`;
   let paystackRes: Response;
 
 try {
