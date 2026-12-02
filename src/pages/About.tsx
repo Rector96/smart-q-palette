@@ -35,7 +35,7 @@ const About = () => {
 
       <main className="max-w-4xl mx-auto px-4 py-12">
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="text-center mb-16">
-          <h1 className="text-3xl sm:text-4xl font-bold mb-4">About <span className="text-primary">Web</span><span className="text-[hsl(var(--success))]">lines</span> CBT</h1>
+          <h1 className="text-3xl sm:text-4xl font-bold mb-4">About ROCKCBT</h1>
           <p className="text-sm text-muted-foreground max-w-lg mx-auto leading-relaxed">
             A leading AI-powered CBT preparation platform. We're on a mission to help every student achieve their dream exam score through smart, personalized, and affordable exam preparation.
           </p>
@@ -101,7 +101,7 @@ const About = () => {
               ].map((item) => (
                 <li key={item} className="flex items-center gap-3">
                   <div className="h-5 w-5 rounded-full bg-success/20 flex items-center justify-center shrink-0">
-                    <span className="text-success text-xs">✓</span>
+                    <span className="text-success text-xs">OK</span>
                   </div>
                   {item}
                 </li>
