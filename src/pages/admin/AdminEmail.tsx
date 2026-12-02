@@ -144,7 +144,7 @@ const AdminEmail = () => {
                 rows={8}
                 className="text-sm"
               />
-              <p className="text-[10px] text-muted-foreground">Formatted into a branded ROCKCBT email template. Sent from no-reply@weblines.org</p>
+              <p className="text-[10px] text-muted-foreground">Formatted into a branded ROCKCBT email template. Sent from noreply@rockcbt.com</p>
             </div>
 
             <Button className="w-full h-11 gap-2" onClick={handleSend} disabled={sending || !subject.trim() || !body.trim()}>
