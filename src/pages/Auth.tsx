@@ -83,7 +83,7 @@ const Auth = () => {
           toast({ title: "Sign up failed", description: error.message, variant: "destructive" });
         } else {
           clearSavedReferralAttribution();
-          toast({ title: "Account created! 🎉", description: "You can now sign in and start practicing." });
+          toast({ title: "Verify your email", description: "We’ve sent a verification link to your email address. Open it to confirm your account before logging in." });
           setMode("login");
         }
       }
