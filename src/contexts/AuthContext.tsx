@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState, useRef } from "react";
+import React, { createContext, useContext, useEffect, useState } from "react";
 import { Session, User } from "@supabase/supabase-js";
 import { useLocation } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -22,8 +22,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [session, setSession] = useState<Session | null>(null);
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
-
-  const welcomeEmailSent = useRef(false);
 
   useEffect(() => {
     captureReferralFromSearch(location.search);
@@ -66,23 +64,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setUser(session?.user ?? null);
       setLoading(false);
 
-      // Send welcome email only on actual signup (not login)
-      if (_event === "SIGNED_IN" && session?.user && !welcomeEmailSent.current) {
-        const createdAt = new Date(session.user.created_at).getTime();
-        const now = Date.now();
-        // Only send if account was created in the last 30 seconds (fresh signup)
-        if (now - createdAt < 30000) {
-          welcomeEmailSent.current = true;
-          const meta = session.user.user_metadata;
-          try {
-            const { error } = await supabase.functions.invoke("send-email", {
-              body: { type: "welcome", email: session.user.email, name: meta?.full_name || "Student" },
-            });
-            if (error) console.error("Could not send welcome email:", error.message);
-          } catch (error) {
-            console.error("Could not send welcome email:", error);
-          }
-        }
+      // The server checks the signup outbox and sends at most one welcome email.
+      // Calling on every sign-in also covers users who verify their email later.
+      if (_event === "SIGNED_IN" && session?.user) {
+        void supabase.functions.invoke("send-email", {
+          body: { type: "welcome" },
+        }).then(({ error }) => {
+          if (error) console.error("Could not send welcome email:", error.message);
+        }).catch((error: unknown) => {
+          console.error("Could not send welcome email:", error);
+        });
       }
     });
 
