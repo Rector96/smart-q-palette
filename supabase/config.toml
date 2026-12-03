@@ -30,6 +30,9 @@ verify_jwt = false
 [functions.live-quiz]
 verify_jwt = true
 
+[functions.assigned-quiz]
+verify_jwt = true
+
 [functions.sdashapi-start]
 verify_jwt = true
 
