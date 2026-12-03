@@ -15,6 +15,7 @@ import {
   ZoomOut,
 } from "lucide-react";
 import SubscriptionModal from "@/components/SubscriptionModal";
+import PageLoader from "@/components/PageLoader";
 import "react-pdf/dist/Page/AnnotationLayer.css";
 import "react-pdf/dist/Page/TextLayer.css";
 
@@ -165,13 +166,7 @@ const Reader = () => {
     });
   };
 
-  if (loading) {
-    return (
-      <div className="flex min-h-[100svh] items-center justify-center bg-background px-4">
-        <p className="text-sm text-muted-foreground">Loading...</p>
-      </div>
-    );
-  }
+  if (loading) return <PageLoader />;
 
   if (blocked) {
     return (
@@ -206,7 +201,7 @@ const Reader = () => {
           </div>
         </header>
         <div className="mx-auto w-full max-w-3xl flex-1 px-4 py-6">
-          <div className="prose prose-sm max-w-none dark:prose-invert">
+          <div className="prose prose-base max-w-none dark:prose-invert">
             {summary.split("\n").map((paragraph, idx) => {
               const trimmed = paragraph.trim();
               if (!trimmed) return <br key={idx} />;
@@ -216,7 +211,7 @@ const Reader = () => {
               if (/^\d+\./.test(trimmed) && trimmed.length < 80) {
                 return <h4 key={idx} className="mb-1 mt-4 text-sm font-semibold text-foreground">{trimmed}</h4>;
               }
-              return <p key={idx} className="mb-3 text-sm leading-relaxed text-muted-foreground">{trimmed}</p>;
+              return <p key={idx} className="mb-3 text-base leading-relaxed text-muted-foreground">{trimmed}</p>;
             })}
           </div>
         </div>
