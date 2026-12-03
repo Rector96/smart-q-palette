@@ -40,6 +40,7 @@ const SavedTutorLessons = () => {
     const next = lessons.filter((_, itemIndex) => itemIndex !== index);
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      window.dispatchEvent(new Event("rockcbt:saved-lessons-updated"));
       setLessons(next);
       setOpenLesson(null);
       toast({ title: "Lesson deleted", description: "The saved explanation was removed from this device." });
