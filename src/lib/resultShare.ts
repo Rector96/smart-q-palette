@@ -237,7 +237,8 @@ export async function drawReferralShareCard(canvas: HTMLCanvasElement, referralC
   background.addColorStop(0, '#102f82'); background.addColorStop(0.58, '#1754cf'); background.addColorStop(1, '#2877e8');
   context.fillStyle = background; context.fillRect(0, 0, width, height);
   context.globalAlpha = 0.11; context.fillStyle = '#ffffff'; context.beginPath(); context.arc(1080, 80, 220, 0, Math.PI * 2); context.fill(); context.beginPath(); context.arc(80, 650, 180, 0, Math.PI * 2); context.fill(); context.globalAlpha = 1;
-  await drawBrandLogo(context, 64, 34, 50);\n  context.fillStyle = '#ffffff'; context.font = '800 48px system-ui, -apple-system, Segoe UI, sans-serif'; context.fillText('ROCKCBT', 124, 92);
+  await drawBrandLogo(context, 64, 34, 50);
+  context.fillStyle = '#ffffff'; context.font = '800 48px system-ui, -apple-system, Segoe UI, sans-serif'; context.fillText('ROCKCBT', 124, 92);
   context.fillStyle = 'rgba(255,255,255,.78)'; context.font = '700 25px system-ui, -apple-system, Segoe UI, sans-serif'; context.fillText('REFER  •  PRACTISE  •  EARN', 68, 142);
   context.font = '800 86px system-ui, -apple-system, Segoe UI, sans-serif'; context.fillStyle = '#ffffff'; context.fillText('Invite friends. Earn', 64, 280);
   context.fillStyle = '#8ef0c2'; context.font = '900 142px system-ui, -apple-system, Segoe UI, sans-serif'; context.fillText('₦500', 60, 438);
