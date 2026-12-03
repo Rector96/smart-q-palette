@@ -551,7 +551,7 @@ const Referral = () => {
             </Card>
           </>
         )}
-          <div className="referral-footer flex flex-wrap items-center justify-center gap-2 pb-1 text-center text-[10px]">
+          <div className="referral-footer flex flex-wrap items-center justify-center gap-3 pb-2 text-center text-xs leading-relaxed">
             <Link to="/notifications" className="font-semibold text-primary hover:underline">View complete account history</Link>
             <span className="text-muted-foreground">Rewards are credited after a successful subscription · Minimum withdrawal: ₦1,000</span>
           </div>
