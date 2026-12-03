@@ -154,8 +154,9 @@ const AssignedQuiz = () => {
     if (!Number.isInteger(count) || count < 1 || count > 100 ||
         !Number.isInteger(duration) || duration < 1 || duration > 1440 ||
         !Number.isInteger(maxParticipants) || maxParticipants < 2 || maxParticipants > 1000 ||
-        Number.isNaN(deadlineDate.getTime()) || deadlineDate.getTime() <= Date.now()) {
-      toast({ title: "Check the question count, duration, participant limit and deadline.", variant: "destructive" });
+        Number.isNaN(deadlineDate.getTime()) || deadlineDate.getTime() <= Date.now() ||
+        deadlineDate.getTime() > Date.now() + 90 * 24 * 60 * 60 * 1000) {
+      toast({ title: "Check the question count, duration, participant limit and deadline. The deadline must be within 90 days.", variant: "destructive" });
       return;
     }
     setCreating(true);
