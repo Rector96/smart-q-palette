@@ -9,7 +9,6 @@ import { motion } from "framer-motion";
 import { useToast } from "@/hooks/use-toast";
 import SubscriptionModal from "@/components/SubscriptionModal";
 import { TutorMessage, type TutorStructured } from "@/components/tutor/TutorMessage";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 type Message = { role: "user" | "assistant"; content: string; structured?: TutorStructured; retryPrompt?: string };
 const CHAT_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/ai-tutor`;
@@ -86,7 +85,6 @@ const AITutor = () => {
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [showSub, setShowSub] = useState(false);
-  const [showTutorWelcome, setShowTutorWelcome] = useState(false);
   const [blocked, setBlocked] = useState(false);
   const [isPro, setIsPro] = useState(false);
   const [usageCount, setUsageCount] = useState(0);
@@ -97,23 +95,8 @@ const AITutor = () => {
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
-    if (!user?.id) return;
-    const welcomeKey = "rockcbt-tutor-welcomed-" + user.id;
-    let hasSeenWelcome = false;
-    try {
-      hasSeenWelcome = window.localStorage.getItem(welcomeKey) === "true";
-      if (!hasSeenWelcome) window.localStorage.setItem(welcomeKey, "true");
-    } catch {
-      // Storage may be unavailable in private or restricted browsing modes.
-      // Keep the welcome experience usable for this session.
-    }
-    setShowTutorWelcome(!hasSeenWelcome);
     setMessages([{ role: "assistant", content: welcomeMessage, structured: { type: "chat", message: welcomeMessage } }]);
-  }, [user?.id, welcomeMessage]);
-
-  const proceedToTutor = () => {
-    setShowTutorWelcome(false);
-  };
+  }, [welcomeMessage]);
 
   useEffect(() => {
     if (!user) return;
@@ -332,10 +315,13 @@ const AITutor = () => {
           )}
 
           {messages.length === 1 && !isLoading && (
-            <div className="ml-10 space-y-3 sm:ml-12">
-              <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground"><GraduationCap className="h-4 w-4 text-primary" /> Start with one of these</div>
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                {quickPrompts.map(prompt => <button key={prompt} type="button" onClick={() => sendMessage(prompt)} className="min-h-12 rounded-xl border border-border/70 bg-card px-3.5 py-3 text-left text-[13px] leading-relaxed text-muted-foreground transition-all hover:border-primary/40 hover:bg-primary/5 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:scale-[0.99] sm:text-sm">{prompt}</button>)}
+            <div className="space-y-3 rounded-2xl border border-violet-100 bg-violet-50/60 p-3 dark:border-violet-900 dark:bg-violet-950/15 sm:p-4">
+              <div>
+                <div className="flex items-center gap-2 text-sm font-bold text-foreground"><GraduationCap className="h-4 w-4 text-violet-600" /> What shall we learn today?</div>
+                <p className="mt-1 text-xs text-muted-foreground">Choose a topic or type your own question below.</p>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                {quickPrompts.map((prompt, index) => <button key={prompt} type="button" onClick={() => sendMessage(prompt)} className="flex min-h-[76px] min-w-0 items-center rounded-xl border border-border/70 bg-card px-3 py-3 text-left text-xs font-semibold leading-5 text-foreground shadow-sm transition-colors hover:border-violet-300 hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:scale-[0.99] sm:min-h-20 sm:px-4 sm:text-sm"><span className="line-clamp-3">{["Maths · Equations","English · Comprehension","Physics · Newton's laws","Biology · Quick quiz"][index]}</span></button>)}
               </div>
             </div>
           )}
@@ -385,22 +371,6 @@ const AITutor = () => {
         </div>
       </footer>
       <SubscriptionModal open={showSub} onOpenChange={setShowSub} />
-      <Dialog open={showTutorWelcome} onOpenChange={setShowTutorWelcome}>
-        <DialogContent className="max-w-xs rounded-2xl p-5">
-          <DialogHeader className="items-center text-center">
-            <div className="mb-1 flex h-11 w-11 items-center justify-center rounded-2xl bg-primary/10 text-primary">
-              <Sparkles className="h-5 w-5" />
-            </div>
-            <DialogTitle className="text-lg">Welcome{firstName === "there" ? "" : `, ${firstName}`}!</DialogTitle>
-            <DialogDescription className="text-sm leading-relaxed">
-              Ask ROCKCBT AI a question and get clear, step-by-step help with your studies.
-            </DialogDescription>
-          </DialogHeader>
-          <Button onClick={proceedToTutor} className="h-10 w-full rounded-xl">
-            Start learning <Send className="ml-2 h-4 w-4" />
-          </Button>
-        </DialogContent>
-      </Dialog>
     </section>
   );
 };
