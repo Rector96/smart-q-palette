@@ -20,7 +20,7 @@ const Terms = () => {
       <main className="max-w-3xl mx-auto px-4 py-10 prose prose-sm max-w-none">
         <h1 className="text-2xl font-bold mb-6">Terms of Service</h1>
         <p className="text-xs text-muted-foreground mb-4">Last updated: February 2026</p>
-        <section className="space-y-4 text-xs text-muted-foreground leading-relaxed">
+        <section className="space-y-4 text-sm text-muted-foreground leading-relaxed">
           <div><h2 className="text-sm font-semibold text-foreground mb-1">1. Acceptance</h2><p>By using ROCKCBT, you agree to these terms. If you don't agree, please don't use the platform.</p></div>
           <div><h2 className="text-sm font-semibold text-foreground mb-1">2. Service Description</h2><p>ROCKCBT provides AI-powered CBT practice, tutoring, and performance tracking for students preparing for JAMB, WAEC, NECO and other exams.</p></div>
           <div><h2 className="text-sm font-semibold text-foreground mb-1">3. Accounts</h2><p>You must provide accurate information when creating an account. You are responsible for maintaining the security of your account credentials.</p></div>
