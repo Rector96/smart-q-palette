@@ -142,31 +142,9 @@ serve(async (req) => {
       : "";
     if (!accountName) return json({ verified: false, error: "Paystack could not verify this bank account." }, action === "resolve_account" ? 200 : 422);
 
-    // Compare against the name recorded at signup. This check is performed on
-    // the server for both verification and saving; a browser cannot bypass it.
-    const serviceClient = createClient(supabaseUrl, serviceKey, {
-      auth: { persistSession: false, autoRefreshToken: false },
-    });
-    const { data: referralProfile, error: profileError } = await serviceClient
-      .from("referral_profiles")
-      .select("signup_full_name")
-      .eq("user_id", userId)
-      .maybeSingle();
-    if (profileError) {
-      console.error("Could not load the protected signup name:", profileError.message);
-      return json({ verified: false, error: "We could not confirm your registered name. Please try again." }, action === "resolve_account" ? 200 : 500);
-    }
-    const registeredName = String(referralProfile?.signup_full_name || "").trim();
-    const normalizeName = (value: string) => value.normalize("NFKC").toLowerCase().replace(/[^a-z0-9]/g, "");
-    if (!registeredName) {
-      return json({ verified: false, error: "Your ROCKCBT account has no saved signup name. Please contact support before adding a withdrawal account." }, action === "resolve_account" ? 200 : 400);
-    }
-    if (normalizeName(accountName) !== normalizeName(registeredName)) {
-      return json({
-        error: "The bank account name does not match the name on your ROCKCBT profile. Please use an account registered in your name.",
-      }, action === "resolve_account" ? 200 : 422);
-    }
-
+    // Account ownership names may legitimately differ from the ROCKCBT profile name.
+    // Paystack's successful account resolution is the verification authority.
+    // The verified bank name is shown to the user for confirmation before saving.
     if (action === "resolve_account") {
       return json({ verified: true, account_name: accountName });
     }

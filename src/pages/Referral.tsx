@@ -163,19 +163,15 @@ const Referral = () => {
     });
     setBankBusy(false);
     if (error || !data?.verified) {
-      const reason = String(data?.error || "");
-      const isNameMismatch = /does not match|name mismatch|registered name/i.test(reason);
       toast({
-        title: isNameMismatch ? "This account name doesn't match" : "We couldn't verify this account",
-        description: isNameMismatch
-          ? "Please use a bank account registered in the same name as your ROCKCBT profile. If you need help, contact our support team."
-          : "Please check the bank and 10-digit account number, then try again. If the problem continues, contact support.",
+        title: "We couldn't verify this account",
+        description: "Please check the bank and 10-digit account number, then try again. If the problem continues, contact support.",
         variant: "destructive",
       });
       return;
     }
     setVerifiedAccountName(data.account_name);
-    toast({ title: "Account verified", description: "Confirm the account name before saving." });
+    toast({ title: "Account verified", description: "Review the verified bank account name before saving." });
   };
 
   const saveTestBank = async () => {
@@ -261,7 +257,7 @@ const Referral = () => {
       const friendlyMessage = /insufficient|balance/i.test(message)
         ? "Your available referral balance may have changed. Refresh your wallet and try again."
         : /verified bank|bank account/i.test(message)
-        ? "Please choose a verified bank account in your name."
+        ? "Please choose one of your saved, Paystack-verified bank accounts."
         : /restricted|blocked/i.test(message)
         ? "Withdrawals are temporarily on hold. Please contact ROCKCBT support."
         : "We couldn't submit your withdrawal. Please check your details and try again. If the problem continues, contact support.";
@@ -375,7 +371,7 @@ const Referral = () => {
 
               <Card className="referral-bank rounded-2xl shadow-sm">
                 <CardContent className="space-y-3 p-3 sm:p-4">
-                  <div className="flex items-center gap-2"><Landmark className="h-5 w-5 text-primary" /><div><h2 className="font-bold">Bank account</h2><p className="text-xs text-muted-foreground">Verify the account name before saving your payout account.</p></div></div>
+                  <div className="flex items-center gap-2"><Landmark className="h-5 w-5 text-primary" /><div><h2 className="font-bold">Bank account</h2><p className="text-xs text-muted-foreground">Verify your bank account number before saving your payout account.</p></div></div>
                   {bankAccounts.map((account) => (
                     <div key={account.id} className="flex items-center justify-between gap-3 rounded-xl border p-3">
                       <div className="min-w-0"><p className="truncate text-sm font-semibold">{account.account_name}</p><p className="text-xs text-muted-foreground">{account.bank_name} · {account.account_number_masked}</p></div>
@@ -399,7 +395,7 @@ const Referral = () => {
                     </div>
                     <div className="space-y-1.5"><Label htmlFor="referral-account-number">10-digit account number</Label><Input id="referral-account-number" inputMode="numeric" maxLength={10} value={accountNumber} onChange={(event) => { setAccountNumber(event.target.value.replace(/\D/g, "").slice(0, 10)); setVerifiedAccountName(""); }} placeholder="Enter account number" /></div>
                   </div>
-                  <p className="text-xs text-muted-foreground">Choose a bank from the list. Paystack must verify the account before it can be saved; test-mode verification limits cannot be bypassed by entering a bank code manually.</p>
+                  <p className="text-xs text-muted-foreground">Choose a bank and enter the 10-digit account number. Paystack verifies the account and displays the registered account name for you to confirm. It does not need to match your ROCKCBT profile name.</p>
                   {verifiedAccountName && <div className="rounded-xl border border-primary/30 bg-primary/5 p-3"><p className="text-xs text-muted-foreground">Paystack verified account name</p><p className="font-semibold">{verifiedAccountName}</p></div>}
                   {!verifiedAccountName ? <Button variant="outline" className="w-full" disabled={bankBusy || !banks.length} onClick={() => void verifyBank()}>{bankBusy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Verify account</Button> :
                     <Button className="w-full" disabled={bankBusy} onClick={() => void saveBank()}>{bankBusy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Confirm and save bank account</Button>}
