@@ -218,7 +218,7 @@ const QuizResultMobileShare = ({
         return;
       }
       const placement = rankText ? ` and ranked ${rankText}` : "";
-      const message = `${name} scored ${correct}/${total} in ${subject}${placement}. Can you beat my score?`;
+      const message = `${name} scored ${correct}/${total} in ${subject}${placement} on ROCKCBT. Can you beat my score? Try JAMB, WAEC and NECO CBT practice here:`;
       const whatsappUrl = `https://wa.me/?text=${encodeURIComponent(`${message}\n${link}`)}`;
       if (shareWindow) {
         shareWindow.location.href = whatsappUrl;

@@ -24,7 +24,7 @@ const ReferralSharePanel = ({ referralCode, shareUrl }: Props) => {
   const share = async () => {
     if (!shareUrl || busy) return;
     setBusy(true);
-    const message = "Join me on ROCKCBT for smarter exam practice. I earn ₦500 when you subscribe through my referral link: " + shareUrl;
+    const message = "I use ROCKCBT to practise JAMB, WAEC and NECO past questions and prepare with CBT exams. Join through my link and start practising: " + shareUrl + "\n\nIf you choose a qualifying ₦2,500 subscription, I receive a ₦500 referral reward. You can also earn by sharing your own link.";
     try {
       if (navigator.share) await navigator.share({ title: "Join ROCKCBT — earn and practise", text: message, url: shareUrl });
       else { await navigator.clipboard.writeText(message); toast({ title: "Invite message copied", description: "Paste it into WhatsApp or your preferred app." }); }
