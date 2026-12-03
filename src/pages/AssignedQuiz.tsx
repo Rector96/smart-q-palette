@@ -428,13 +428,22 @@ const AssignedQuiz = () => {
         ) : (
           <Card className="rounded-2xl">
             <CardHeader>
-              <CardTitle>Exam settings</CardTitle>
-              <CardDescription>Questions are selected from the published ROCKCBT question bank.</CardDescription>
+              <CardTitle>Build your assignment</CardTitle>
+              <CardDescription>Generate original questions with AI or fetch past questions from SdashAPI. Review the questions before creating the exam.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-5">
               <div className="space-y-2">
                 <Label htmlFor="assignment-title">Assignment title</Label>
                 <Input id="assignment-title" value={title} onChange={e => setTitle(e.target.value)} maxLength={120} placeholder="e.g. Biology revision test - Week 3" className="h-11" />
+              </div>
+              <div className="space-y-3">
+                <Label>Question source</Label>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <Button type="button" variant={questionSource === "sdashapi" ? "default" : "outline"} className="h-auto min-h-12 justify-start whitespace-normal py-3 text-left" onClick={() => { setQuestionSource("sdashapi"); setPreviewQuestions([]); }}><BookOpenCheck className="mr-2 h-4 w-4 shrink-0" /> SdashAPI past questions</Button>
+                  <Button type="button" variant={questionSource === "ai" ? "default" : "outline"} className="h-auto min-h-12 justify-start whitespace-normal py-3 text-left" onClick={() => { setQuestionSource("ai"); setPreviewQuestions([]); }}><ClipboardList className="mr-2 h-4 w-4 shrink-0" /> Generate with AI</Button>
+                </div>
+                {questionSource === "ai" && <div className="space-y-2"><Label htmlFor="assignment-topic">Topic or area to cover</Label><Input id="assignment-topic" value={topic} onChange={e => { setTopic(e.target.value); setPreviewQuestions([]); }} maxLength={300} placeholder="e.g. Cell structure, photosynthesis and transport in plants" className="h-11" /><p className="text-xs text-muted-foreground">AI creates original questions for the selected subject, examination and year.</p></div>}
+                {questionSource === "sdashapi" && <p className="text-xs text-muted-foreground">Past questions are fetched securely from SdashAPI using the server-configured access token. Provider errors are shown directly; local questions are not substituted.</p>}
               </div>
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-2">
