@@ -167,15 +167,17 @@ const AssignedQuiz = () => {
       let questions: AssignmentQuestion[] = [];
       if (questionSource === "ai") {
         for (let remaining = count; remaining > 0;) {
-          const batchCount = Math.min(50, remaining);
+          // The shared AI generator requires batches of 5–50. Request at least 5
+          // for a final short batch, then keep only the number the teacher requested.
+          const batchCount = Math.min(50, Math.max(5, remaining));
           const { data, error } = await supabase.functions.invoke("live-quiz", {
             body: { action: "generate", subject, topic: topic.trim(), num_questions: batchCount, difficulty: "mixed", quiz_type: "examination", examination: board, exam_year: Number(year) },
           });
           if (error) throw new Error(await getFunctionErrorMessage(error, "AI question generation failed."));
           if (data?.error) throw new Error(data.error);
           if (!Array.isArray(data?.questions) || data.questions.length !== batchCount) throw new Error("AI did not return the complete question batch.");
-          questions = questions.concat(data.questions as AssignmentQuestion[]);
-          remaining -= batchCount;
+          questions = questions.concat((data.questions as AssignmentQuestion[]).slice(0, remaining));
+          remaining -= Math.min(batchCount, remaining);
         }
       } else {
         const providerSubject = SDASHAPI_SUBJECTS.find(item => item.name.toLowerCase() === subject.toLowerCase());
