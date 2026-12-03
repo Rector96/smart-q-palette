@@ -133,7 +133,30 @@ const Dashboard = () => {
 
     try {
       if (navigator.share) {
-        await navigator.share(shareData);
+        // Attach the branded image where the browser supports file sharing.
+        // Text-only sharing cannot force WhatsApp to display a logo preview.
+        let imageFile: File | null = null;
+        try {
+          const response = await fetch("/rockcbt-share-card.png", { cache: "force-cache" });
+          if (response.ok) {
+            const imageBlob = await response.blob();
+            imageFile = new File([imageBlob], "rockcbt-share-card.png", {
+              type: imageBlob.type || "image/png",
+            });
+          }
+        } catch {
+          // Keep link sharing available if the image cannot be fetched.
+        }
+
+        if (imageFile && navigator.canShare?.({ files: [imageFile] })) {
+          await navigator.share({
+            title: shareData.title,
+            text: `${shareData.text} ${shareData.url}`,
+            files: [imageFile],
+          });
+        } else {
+          await navigator.share(shareData);
+        }
       } else {
         await navigator.clipboard.writeText(`${shareData.text} ${shareData.url}`);
         toast({ title: "ROCKCBT invite copied", description: "Share it with friends to spread the word." });
