@@ -25,7 +25,7 @@ const PageLoader = () => {
           animate={shouldReduceMotion ? { scale: 1 } : { scale: [1, 1.05, 1] }}
           transition={shouldReduceMotion ? { duration: 0 } : { duration: 1.5, repeat: Infinity, ease: "easeInOut" }}
         />
-        <div className="flex gap-1.5 mt-2">
+        <div aria-hidden="true" className="flex gap-1.5 mt-2">
           {[0, 1, 2].map((i) => (
             <motion.div
               key={i}
