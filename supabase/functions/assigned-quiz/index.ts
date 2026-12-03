@@ -78,18 +78,39 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === "class_list") {
-      const [{ data: owned, error: ownedError }, { data: memberships, error: membershipError }] = await Promise.all([
-        admin.from("quiz_classes").select("id,name,description,invite_code,created_at").eq("owner_id", user.id).order("created_at", { ascending: false }),
-        admin.from("quiz_class_members").select("class_id,display_name,joined_at,quiz_classes(id,name,description,invite_code,owner_id)").eq("student_id", user.id).order("joined_at", { ascending: false }),
-      ]);
-      if (ownedError) throw ownedError;
-      if (membershipError) throw membershipError;
+      const owned: Array<{ id: string; name: string; description: string | null; invite_code: string; created_at: string }> = [];
+      for (let offset = 0; ; offset += 1000) {
+        const { data: page, error } = await admin.from("quiz_classes")
+          .select("id,name,description,invite_code,created_at")
+          .eq("owner_id", user.id)
+          .order("created_at", { ascending: false })
+          .order("id", { ascending: true })
+          .range(offset, offset + 999);
+        if (error) throw error;
+        owned.push(...(page ?? []));
+        if (!page || page.length < 1000) break;
+      }
+
+      const memberships: Array<{
+        class_id: string;
+        display_name: string | null;
+        joined_at: string;
+        quiz_classes: { id: string; name: string; description: string | null; invite_code: string; owner_id: string } | null;
+      }> = [];
+      for (let offset = 0; ; offset += 1000) {
+        const { data: page, error } = await admin.from("quiz_class_members")
+          .select("class_id,display_name,joined_at,quiz_classes(id,name,description,invite_code,owner_id)")
+          .eq("student_id", user.id)
+          .order("joined_at", { ascending: false })
+          .order("class_id", { ascending: true })
+          .range(offset, offset + 999);
+        if (error) throw error;
+        memberships.push(...(page ?? []) as typeof memberships);
+        if (!page || page.length < 1000) break;
+      }
       return respond({
-        owned_classes: owned ?? [],
-        joined_classes: (memberships ?? []).map((m: {
-          quiz_classes: { id: string; name: string; description: string | null; invite_code: string; owner_id: string } | null;
-          joined_at: string;
-        }) => ({ ...(m.quiz_classes ?? {}), joined_at: m.joined_at })),
+        owned_classes: owned,
+        joined_classes: memberships.map(m => ({ ...(m.quiz_classes ?? {}), joined_at: m.joined_at })),
       });
     }
 
