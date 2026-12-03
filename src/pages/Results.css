@@ -1075,8 +1075,8 @@
     font-size: 14px;
   }
   .cbt-results-actions > button {
-    min-height: 42px;
+    min-height: 44px;
     padding-inline: 5px;
-    font-size: 10px;
+    font-size: 12px;
   }
 }
