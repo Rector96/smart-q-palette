@@ -132,7 +132,7 @@ serve(async (req) => {
     // Enforce the five-answer free allowance on the server. A conditional update
     // reserves a use atomically, so parallel requests cannot exceed the limit.
     const authorization = req.headers.get("Authorization") ?? "";
-    const token = authorization.replace(/^Bearer\\s+/i, "");
+    const token = authorization.replace(/^Bearer\s+/i, "");
     if (!token || token === authorization) {
       return jsonError("Please sign in to use ROCKCBT AI Tutor.", 401);
     }
