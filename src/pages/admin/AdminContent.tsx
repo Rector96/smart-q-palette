@@ -291,7 +291,7 @@ const AdminContent = () => {
                 <FileText className="h-5 w-5 text-primary" />
                 <h3 className="text-sm font-bold">Bulk Upload via CSV</h3>
               </div>
-              <p className="text-[10px] text-muted-foreground">
+              <p className="text-sm leading-relaxed text-muted-foreground">
                 Required columns: Question, Option_A–D, Correct_Answer. Option_E is supported and required when the answer is E. Optional: Subject, Examination, Year, Topic, Explanation, ExamHint, Diagram_File, or Diagram_URL. Questions can have different years in one file.
               </p>
 
@@ -321,7 +321,7 @@ const AdminContent = () => {
                 <div>
                   <Label className="text-xs">Diagram images</Label>
                   <Input ref={diagramFilesRef} type="file" accept="image/png,image/jpeg,image/webp" multiple onChange={handleDiagramFilesChange} className="h-9 text-xs" />
-                  <p className="mt-1 text-[10px] text-muted-foreground">{diagramFiles.length} images selected; reference filenames in Diagram_File.</p>
+                  <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{diagramFiles.length} images selected; reference filenames in Diagram_File.</p>
                 </div>
               </div>
 
@@ -464,7 +464,7 @@ const AdminContent = () => {
         <section className="space-y-3">
           <div>
             <h2 className="text-sm font-bold">Question Bank by Subject and Year</h2>
-            <p className="text-[11px] text-muted-foreground">Track how many questions are available for each examination year. Counts include all questions in the admin bank.</p>
+            <p className="text-sm leading-relaxed text-muted-foreground">Track how many questions are available for each examination year. Counts include all questions in the admin bank.</p>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {SUBJECTS.map((s) => {
