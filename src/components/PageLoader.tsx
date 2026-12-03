@@ -1,7 +1,9 @@
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import logoImg from "@/assets/logo.png";
 
 const PageLoader = () => {
+  const shouldReduceMotion = useReducedMotion();
+
   return (
     <div
       role="status"
@@ -11,25 +13,25 @@ const PageLoader = () => {
       className="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-background"
     >
       <motion.div
-        initial={{ opacity: 0, scale: 0.8 }}
+        initial={shouldReduceMotion ? false : { opacity: 0, scale: 0.8 }}
         animate={{ opacity: 1, scale: 1 }}
-        transition={{ duration: 0.4, ease: "easeOut" }}
+        transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.4, ease: "easeOut" }}
         className="flex flex-col items-center gap-4"
       >
         <motion.img
           src={logoImg}
           alt="ROCKCBT"
           className="h-20 sm:h-24 md:h-28 w-auto object-contain"
-          animate={{ scale: [1, 1.05, 1] }}
-          transition={{ duration: 1.5, repeat: Infinity, ease: "easeInOut" }}
+          animate={shouldReduceMotion ? { scale: 1 } : { scale: [1, 1.05, 1] }}
+          transition={shouldReduceMotion ? { duration: 0 } : { duration: 1.5, repeat: Infinity, ease: "easeInOut" }}
         />
         <div className="flex gap-1.5 mt-2">
           {[0, 1, 2].map((i) => (
             <motion.div
               key={i}
               className="h-2 w-2 rounded-full bg-primary"
-              animate={{ opacity: [0.3, 1, 0.3] }}
-              transition={{ duration: 1, repeat: Infinity, delay: i * 0.2 }}
+              animate={shouldReduceMotion ? { opacity: 1 } : { opacity: [0.3, 1, 0.3] }}
+              transition={shouldReduceMotion ? { duration: 0 } : { duration: 1, repeat: Infinity, delay: i * 0.2 }}
             />
           ))}
         </div>
