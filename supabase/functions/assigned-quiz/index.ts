@@ -377,7 +377,97 @@ Deno.serve(async (req: Request) => {
       if (suppliedQuestions.length !== questionCount) {
         return respond({ error: "The previewed question count does not match the assignment count. Preview the questions again." }, 422);
       }
-      const selected = suppliedQuestions.map((item) => {
+      let trustedQuestions = suppliedQuestions;
+      if (questionSource === "sdashapi") {
+        const providerSubject = typeof body.provider_subject === "string" ? body.provider_subject.trim().toLowerCase() : "";
+        if (!/^[a-z][a-z0-9_-]{1,49}$/.test(providerSubject)) {
+          return respond({ error: "The selected subject has no valid SdashAPI mapping." }, 400);
+        }
+        const providerEnvironment = (Deno.env.get("SDASHAPI_ENV") ?? "sandbox").trim().toLowerCase();
+        const accessToken = providerEnvironment === "production"
+          ? Deno.env.get("SDASHAPI_PRODUCTION_ACCESS_TOKEN")
+          : Deno.env.get("SDASHAPI_ACCESS_TOKEN");
+        if (!accessToken || !["sandbox", "production"].includes(providerEnvironment)) {
+          return respond({ error: "SdashAPI is not configured for the active environment. Check the server token." }, 503);
+        }
+        const providerType = examination === "JAMB" ? "utme" : examination === "NECO" ? "neco" : "wassce";
+        const providerUrl = new URL("https://sdashapi.com/api/v2/q");
+        providerUrl.searchParams.set("subject", providerSubject);
+        providerUrl.searchParams.set("type", providerType);
+        providerUrl.searchParams.set("year", String(examYear));
+        providerUrl.searchParams.set("limit", String(questionCount));
+        let upstream: Response;
+        try {
+          upstream = await fetch(providerUrl, {
+            headers: { AccessToken: accessToken, Accept: "application/json" },
+            signal: AbortSignal.timeout(25000),
+          });
+        } catch {
+          return respond({ error: "SdashAPI could not be reached while securing the assignment. Please try again." }, 503);
+        }
+        const raw = await upstream.text();
+        let payload: unknown;
+        try { payload = JSON.parse(raw); } catch {
+          return respond({ error: "SdashAPI returned an invalid response while creating the assignment." }, 502);
+        }
+        if (!upstream.ok) {
+          const message = upstream.status === 401 ? "The SdashAPI token is invalid." :
+            upstream.status === 403 ? "This exam selection is not available on your SdashAPI plan." :
+            upstream.status === 404 ? "No questions were found for this subject and year." :
+            upstream.status === 429 ? "SdashAPI request quota has been reached. Try again later." :
+            "SdashAPI could not provide questions right now.";
+          return respond({ error: message }, upstream.status === 429 ? 429 : upstream.status === 404 ? 404 : upstream.status === 403 ? 403 : 503);
+        }
+        const root = payload && typeof payload === "object" ? payload as Record<string, unknown> : {};
+        const rows = Array.isArray(payload) ? payload :
+          Array.isArray(root.data) ? root.data :
+          root.question && typeof root.question === "object" ? [root.question] :
+          root.data && typeof root.data === "object" ? [root.data] : [];
+        const seen = new Set<string>();
+        trustedQuestions = rows.filter((item): item is Record<string, unknown> =>
+          !!item && typeof item === "object" && !Array.isArray(item)
+        ).map(item => {
+          const opts = item.options ?? item.option;
+          const sourceOptions = opts && typeof opts === "object" ? opts as Record<string, unknown> : {};
+          const option = (letter: string) => {
+            const value = sourceOptions[letter] ?? sourceOptions[letter.toLowerCase()];
+            return typeof value === "string" ? value.trim() : "";
+          };
+          return {
+            provider_id: String(item.id ?? ""),
+            question_text: typeof item.question === "string" ? item.question.trim() : "",
+            passage: typeof item.passage === "string" ? item.passage : null,
+            option_a: option("A"), option_b: option("B"), option_c: option("C"), option_d: option("D"),
+            option_e: option("E") || null,
+            diagram_url: typeof item.image === "string" ? item.image : null,
+            topic: typeof item.topic === "string" ? item.topic : null,
+            correct_answer: String(item.answer ?? "").trim().toUpperCase(),
+            explanation: typeof item.solution === "string" ? item.solution : null,
+            exam_hint: null,
+          };
+        }).filter(q => {
+          if (!/^\\d+$/.test(q.provider_id) || seen.has(q.provider_id) ||
+              !q.question_text || !q.option_a || !q.option_b || !q.option_c || !q.option_d ||
+              !["A", "B", "C", "D", "E"].includes(q.correct_answer) ||
+              (q.correct_answer === "E" && !q.option_e)) return false;
+          seen.add(q.provider_id);
+          return true;
+        });
+        if (trustedQuestions.length !== questionCount) {
+          return respond({ error: "SdashAPI could not return the same complete question set at creation time. Please preview again or choose a different selection." }, 422);
+        }
+        const samePreview = trustedQuestions.every((q, index) => {
+          const preview = suppliedQuestions[index] as Record<string, unknown>;
+          return preview && q.question_text === preview.question_text &&
+            q.option_a === preview.option_a && q.option_b === preview.option_b &&
+            q.option_c === preview.option_c && q.option_d === preview.option_d &&
+            (q.option_e ?? null) === (preview.option_e ?? null);
+        });
+        if (!samePreview) {
+          return respond({ error: "SdashAPI question results changed after preview. Review the refreshed questions before creating the assignment." }, 409);
+        }
+      }
+      const selected = trustedQuestions.map((item) => {
         const q = item && typeof item === "object" ? item as Record<string, unknown> : {};
         return {
           id: typeof q.provider_id === "string" ? q.provider_id : crypto.randomUUID(),
