@@ -1,7 +1,8 @@
 import { useAuth } from "@/contexts/AuthContext";
 import { useAdmin } from "@/hooks/useAdmin";
 import { Navigate, useLocation } from "react-router-dom";
-import { Loader2, ShieldAlert } from "lucide-react";
+import { ShieldAlert } from "lucide-react";
+import PageLoader from "@/components/PageLoader";
 import { Button } from "@/components/ui/button";
 
 const AdminRoute = ({ children }: { children: React.ReactNode }) => {
@@ -11,9 +12,7 @@ const AdminRoute = ({ children }: { children: React.ReactNode }) => {
 
   if (authLoading || adminLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
-        <Loader2 className="h-5 w-5 animate-spin text-primary" />
-      </div>
+      <PageLoader />
     );
   }
 
