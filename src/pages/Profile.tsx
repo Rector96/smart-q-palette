@@ -265,7 +265,7 @@ const Profile = () => {
                   <div key={stat.label} className="flex min-w-0 flex-col items-center justify-center px-2 py-2 text-center">
                     <stat.icon aria-hidden="true" className={`mb-1 h-5 w-5 ${stat.color}`} />
                     <p className="text-xl font-bold leading-6 text-[#171b2d]">{stat.value}</p>
-                    <p className="mt-0.5 text-[11px] leading-4 text-[#687386]">{stat.label}</p>
+                    <p className="mt-0.5 text-xs leading-4 text-[#687386]">{stat.label}</p>
                   </div>
                 ))}
                 <div className="col-span-2 flex min-w-0 items-center justify-center gap-3 px-3 py-3 text-left sm:col-span-4 lg:col-span-1 lg:justify-start lg:pl-4">
@@ -273,7 +273,7 @@ const Profile = () => {
                     {bestSubject ? "A+" : "—"}
                   </div>
                   <div className="min-w-0">
-                    <p className="text-[11px] leading-4 text-[#687386]">Best Subject</p>
+                    <p className="text-xs leading-4 text-[#687386]">Best Subject</p>
                     <p className="truncate text-sm font-bold text-[#171b2d]">{bestSubject ? capitalize(bestSubject) : "Keep practicing"}</p>
                   </div>
                 </div>
