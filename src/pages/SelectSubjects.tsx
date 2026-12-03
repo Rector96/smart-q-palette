@@ -203,7 +203,7 @@ const SelectSubjects = () => {
       </header>
 
       <main className="max-w-3xl mx-auto px-4 py-6">
-        <p className="text-xs text-muted-foreground mb-4">
+        <p className="text-sm text-muted-foreground mb-4">
           {mode === "revision"
             ? "Choose a subject to review. Questions you have practised and are due to repeat will appear first."
             : isMock
@@ -233,8 +233,8 @@ const SelectSubjects = () => {
                     >
                       <CardContent className="p-4 text-center">
                         <GraduationCap className="h-6 w-6 mx-auto mb-2 text-primary" />
-                        <p className="text-xs font-medium">{exam}</p>
-                        <p className="text-[10px] text-muted-foreground mt-1">{hasContent ? (catalogProvider === "sdashapi" ? "SdashAPI catalog" : "ROCKCBT bank ready") : "No questions yet"}</p>
+                        <p className="text-sm font-semibold">{exam}</p>
+                        <p className="text-[11px] text-muted-foreground mt-1">{hasContent ? (catalogProvider === "sdashapi" ? "SdashAPI catalog" : "ROCKCBT bank ready") : "No questions yet"}</p>
                       </CardContent>
                     </Card>
                   </motion.div>
@@ -319,7 +319,7 @@ const SelectSubjects = () => {
                             <CardContent className="p-4 text-center relative">
                               {isSelected && <div className="absolute top-2 right-2 h-5 w-5 rounded-full bg-primary flex items-center justify-center"><Check className="h-3 w-3 text-primary-foreground" /></div>}
                               <Icon className="h-6 w-6 mx-auto mb-2 text-primary" />
-                              <p className="text-xs font-medium">{getSubjectLabel(name)}</p>
+                              <p className="text-sm font-medium">{getSubjectLabel(name)}</p>
                             </CardContent>
                           </Card>
                         </motion.div>
