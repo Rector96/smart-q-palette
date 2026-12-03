@@ -17,6 +17,7 @@ type AssignmentQuestion = {
   option_c: string;
   option_d: string;
   option_e?: string | null;
+  diagram_url?: string | null;
 };
 
 type AssignmentRoom = {
@@ -274,6 +275,18 @@ const AssignedQuizTake = () => {
             {question && (
               <Card className="rounded-2xl">
                 <CardHeader><CardTitle className="text-base leading-relaxed">{questionIndex + 1}. {question.question_text}</CardTitle>{question.passage && <CardDescription className="whitespace-pre-wrap rounded-xl bg-muted/50 p-3 text-sm leading-relaxed">{question.passage}</CardDescription>}</CardHeader>
+                {question.diagram_url && (
+                  <div className="px-6">
+                    <figure className="overflow-hidden rounded-2xl border border-border/60 bg-card p-2 sm:p-3">
+                      <img
+                        src={question.diagram_url}
+                        alt={`Diagram for question ${questionIndex + 1}`}
+                        className="mx-auto max-h-[50vh] w-full object-contain"
+                        loading="lazy"
+                      />
+                    </figure>
+                  </div>
+                )}
                 <CardContent className="space-y-3">
                   {options.map(([letter, value]) => (
                     <button key={letter} type="button" disabled={saving || finalizing} onClick={() => void choose(letter)}
