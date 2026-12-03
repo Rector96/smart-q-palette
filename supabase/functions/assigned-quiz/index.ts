@@ -16,7 +16,7 @@ function respond(body: unknown, status = 200) {
 function statusFor(message: string): number {
   if (message.includes("ROOM_NOT_FOUND") || message.includes("ATTEMPT_NOT_FOUND")) return 404;
   if (message.includes("NOT_ASSIGNED") || message.includes("NOT_AN_ASSIGNED_QUIZ") ||
-      message.includes("CLASS_NOT_OWNED")) return 403;
+      message.includes("CLASS_NOT_OWNED") || message.includes("HOST_CANNOT_ATTEMPT")) return 403;
   if (message.includes("DEADLINE") || message.includes("CLOSED") ||
       message.includes("EXPIRED") || message.includes("NOT_ACTIVE") ||
       message.includes("FULL") || message.includes("TOO_LATE") ||
@@ -280,6 +280,7 @@ Deno.serve(async (req: Request) => {
       if (!isEligible) return respond({ error: "You are not enrolled in this assignment's class." }, 403);
 
       if (action === "start") {
+        if (isHost) return respond({ error: "Teachers cannot take their own assigned exam." }, 403);
         const { data: attempt, error } = await admin.rpc("quiz_assigned_start_attempt_internal", {
           p_user_id: user.id,
           p_room_id: room.id,
@@ -350,6 +351,7 @@ Deno.serve(async (req: Request) => {
         : message.includes("ASSIGNMENT_CLOSED") ? "This assignment is closed."
         : message.includes("ATTEMPT_NOT_ACTIVE") ? "This attempt is no longer active."
         : message.includes("ATTEMPT_NOT_FOUND") ? "Your attempt could not be found."
+        : message.includes("HOST_CANNOT_ATTEMPT") ? "Teachers cannot take their own assigned exam."
         : message.includes("CLASS_NOT_OWNED") ? "You can only assign quizzes to a class you manage."
         : message.includes("INVALID_ASSIGNMENT") || message.includes("INVALID_QUESTION") || message.includes("INVALID_EXAMINATION") ? "The assignment details are invalid. Check your settings and questions."
         : message.includes("ROOM_NOT_FOUND") ? "Assignment not found."
