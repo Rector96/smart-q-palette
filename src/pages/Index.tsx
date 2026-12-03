@@ -286,7 +286,7 @@ const Index = () => {
                   </div>
                   <ul className="space-y-2 mb-6">
                     {pricingBenefits.map((f) => (
-                      <li key={f} className="flex items-center gap-2 text-xs">
+                      <li key={f} className="flex items-center gap-2 text-sm">
                         <CheckCircle2 className="h-3.5 w-3.5 text-success shrink-0" />
                         {f}
                       </li>
