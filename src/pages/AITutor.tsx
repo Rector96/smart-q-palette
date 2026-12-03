@@ -11,7 +11,7 @@ import SubscriptionModal from "@/components/SubscriptionModal";
 import { TutorMessage, type TutorStructured } from "@/components/tutor/TutorMessage";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
-type Message = { role: "user" | "assistant"; content: string; structured?: TutorStructured };
+type Message = { role: "user" | "assistant"; content: string; structured?: TutorStructured; retryPrompt?: string };
 const CHAT_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/ai-tutor`;
 const MAX_FREE_USES = 2;
 
@@ -217,7 +217,8 @@ const AITutor = () => {
       setMessages(prev => [...prev, {
         role: "assistant",
         content: "I couldn't complete that explanation just now. Your question is still here — please tap send again and I'll try once more.",
-        structured: { type: "chat", message: "I couldn't complete that explanation just now. Your question is still here — please tap send again and I'll try once more." },
+        structured: { type: "chat", message: "The explanation could not be completed. Use the retry button below to try again." },
+        retryPrompt: trimmed,
       }]);
     } finally {
       setIsLoading(false);
@@ -284,7 +285,7 @@ const AITutor = () => {
               <div className={`min-w-0 rounded-2xl px-3.5 py-3 text-[14px] leading-7 shadow-sm [overflow-wrap:anywhere] sm:px-5 sm:py-4 sm:text-[15px] ${msg.role === "user" ? "max-w-[calc(100%-2.5rem)] rounded-br-md bg-primary text-primary-foreground sm:max-w-[88%]" : msg.structured?.type === "lesson" ? "w-full max-w-full rounded-bl-md border border-border/70 bg-card text-card-foreground sm:max-w-[min(100%,48rem)]" : "max-w-[calc(100%-2.5rem)] rounded-bl-md border border-border/70 bg-card text-card-foreground sm:max-w-[88%]"}`}>
                 {msg.role === "assistant"
                   ? msg.structured
-                    ? <TutorMessage response={msg.structured} onPracticeAnswer={(answer) => sendMessage(`My answer to the practice question is: ${answer}. Please check my answer, explain gently if I made a mistake, and help me try again if needed.`)} onFollowUp={(prompt) => sendMessage(prompt)} onRetry={() => { const previousQuestion = messages.slice(0, i).reverse().find(item => item.role === "user"); if (previousQuestion) void sendMessage(previousQuestion.content); }} />
+                    ? <div className="space-y-3"><TutorMessage response={msg.structured} onPracticeAnswer={(answer) => sendMessage(`My answer to the practice question is: ${answer}. Please check my answer, explain gently if I made a mistake, and help me try again if needed.`)} onFollowUp={(prompt) => sendMessage(prompt)} onRetry={() => { const previousQuestion = messages.slice(0, i).reverse().find(item => item.role === "user"); if (previousQuestion) void sendMessage(previousQuestion.content); }} />{msg.retryPrompt && <Button type="button" size="sm" variant="outline" className="h-9 rounded-xl" onClick={() => void sendMessage(msg.retryPrompt!)} disabled={isLoading}><Sparkles className="mr-2 h-3.5 w-3.5" /> Try again</Button>}</div>
                     : <p>{msg.content}</p>
                   : <p className="whitespace-pre-wrap break-words">{msg.content}</p>}
               </div>
