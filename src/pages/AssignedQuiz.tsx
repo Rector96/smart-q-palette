@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { SUBJECTS } from "@/lib/subjects";
+import { SDASHAPI_SUBJECTS } from "@/lib/sdashapi";
 import DesktopHeader from "@/components/DesktopHeader";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -13,6 +14,8 @@ import { ArrowLeft, BookOpenCheck, CalendarClock, Check, ClipboardList, Copy, Lo
 import { useToast } from "@/hooks/use-toast";
 
 type ExamBoard = "JAMB" | "WAEC" | "NECO";
+type QuestionSource = "ai" | "sdashapi";
+type AssignmentQuestion = { question_text: string; passage?: string | null; option_a: string; option_b: string; option_c: string; option_d: string; option_e?: string | null; diagram_url?: string | null; topic?: string | null; correct_answer: string; explanation?: string | null; exam_hint?: string | null; provider_id?: string };
 type QuizClass = { id: string; name: string; description?: string | null; invite_code: string; joined_at?: string };
 type TeacherAttempt = { user_id: string; display_name: string; status: string; score: number | null; total_questions: number; submitted_at: string | null };
 type TeacherAssignment = { id: string; title: string; subject: string; room_code: string; num_questions: number; assignment_deadline: string; status: string; attempt_count: number; submitted_count: number; attempts: TeacherAttempt[] };
@@ -30,6 +33,10 @@ const AssignedQuiz = () => {
   const [board, setBoard] = useState<ExamBoard>("JAMB");
   const [year, setYear] = useState(String(new Date().getFullYear()));
   const [questionCount, setQuestionCount] = useState("20");
+  const [questionSource, setQuestionSource] = useState<QuestionSource>("sdashapi");
+  const [topic, setTopic] = useState("");
+  const [previewQuestions, setPreviewQuestions] = useState<AssignmentQuestion[]>([]);
+  const [previewing, setPreviewing] = useState(false);
   const [durationMinutes, setDurationMinutes] = useState("30");
   const [deadline, setDeadline] = useState(() => localDateTime(new Date(Date.now() + 24 * 60 * 60 * 1000)));
   const [capacity, setCapacity] = useState("100");
