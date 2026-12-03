@@ -191,7 +191,7 @@ const AssignedQuizTake = () => {
 
   if (loading) return <div className="min-h-screen bg-background"><DesktopHeader profileName={null} isPro={false} /><div className="flex min-h-[60vh] items-center justify-center"><Loader2 className="h-7 w-7 animate-spin text-primary" /></div></div>;
 
-  if (!room) return <div className="min-h-screen bg-background"><DesktopHeader profileName={null} isPro={false} /><main className="mx-auto max-w-xl p-5"><Alert variant="destructive"><AlertDescription>Assignment could not be loaded.</AlertDescription></Alert></main></div>;
+  if (!room) return <div className="min-h-screen bg-background"><DesktopHeader profileName={null} isPro={false} /><main className="mx-auto max-w-xl space-y-4 p-5"><Alert variant="destructive"><AlertDescription>Assignment could not be loaded. If this exam is restricted to a class, join that class using the invitation code first.</AlertDescription></Alert><Button className="w-full" onClick={() => navigate("/assigned-quiz")}>Open class access</Button></main></div>;
 
   return (
     <div className="min-h-screen bg-background">
