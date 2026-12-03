@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -77,6 +77,7 @@ function parseTutorResponse(raw: string): TutorStructured {
 const AITutor = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const { toast } = useToast();
   const studentName = String(user?.user_metadata?.full_name || user?.user_metadata?.name || user?.email?.split("@")[0] || "").trim();
   const firstName = studentName.split(/\s+/)[0] || "there";
@@ -230,6 +231,14 @@ const AITutor = () => {
       }
     }
   };
+
+  useEffect(() => {
+    const revisionPrompt = (location.state as { revisionPrompt?: unknown } | null)?.revisionPrompt;
+    if (typeof revisionPrompt !== "string" || !revisionPrompt.trim()) return;
+    setInput(revisionPrompt);
+    navigate(location.pathname, { replace: true, state: null });
+    window.requestAnimationFrame(() => inputRef.current?.focus());
+  }, [location.key]);
 
   const quickPrompts = [
     "Explain quadratic equations step by step",
