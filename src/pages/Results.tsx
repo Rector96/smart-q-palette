@@ -4,6 +4,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import {
+  ArrowLeft,
   BookOpen,
   CheckCircle2,
   Clock,
@@ -312,6 +313,16 @@ const Results = () => {
   return (
     <main className="cbt-results-page">
       <header className="cbt-results-header">
+        <Button
+          type="button"
+          variant="ghost"
+          className="cbt-results-back"
+          aria-label="Go back"
+          onClick={() => navigate(-1)}
+        >
+          <ArrowLeft aria-hidden="true" />
+          <span>Back</span>
+        </Button>
         <div className="cbt-results-heading">
           <h1><BookOpen aria-hidden="true" />{getSessionShareSubject(session)}</h1>
           <p>
