@@ -19,7 +19,8 @@ function statusFor(message: string): number {
       message.includes("CLASS_NOT_OWNED")) return 403;
   if (message.includes("DEADLINE") || message.includes("CLOSED") ||
       message.includes("EXPIRED") || message.includes("NOT_ACTIVE") ||
-      message.includes("FULL") || message.includes("TOO_LATE")) return 409;
+      message.includes("FULL") || message.includes("TOO_LATE") ||
+      message.includes("REGISTRATION_CLOSED")) return 409;
   if (message.includes("INVALID") || message.includes("ANSWER_KEY_NOT_FOUND")) return 400;
   return 500;
 }
