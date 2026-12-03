@@ -43,15 +43,17 @@ begin
     raise exception 'INVALID_ASSIGNMENT_DETAILS';
   end if;
 
-  if p_duration_seconds not between 60 and 86400
+  if p_duration_seconds is null
+     or p_duration_seconds not between 60 and 86400
      or p_assignment_deadline is null
      or p_assignment_deadline <= clock_timestamp()
      or p_assignment_deadline > clock_timestamp() + interval '90 days'
+     or p_max_participants is null
      or p_max_participants not between 2 and 1000 then
     raise exception 'INVALID_ASSIGNMENT_SETTINGS';
   end if;
 
-  if p_quiz_type not in ('general','examination') then
+  if p_quiz_type is null or p_quiz_type not in ('general','examination') then
     raise exception 'INVALID_QUIZ_TYPE';
   end if;
 
