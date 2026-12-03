@@ -3,7 +3,13 @@ import logoImg from "@/assets/logo.png";
 
 const PageLoader = () => {
   return (
-    <div className="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-background">
+    <div
+      role="status"
+      aria-live="polite"
+      aria-busy="true"
+      aria-label="Loading ROCKCBT"
+      className="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-background"
+    >
       <motion.div
         initial={{ opacity: 0, scale: 0.8 }}
         animate={{ opacity: 1, scale: 1 }}
