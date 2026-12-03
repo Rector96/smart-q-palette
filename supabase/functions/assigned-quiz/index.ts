@@ -61,6 +61,108 @@ Deno.serve(async (req: Request) => {
 
 
 
+    if (action === "preview_sdashapi") {
+      const providerSubject = typeof body.provider_subject === "string" ? body.provider_subject.trim().toLowerCase() : "";
+      const examination = typeof body.examination === "string" ? body.examination.trim().toUpperCase() : "";
+      const year = Number(body.exam_year);
+      const count = Number(body.num_questions);
+      if (!/^[a-z][a-z0-9_-]{1,49}$/.test(providerSubject) ||
+          !["JAMB", "WAEC", "NECO"].includes(examination) ||
+          !Number.isInteger(year) || year < 1980 || year > new Date().getFullYear() ||
+          !Number.isInteger(count) || count < 1 || count > 100) {
+        return respond({ error: "Choose a valid examination, year, subject and question count." }, 400);
+      }
+      const providerEnvironment = (Deno.env.get("SDASHAPI_ENV") ?? "sandbox").trim().toLowerCase();
+      if (providerEnvironment !== "sandbox" && providerEnvironment !== "production") {
+        return respond({ error: "Invalid question-provider environment configuration." }, 500);
+      }
+      const accessToken = providerEnvironment === "production"
+        ? Deno.env.get("SDASHAPI_PRODUCTION_ACCESS_TOKEN")
+        : Deno.env.get("SDASHAPI_ACCESS_TOKEN");
+      if (!accessToken) {
+        return respond({
+          error: providerEnvironment === "production"
+            ? "The production SdashAPI token is not configured."
+            : "The sandbox SdashAPI token is not configured.",
+          code: "PROVIDER_TOKEN_MISSING",
+        }, 503);
+      }
+      const providerType = examination === "JAMB" ? "utme" : examination === "NECO" ? "neco" : "wassce";
+      const providerUrl = new URL("https://sdashapi.com/api/v2/q");
+      providerUrl.searchParams.set("subject", providerSubject);
+      providerUrl.searchParams.set("type", providerType);
+      providerUrl.searchParams.set("year", String(year));
+      providerUrl.searchParams.set("limit", String(count));
+      let upstream: Response;
+      try {
+        upstream = await fetch(providerUrl, {
+          headers: { AccessToken: accessToken, Accept: "application/json" },
+          signal: AbortSignal.timeout(25000),
+        });
+      } catch {
+        return respond({ error: "SdashAPI could not be reached. Please try again.", code: "PROVIDER_UNAVAILABLE" }, 503);
+      }
+      const raw = await upstream.text();
+      let payload: unknown;
+      try { payload = JSON.parse(raw); } catch {
+        return respond({ error: "SdashAPI returned an invalid response." }, 502);
+      }
+      if (!upstream.ok) {
+        const message = upstream.status === 401 ? "The SdashAPI token is invalid." :
+          upstream.status === 403 ? "This exam selection is not available on your SdashAPI plan." :
+          upstream.status === 404 ? "No questions were found for this subject and year." :
+          upstream.status === 429 ? "SdashAPI request quota has been reached. Try again later." :
+          "SdashAPI could not provide questions right now.";
+        return respond({ error: message, code: "PROVIDER_REQUEST_FAILED" }, upstream.status === 429 ? 429 : upstream.status === 404 ? 404 : upstream.status === 403 ? 403 : 503);
+      }
+      const root = payload && typeof payload === "object" ? payload as Record<string, unknown> : {};
+      const rows = Array.isArray(payload) ? payload :
+        Array.isArray(root.data) ? root.data :
+        root.question && typeof root.question === "object" ? [root.question] :
+        root.data && typeof root.data === "object" ? [root.data] : [];
+      const seen = new Set<string>();
+      const questions = rows.filter((item): item is Record<string, unknown> =>
+        !!item && typeof item === "object" && !Array.isArray(item)
+      ).map((item) => {
+        const opts = item.options ?? item.option;
+        const sourceOptions = opts && typeof opts === "object" ? opts as Record<string, unknown> : {};
+        const options: Record<string, string> = {};
+        for (const letter of ["A", "B", "C", "D", "E"]) {
+          const value = sourceOptions[letter] ?? sourceOptions[letter.toLowerCase()];
+          if (typeof value === "string" && value.trim()) options[letter] = value.trim();
+        }
+        const answer = String(item.answer ?? "").trim().toUpperCase();
+        return {
+          question_text: typeof item.question === "string" ? item.question.trim() : "",
+          passage: typeof item.passage === "string" ? item.passage : null,
+          option_a: options.A ?? "", option_b: options.B ?? "",
+          option_c: options.C ?? "", option_d: options.D ?? "",
+          option_e: options.E ?? null,
+          diagram_url: typeof item.image === "string" ? item.image : null,
+          topic: typeof item.topic === "string" ? item.topic : null,
+          correct_answer: answer,
+          explanation: typeof item.solution === "string" ? item.solution : "",
+          exam_hint: "",
+          provider_id: String(item.id ?? ""),
+        };
+      }).filter((q) => {
+        const id = q.provider_id;
+        if (!/^\\d+$/.test(id) || seen.has(id) || !q.question_text ||
+            !q.option_a || !q.option_b || !q.option_c || !q.option_d ||
+            !["A", "B", "C", "D", "E"].includes(q.correct_answer) ||
+            (q.correct_answer === "E" && !q.option_e)) return false;
+        seen.add(id);
+        return true;
+      });
+      if (questions.length !== count) {
+        return respond({
+          error: `SdashAPI returned ${questions.length} valid questions, but ${count} were requested. Choose a different year or reduce the count.`,
+          code: "INSUFFICIENT_QUESTIONS",
+        }, 422);
+      }
+      return respond({ questions });
+    }
+
     if (action === "class_create") {
       const name = typeof body.name === "string" ? body.name.trim().slice(0, 100) : "";
       const description = typeof body.description === "string" ? body.description.trim().slice(0, 500) : null;
