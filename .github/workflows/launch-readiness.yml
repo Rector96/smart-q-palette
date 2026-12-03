@@ -8,6 +8,7 @@ on:
     branches:
       - "fix/**"
       - "launch/**"
+      - "ui-polish-review-*"
   workflow_dispatch:
 
 permissions:
