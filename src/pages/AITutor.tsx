@@ -301,7 +301,7 @@ const AITutor = () => {
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-white/15 shadow-md"><Sparkles className="h-5 w-5 text-white" /></div>
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-bold text-white sm:text-base">ROCKCBT AI Tutor</p>
-            <p className="truncate text-xs text-blue-100 sm:text-xs">Your personal Nigerian exam study coach</p>
+            <p className="truncate text-xs text-blue-100 sm:text-xs">Ask · Understand · Practise · Improve</p>
           </div>
           <Button type="button" variant="ghost" size="sm" onClick={() => navigate("/saved-lessons")} className="h-9 shrink-0 gap-1.5 rounded-xl border border-white/20 bg-white/10 px-2.5 text-[11px] font-semibold text-white hover:bg-white/20 hover:text-white sm:px-3 sm:text-xs"><BookMarked className="h-4 w-4" /><span className="hidden sm:inline">Saved</span><span className="sr-only">Open saved lessons</span></Button>
           <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-2.5 py-1.5 text-[11px] font-semibold text-white sm:text-xs"><span className="h-1.5 w-1.5 rounded-full bg-emerald-400" /> Ready to learn</span>
@@ -351,7 +351,7 @@ const AITutor = () => {
             </div>
           )}
           {isCheckingUsage && <p role="status" className="mb-2 text-center text-xs text-muted-foreground">Checking your AI Tutor access…</p>}
-          {!isPro && !isCheckingUsage && !usageCheckError && <p className="mb-2 text-center text-[11px] text-muted-foreground">{usageCount} of {MAX_FREE_USES} free AI Tutor answers used · Lifetime PRO unlocks unlimited learning</p>}
+          {!isPro && !isCheckingUsage && !usageCheckError && <p className="mb-2 text-center text-[11px] text-muted-foreground">{Math.max(0, MAX_FREE_USES - usageCount)} of {MAX_FREE_USES} free AI Tutor answers remaining · Lifetime PRO is optional and gives unlimited AI learning for a one-time ₦2,500</p>}
           <form onSubmit={e => { e.preventDefault(); void sendMessage(); }} className="flex items-end gap-2 rounded-2xl border border-border bg-background p-2 shadow-sm transition-colors focus-within:border-primary/50 focus-within:ring-2 focus-within:ring-primary/10">
             <Textarea ref={inputRef} value={input} onChange={e => setInput(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void sendMessage(); } }} placeholder="Ask a question or paste an exam question…" aria-label="Write your message to ROCKCBT AI" rows={1} className="max-h-32 min-h-10 min-w-0 flex-1 resize-none overflow-y-auto border-0 bg-transparent px-2 py-2 text-base shadow-none focus-visible:ring-0" disabled={isLoading || isCheckingUsage || Boolean(usageCheckError)} />
             <Button type="submit" size="icon" aria-label="Send message" className="mb-0.5 h-10 w-10 shrink-0 rounded-xl shadow-sm" disabled={isLoading || isCheckingUsage || Boolean(usageCheckError) || !input.trim()}>{isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}</Button>
