@@ -148,6 +148,7 @@ export function TutorMessage({
         window.localStorage.setItem(key, JSON.stringify(saved.slice(0, 50)));
       }
       setIsSaved(true);
+      window.dispatchEvent(new Event("rockcbt:saved-lessons-updated"));
       toast({ title: "Lesson saved", description: "Saved in this browser on this device." });
     } catch {
       toast({ title: "Could not save lesson", description: "Browser storage is unavailable.", variant: "destructive" });
