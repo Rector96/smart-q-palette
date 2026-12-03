@@ -59,6 +59,7 @@ const SubscriptionModal = ({ open, onOpenChange }: Props) => {
 
   const benefits = [
     "Unlimited practice exams",
+    "Unlimited AI Tutor answers and AI Quiz Builder generations",
     "Detailed performance analytics",
     "Expert explanations for every answer",
   ];
