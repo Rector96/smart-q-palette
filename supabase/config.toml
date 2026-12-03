@@ -49,3 +49,6 @@ verify_jwt = true
 
 [functions.financial-email-dispatch]
 verify_jwt = true
+
+[functions.ai-builder]
+verify_jwt = true
