@@ -4,6 +4,11 @@
   status = 200
   force = true
 
+[[redirects]]
+  from = "/r/:code"
+  to = "/.netlify/functions/referral-share?ref=:code"
+  status = 200
+  force = true
 
 [[redirects]]
   from = "/*"
