@@ -76,13 +76,13 @@ const PastQuestions = () => {
           <Logo size="sm" showText={false} />
           <div>
             <p className="text-sm font-bold">Past Questions</p>
-            <p className="text-[10px] text-muted-foreground">JAMB, WAEC and NECO practice</p>
+            <p className="text-xs text-muted-foreground">JAMB, WAEC and NECO practice</p>
           </div>
         </div>
       </header>
 
       <main className="mx-auto max-w-3xl space-y-5 px-4 py-6">
-        <p className="text-xs text-muted-foreground">
+        <p className="text-sm text-muted-foreground">
           Choose an examination, subject and year to practise questions from the SdashAPI question bank.
         </p>
 
@@ -113,7 +113,7 @@ const PastQuestions = () => {
                   <CardContent className="p-5 text-center">
                     <GraduationCap className="mx-auto mb-2 h-6 w-6 text-primary" />
                     <p className="text-sm font-semibold">{exam}</p>
-                    <p className="mt-1 text-[10px] text-muted-foreground">
+                    <p className="mt-1 text-xs text-muted-foreground">
                       {examination === exam ? "Selected" : "Select examination"}
                     </p>
                   </CardContent>
@@ -156,7 +156,7 @@ const PastQuestions = () => {
               onChange={(event) => setYear(event.target.value)}
               className="h-11"
             />
-            <p className="text-[10px] text-muted-foreground">Enter the year for the examination you want to practise.</p>
+            <p className="text-xs text-muted-foreground">Enter the year for the examination you want to practise.</p>
           </CardContent>
         </Card>
 
