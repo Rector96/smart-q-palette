@@ -15,7 +15,7 @@ type InstallPromptEvent = Event & {
 };
 
 const isStandalone = () =>
-  window.matchMedia("(display-mode: standalone)").matches ||
+  (window.matchMedia?.("(display-mode: standalone)").matches ?? false) ||
   Boolean((navigator as Navigator & { standalone?: boolean }).standalone);
 
 const isAppleMobile = () =>
@@ -54,11 +54,15 @@ const PWAInstallButton = () => {
     if (installed) return;
 
     if (installPrompt) {
-      await installPrompt.prompt();
-      const choice = await installPrompt.userChoice;
-      if (choice.outcome === "accepted") setInstalled(true);
-      setInstallPrompt(null);
-      return;
+      try {
+        await installPrompt.prompt();
+        const choice = await installPrompt.userChoice;
+        if (choice.outcome === "accepted") setInstalled(true);
+        setInstallPrompt(null);
+        return;
+      } catch {
+        setInstallPrompt(null);
+      }
     }
 
     setShowGuide(true);
