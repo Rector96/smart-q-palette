@@ -673,10 +673,10 @@ const Exam = () => {
 
   if (!instructionsAccepted && !sessionId && !trialBlocked && !startImmediately) {
     return (
-      <div className="min-h-[100dvh] bg-background flex items-center justify-center px-4 py-8">
-        <Card className="w-full max-w-xl overflow-hidden border-border/60 shadow-xl">
-          <CardContent className="p-6 sm:p-8 space-y-5">
-            <div className="text-center space-y-2">
+      <div className="min-h-[calc(100svh+5rem)] sm:min-h-[100dvh] bg-background flex items-start sm:items-center justify-center overflow-y-auto px-3 py-4 sm:px-4 sm:py-8">
+        <Card className="my-auto min-h-[calc(100svh+5rem)] sm:min-h-0 w-full max-w-3xl overflow-hidden border-border/60 shadow-xl">
+          <CardContent className="grid grid-cols-1 gap-4 p-4 sm:gap-5 sm:p-8 [@media(orientation:landscape)_and_(max-width:767px)]:grid-cols-2 [@media(orientation:landscape)_and_(max-width:767px)]:content-start">
+            <div className="col-span-full text-center space-y-2">
               <Logo size="lg" showText />
               <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-primary">Official Computer-Based Examination</p>
               <h1 className="text-xl sm:text-2xl font-bold">Welcome to your ROCKCBT {mode === "practice" ? "Practice" : mode === "mock" ? "Mock Examination" : "CBT Examination"}</h1>
@@ -684,7 +684,7 @@ const Exam = () => {
             </div>
             <div className="rounded-2xl border border-border/60 bg-card p-4 space-y-3">
               <h2 className="text-sm font-semibold">Before you proceed</h2>
-              <ol className="list-decimal pl-5 space-y-2 text-sm text-muted-foreground">
+              <ol className="list-decimal pl-5 space-y-2 text-sm leading-relaxed text-muted-foreground">
                 <li>Read every question carefully and select the best answer.</li>
                 <li>Use the question navigator to move between questions.</li>
                 {hasMultipleSubjects && <li>Use the subject tabs to switch between your selected subjects.</li>}
@@ -692,14 +692,16 @@ const Exam = () => {
                 <li>Review your answers before submitting your examination.</li>
               </ol>
             </div>
-            <div className="rounded-2xl bg-primary/5 border border-primary/15 p-4 text-center">
+            <div className="rounded-2xl bg-primary/5 border border-primary/15 p-4 text-center flex flex-col justify-center">
               <p className="text-sm font-semibold text-primary">Your preparation starts here.</p>
               <p className="mt-1 text-sm font-medium">If you can beat it here, you can beat it on examination day.</p>
             </div>
-            <Button className="h-12 w-full text-sm font-semibold" disabled={loading} onClick={() => { setInstructionsAccepted(true); void loadQuestions(); }}>
-              Proceed to Examination
-            </Button>
-            <Button variant="ghost" className="w-full" onClick={() => navigate("/dashboard")}>Return to Dashboard</Button>
+            <div className="col-span-full space-y-2 pt-1">
+              <Button className="h-12 w-full text-sm font-semibold touch-manipulation" disabled={loading} onClick={() => { setInstructionsAccepted(true); void loadQuestions(); }}>
+                Proceed to Examination
+              </Button>
+              <Button variant="ghost" className="h-11 w-full touch-manipulation" onClick={() => navigate("/dashboard")}>Return to Dashboard</Button>
+            </div>
           </CardContent>
         </Card>
       </div>
