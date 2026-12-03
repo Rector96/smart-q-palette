@@ -359,61 +359,54 @@ Deno.serve(async (req: Request) => {
         return respond({ error: "Choose a valid examination board and year." }, 400);
       }
 
-      let bankQuery = admin.from("questions")
-        .select("id,question_text,passage,option_a,option_b,option_c,option_d,option_e,diagram_url:diagram_file,topic,correct_answer,explanation,exam_hint")
-        .ilike("subject", subject)
-        .eq("is_published", true);
-      if (quizType === "examination") {
-        bankQuery = bankQuery.eq("examination", examination).eq("year", examYear);
+      const questionSource = body.question_source === "ai" || body.question_source === "sdashapi"
+        ? body.question_source : "";
+      const suppliedQuestions = Array.isArray(body.questions) ? body.questions : [];
+      if (!questionSource) return respond({ error: "Choose AI-generated questions or SdashAPI past questions." }, 400);
+      if (suppliedQuestions.length !== questionCount) {
+        return respond({ error: "The previewed question count does not match the assignment count. Preview the questions again." }, 422);
       }
-      // Read the complete matching bank in stable pages before random selection.
-      // A single 1,000-row request can silently bias assignments toward the first page.
-      const bank: Array<{
-        id: string; question_text: string; passage: string | null;
-        option_a: string; option_b: string; option_c: string; option_d: string;
-        option_e: string | null; diagram_url: string | null; topic: string | null;
-        correct_answer: string; explanation: string | null; exam_hint: string | null;
-      }> = [];
-      for (let offset = 0; ; offset += 1000) {
-        const { data: page, error: bankError } = await bankQuery
-          .order("id", { ascending: true })
-          .range(offset, offset + 999);
-        if (bankError) throw bankError;
-        bank.push(...(page ?? []));
-        if (!page || page.length < 1000) break;
-      }
-      const candidates = [...bank];
-      for (let i = candidates.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [candidates[i], candidates[j]] = [candidates[j], candidates[i]];
-      }
-      const selected = candidates.slice(0, questionCount);
-      if (selected.length !== questionCount) {
-        return respond({ error: `Only ${selected.length} published questions are available for this selection.` }, 422);
-      }
+      const selected = suppliedQuestions.map((item) => {
+        const q = item && typeof item === "object" ? item as Record<string, unknown> : {};
+        return {
+          id: typeof q.provider_id === "string" ? q.provider_id : crypto.randomUUID(),
+          question_text: typeof q.question_text === "string" ? q.question_text.trim() : "",
+          passage: typeof q.passage === "string" ? q.passage : null,
+          option_a: typeof q.option_a === "string" ? q.option_a.trim() : "",
+          option_b: typeof q.option_b === "string" ? q.option_b.trim() : "",
+          option_c: typeof q.option_c === "string" ? q.option_c.trim() : "",
+          option_d: typeof q.option_d === "string" ? q.option_d.trim() : "",
+          option_e: typeof q.option_e === "string" && q.option_e.trim() ? q.option_e.trim() : null,
+          diagram_url: typeof q.diagram_url === "string" ? q.diagram_url : null,
+          topic: typeof q.topic === "string" ? q.topic : null,
+          correct_answer: typeof q.correct_answer === "string" ? q.correct_answer.trim().toUpperCase() : "",
+          explanation: typeof q.explanation === "string" ? q.explanation : null,
+          exam_hint: typeof q.exam_hint === "string" ? q.exam_hint : null,
+        };
+      });
       if (selected.some(q =>
         !q.question_text || !q.option_a || !q.option_b || !q.option_c || !q.option_d ||
-        !["A", "B", "C", "D", "E"].includes(String(q.correct_answer).toUpperCase()) ||
-        (String(q.correct_answer).toUpperCase() === "E" && !q.option_e)
-      )) return respond({ error: "Some selected questions have incomplete options or invalid answer keys." }, 422);
+        !["A", "B", "C", "D", "E"].includes(q.correct_answer) ||
+        (q.correct_answer === "E" && !q.option_e)
+      )) return respond({ error: "Some previewed questions have incomplete options or invalid answer keys. Generate or fetch them again." }, 422);
 
       const questions = selected.map(q => ({
         id: q.id,
         question_text: q.question_text,
-        passage: typeof q.passage === "string" ? q.passage : null,
+        passage: q.passage,
         option_a: q.option_a,
         option_b: q.option_b,
         option_c: q.option_c,
         option_d: q.option_d,
-        option_e: q.option_e || null,
-        diagram_url: q.diagram_url || null,
-        topic: q.topic || null,
+        option_e: q.option_e,
+        diagram_url: q.diagram_url,
+        topic: q.topic,
       }));
       const answerKeys = selected.map((q, index) => ({
         question_index: index,
-        correct_answer: String(q.correct_answer).toUpperCase(),
-        explanation: q.explanation ?? null,
-        exam_hint: q.exam_hint ?? null,
+        correct_answer: q.correct_answer,
+        explanation: q.explanation,
+        exam_hint: q.exam_hint,
       }));
       const { data, error } = await admin.rpc("quiz_assigned_create_internal", {
         p_user_id: user.id,
