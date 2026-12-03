@@ -9,11 +9,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { ArrowLeft, BookOpenCheck, CalendarClock, Check, Copy, Loader2, Share2, Users } from "lucide-react";
+import { ArrowLeft, BookOpenCheck, CalendarClock, Check, ClipboardList, Copy, Loader2, Share2, Users } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
 type ExamBoard = "JAMB" | "WAEC" | "NECO";
 type QuizClass = { id: string; name: string; description?: string | null; invite_code: string; joined_at?: string };
+type TeacherAttempt = { user_id: string; display_name: string; status: string; score: number | null; total_questions: number; submitted_at: string | null };
+type TeacherAssignment = { id: string; title: string; subject: string; room_code: string; num_questions: number; assignment_deadline: string; status: string; attempt_count: number; submitted_count: number; attempts: TeacherAttempt[] };
 
 const localDateTime = (date: Date) => {
   const offset = date.getTimezoneOffset() * 60000;
@@ -41,6 +43,8 @@ const AssignedQuiz = () => {
   const [classBusy, setClassBusy] = useState(false);
   const [rosterClassId, setRosterClassId] = useState<string | null>(null);
   const [roster, setRoster] = useState<Array<{ student_id: string; display_name: string | null; joined_at: string }>>([]);
+  const [teacherAssignments, setTeacherAssignments] = useState<TeacherAssignment[]>([]);
+  const [assignmentsBusy, setAssignmentsBusy] = useState(false);
 
   const loadClasses = useCallback(async () => {
     const { data, error } = await supabase.functions.invoke("assigned-quiz", { body: { action: "class_list" } });
@@ -50,6 +54,18 @@ const AssignedQuiz = () => {
     setJoinedClasses(data.joined_classes ?? []);
   }, []);
 
+  const loadTeacherAssignments = useCallback(async () => {
+    setAssignmentsBusy(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("assigned-quiz", { body: { action: "teacher_assignments" } });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+      setTeacherAssignments(data.assignments ?? []);
+    } finally {
+      setAssignmentsBusy(false);
+    }
+  }, []);
+
   useEffect(() => {
     loadClasses().catch(error => toast({
       title: "Could not load classes",
@@ -57,6 +73,15 @@ const AssignedQuiz = () => {
       variant: "destructive",
     }));
   }, [loadClasses, toast]);
+
+  useEffect(() => {
+    loadTeacherAssignments().catch(error => toast({
+      title: "Could not load assignments",
+      description: error instanceof Error ? error.message : "Please try again.",
+      variant: "destructive",
+    }));
+  }, [loadTeacherAssignments, toast]);
+
   const years = useMemo(() => Array.from({ length: new Date().getFullYear() - 1999 + 1 }, (_, i) => String(new Date().getFullYear() - i)), []);
 
 
@@ -255,7 +280,56 @@ const AssignedQuiz = () => {
             )}
           </CardContent>
         </Card>
-\n        {created ? (
+\n        <Card className="rounded-2xl">
+          <CardHeader>
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <CardTitle className="flex items-center gap-2"><ClipboardList className="h-5 w-5 text-primary" /> Your assignments</CardTitle>
+                <CardDescription>Track student attempts and submitted scores. Only you can see this teacher report.</CardDescription>
+              </div>
+              <Button size="sm" variant="outline" disabled={assignmentsBusy} onClick={() => void loadTeacherAssignments()}>
+                {assignmentsBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : "Refresh"}
+              </Button>
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {teacherAssignments.length === 0 ? (
+              <p className="text-sm text-muted-foreground">{assignmentsBusy ? "Loading assignments..." : "Your assigned exams will appear here after you create them."}</p>
+            ) : teacherAssignments.map(assignment => (
+              <div key={assignment.id} className="space-y-3 rounded-xl border p-3">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="font-semibold">{assignment.title || assignment.subject}</p>
+                    <p className="text-xs text-muted-foreground">{assignment.subject} · Code <span className="font-mono font-semibold">{assignment.room_code}</span></p>
+                    <p className="text-xs text-muted-foreground">Deadline: {new Date(assignment.assignment_deadline).toLocaleString()}</p>
+                  </div>
+                  <div className="text-right text-xs">
+                    <p className="font-semibold">{assignment.submitted_count}/{assignment.attempt_count} submitted</p>
+                    <p className="text-muted-foreground">{assignment.num_questions} questions</p>
+                  </div>
+                </div>
+                {assignment.attempts.length > 0 ? (
+                  <div className="divide-y rounded-lg border">
+                    {assignment.attempts.map(attempt => (
+                      <div key={attempt.user_id} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
+                        <div className="min-w-0">
+                          <p className="truncate font-medium">{attempt.display_name}</p>
+                          <p className="text-xs capitalize text-muted-foreground">{attempt.status.replaceAll("_", " ")}</p>
+                        </div>
+                        <div className="shrink-0 text-right">
+                          <p className="font-semibold tabular-nums">{attempt.score ?? 0}/{attempt.total_questions * 10}</p>
+                          {attempt.submitted_at && <p className="text-xs text-muted-foreground">{new Date(attempt.submitted_at).toLocaleString()}</p>}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : <p className="text-xs text-muted-foreground">No students have started this assignment yet.</p>}
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+
+        {created ? (
           <Card className="overflow-hidden rounded-2xl border-primary/30">
             <CardHeader>
               <div className="mb-2 flex h-11 w-11 items-center justify-center rounded-full bg-primary/10 text-primary"><Check className="h-6 w-6" /></div>
