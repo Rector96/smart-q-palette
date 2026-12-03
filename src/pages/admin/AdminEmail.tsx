@@ -90,7 +90,7 @@ const AdminEmail = () => {
                   <AlertTriangle className="h-3 w-3 text-destructive" />
                   <span className="text-xs font-bold text-destructive">Failed Emails</span>
                 </div>
-                <div className="text-[10px] text-muted-foreground space-y-0.5 max-h-24 overflow-y-auto">
+                <div className="text-xs text-muted-foreground space-y-0.5 max-h-24 overflow-y-auto">
                   {result.failedEmails.map((e, i) => <p key={i}>{e}</p>)}
                 </div>
               </CardContent>
@@ -124,7 +124,7 @@ const AdminEmail = () => {
             </div>
             <div>
               <p className="text-sm font-bold">Broadcast Email</p>
-              <p className="text-[11px] text-muted-foreground">Sends to ALL registered users (deduplicated, batched)</p>
+              <p className="text-xs text-muted-foreground">Sends to ALL registered users (deduplicated, batched)</p>
             </div>
           </CardContent>
         </Card>
@@ -144,7 +144,7 @@ const AdminEmail = () => {
                 rows={8}
                 className="text-sm"
               />
-              <p className="text-[10px] text-muted-foreground">Formatted into a branded ROCKCBT email template. Sent from noreply@rockcbt.com</p>
+              <p className="text-xs text-muted-foreground">Formatted into a branded ROCKCBT email template. Sent from noreply@rockcbt.com</p>
             </div>
 
             <Button className="w-full h-11 gap-2" onClick={handleSend} disabled={sending || !subject.trim() || !body.trim()}>
