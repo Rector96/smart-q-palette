@@ -1,6 +1,6 @@
 import { useAuth } from "@/contexts/AuthContext";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -27,6 +27,13 @@ const EXAM_MODE_ICONS: Record<ExamMode, LucideIcon> = {
   cbt: Clock,
   mock: BookOpen,
   revision: Flame,
+};
+
+const activateCardOnKeyDown = (event: KeyboardEvent<HTMLDivElement>, action: () => void) => {
+  if (event.key === "Enter" || event.key === " ") {
+    event.preventDefault();
+    action();
+  }
 };
 
 const getSurname = (fullName: string | null) => {
@@ -231,7 +238,7 @@ const Dashboard = () => {
                   const iconColors = ["bg-blue-50 text-blue-600", "bg-cyan-50 text-cyan-700", "bg-violet-50 text-violet-600", "bg-amber-50 text-amber-600", "bg-emerald-50 text-emerald-600", "bg-indigo-50 text-indigo-600"];
                   return (
                     <motion.div key={mode.id} whileTap={{ scale: 0.98 }} data-tour={mode.id === "library" ? "library" : mode.id === "live-quiz" ? "live-quiz" : undefined}>
-                      <Card className="h-full cursor-pointer rounded-2xl border border-slate-100 bg-white shadow-sm transition hover:border-blue-200 hover:shadow-md" onClick={() => { if (locked) { setShowSubscription(true); return; } mode.action(); }}>
+                      <Card role="button" tabIndex={0} aria-label={`${mode.name}${locked ? ", locked, upgrade to Pro required" : ""}. ${mode.description}`} onKeyDown={(event) => activateCardOnKeyDown(event, () => { if (locked) { setShowSubscription(true); return; } mode.action(); })} className="h-full cursor-pointer rounded-2xl border border-slate-100 bg-white shadow-sm transition hover:border-blue-200 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2" onClick={() => { if (locked) { setShowSubscription(true); return; } mode.action(); }}>
                         <CardContent className="flex h-full items-center gap-3 p-3">
                           <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${iconColors[index % iconColors.length]}`}><Icon className="h-5 w-5" /></span>
                           <span className="min-w-0">
@@ -262,7 +269,7 @@ const Dashboard = () => {
                 <div className="dashboard-subject-grid">
                   {filteredSubjects.map((subject, index) => (
                     <motion.div key={subject.id} whileTap={{ scale: 0.97 }}>
-                      <Card className="h-full cursor-pointer rounded-2xl border border-slate-100 bg-white shadow-sm transition hover:border-blue-200 hover:shadow-sm" onClick={() => navigate(`/select-subjects?mode=practice&subject=${subject.id}`)}>
+                      <Card role="button" tabIndex={0} aria-label={`Practice ${subject.name}`} onKeyDown={(event) => activateCardOnKeyDown(event, () => navigate(`/select-subjects?mode=practice&subject=${subject.id}`))} className="h-full cursor-pointer rounded-2xl border border-slate-100 bg-white shadow-sm transition hover:border-blue-200 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2" onClick={() => navigate(`/select-subjects?mode=practice&subject=${subject.id}`)}>
                         <CardContent className="dashboard-subject-content flex h-full items-center gap-2.5 p-3">
                           <span className={`dashboard-subject-icon flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${["bg-blue-50 text-blue-600","bg-indigo-50 text-indigo-600","bg-cyan-50 text-cyan-700","bg-violet-50 text-violet-600","bg-emerald-50 text-emerald-600"][index % 5]}`}><subject.icon className="h-4 w-4" /></span>
                           <span className="min-w-0 flex-1">
@@ -284,7 +291,7 @@ const Dashboard = () => {
           <aside className="dashboard-quick-links" aria-label="Quick actions">
             {!isPro && (
               <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
-                <Card className="cursor-pointer rounded-2xl border border-blue-100 bg-blue-50/70 shadow-sm transition hover:shadow-md" onClick={() => setShowSubscription(true)}>
+                <Card role="button" tabIndex={0} aria-label="Upgrade to Pro for ₦2,500" onKeyDown={(event) => activateCardOnKeyDown(event, () => setShowSubscription(true))} className="cursor-pointer rounded-2xl border border-blue-100 bg-blue-50/70 shadow-sm transition hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2" onClick={() => setShowSubscription(true)}>
                   <CardContent className="flex items-center gap-3 p-4">
                     <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-blue-600"><Crown className="h-5 w-5" /></span>
                     <span className="min-w-0 flex-1"><span className="block text-xs font-bold text-slate-900">Upgrade to Pro — ₦2,500</span><span className="mt-1 block text-[10px] text-slate-500">Unlock unlimited exams, AI tutor &amp; more</span></span>
@@ -306,7 +313,7 @@ const Dashboard = () => {
                 </Button>
               </CardContent>
             </Card>
-            <Card className="cursor-pointer rounded-2xl border border-slate-100 bg-white shadow-sm transition hover:border-blue-200 hover:shadow-md" onClick={() => navigate("/referrals")}>
+            <Card role="button" tabIndex={0} aria-label="Refer friends and earn ₦500" onKeyDown={(event) => activateCardOnKeyDown(event, () => navigate("/referrals"))} className="cursor-pointer rounded-2xl border border-slate-100 bg-white shadow-sm transition hover:border-blue-200 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2" onClick={() => navigate("/referrals")}>
               <CardContent className="p-4">
                 <span className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-blue-50 text-blue-600"><Gift className="h-5 w-5" /></span>
                 <h2 className="text-sm font-bold text-slate-900">Refer &amp; Earn ₦500</h2>
