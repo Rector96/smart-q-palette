@@ -224,9 +224,23 @@ Deno.serve(async (req: Request) => {
       if (quizType === "examination") {
         bankQuery = bankQuery.eq("examination", examination).eq("year", examYear);
       }
-      const { data: bank, error: bankError } = await bankQuery.limit(1000);
-      if (bankError) throw bankError;
-      const candidates = [...(bank ?? [])];
+      // Read the complete matching bank in stable pages before random selection.
+      // A single 1,000-row request can silently bias assignments toward the first page.
+      const bank: Array<{
+        id: string; question_text: string; passage: string | null;
+        option_a: string; option_b: string; option_c: string; option_d: string;
+        option_e: string | null; diagram_url: string | null; topic: string | null;
+        correct_answer: string; explanation: string | null; exam_hint: string | null;
+      }> = [];
+      for (let offset = 0; ; offset += 1000) {
+        const { data: page, error: bankError } = await bankQuery
+          .order("id", { ascending: true })
+          .range(offset, offset + 999);
+        if (bankError) throw bankError;
+        bank.push(...(page ?? []));
+        if (!page || page.length < 1000) break;
+      }
+      const candidates = [...bank];
       for (let i = candidates.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
         [candidates[i], candidates[j]] = [candidates[j], candidates[i]];
