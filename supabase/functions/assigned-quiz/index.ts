@@ -122,23 +122,44 @@ Deno.serve(async (req: Request) => {
       const roomIds = (rooms ?? []).map(room => room.id);
       if (roomIds.length === 0) return respond({ assignments: [] });
 
-      const [{ data: attempts, error: attemptsError }, { data: participants, error: participantsError }] = await Promise.all([
-        admin.from("quiz_attempts")
+      // PostgREST may cap a response at 1,000 rows. Page both datasets so
+      // teacher reports do not silently omit students in larger assignments.
+      const attemptRows: Array<{
+        room_id: string;
+        user_id: string;
+        status: string;
+        score: number | null;
+        total_questions: number;
+        started_at: string | null;
+        deadline_at: string | null;
+        submitted_at: string | null;
+      }> = [];
+      for (let offset = 0; ; offset += 1000) {
+        const { data, error } = await admin.from("quiz_attempts")
           .select("room_id,user_id,status,score,total_questions,started_at,deadline_at,submitted_at")
           .in("room_id", roomIds)
-          .order("created_at", { ascending: false }),
-        admin.from("quiz_participants")
-          .select("room_id,user_id,display_name")
-          .in("room_id", roomIds),
-      ]);
-      if (attemptsError) throw attemptsError;
-      if (participantsError) throw participantsError;
+          .order("created_at", { ascending: false })
+          .range(offset, offset + 999);
+        if (error) throw error;
+        attemptRows.push(...(data ?? []));
+        if (!data || data.length < 1000) break;
+      }
 
-      const participantNames = new Map((participants ?? []).map(person => [
+      const participants: Array<{ room_id: string; user_id: string; display_name: string | null }> = [];
+      for (let offset = 0; ; offset += 1000) {
+        const { data, error } = await admin.from("quiz_participants")
+          .select("room_id,user_id,display_name")
+          .in("room_id", roomIds)
+          .range(offset, offset + 999);
+        if (error) throw error;
+        participants.push(...(data ?? []));
+        if (!data || data.length < 1000) break;
+      }
+
+      const participantNames = new Map(participants.map(person => [
         `${person.room_id}:${person.user_id}`,
         person.display_name,
       ]));
-      const attemptRows = attempts ?? [];
       const assignments = (rooms ?? []).map(room => {
         const roomAttempts = attemptRows.filter(attempt => attempt.room_id === room.id);
         return {
