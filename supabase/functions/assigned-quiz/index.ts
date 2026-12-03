@@ -138,9 +138,12 @@ Deno.serve(async (req: Request) => {
       // SdashAPI caps each response at 50 questions. Use its documented
       // deterministic page/limit pagination for larger assignment previews.
       const rows: unknown[] = [];
-      const pages = Math.ceil(count / 50);
+      // Keep the page size identical across requests: the provider calculates
+      // OFFSET from (page - 1) * limit, so changing the final page size would
+      // overlap or skip records on page 2.
+      const pageLimit = Math.min(50, count);
+      const pages = Math.ceil(count / pageLimit);
       for (let page = 1; page <= pages; page++) {
-        const pageLimit = Math.min(50, count - rows.length);
         providerUrl.searchParams.set("limit", String(pageLimit));
         providerUrl.searchParams.set("page", String(page));
         let upstream: Response;
