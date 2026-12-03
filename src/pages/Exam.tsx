@@ -85,6 +85,7 @@ const Exam = () => {
   const [showConfirmSubmit, setShowConfirmSubmit] = useState(false);
   const [trialBlocked, setTrialBlocked] = useState(false);
   const [activeSubject, setActiveSubject] = useState(subjects[0] || "");
+  const [subjectQuestionIndexes, setSubjectQuestionIndexes] = useState<Record<string, number>>({});
   const [profileName, setProfileName] = useState("");
   const timerRef = useRef<ReturnType<typeof window.setInterval> | null>(null);
   const deadlineRef = useRef<number | null>(null);
@@ -219,7 +220,7 @@ const Exam = () => {
             exam_hint: null,
           }))
         : responseData.questions as QuestionWithShuffledOptions[];
-      let restoredDraft: { sessionId?: string; answers?: Record<string, string>; flagged?: string[]; currentIndex?: number; activeSubject?: string; questionTimeSpent?: Record<string, number>; deadline?: number } | null = null;
+      let restoredDraft: { sessionId?: string; answers?: Record<string, string>; flagged?: string[]; currentIndex?: number; activeSubject?: string; subjectQuestionIndexes?: Record<string, number>; questionTimeSpent?: Record<string, number>; deadline?: number } | null = null;
       try {
         const rawDraft = localStorage.getItem(draftStorageKey);
         const parsed = rawDraft ? JSON.parse(rawDraft) : null;
@@ -240,6 +241,9 @@ const Exam = () => {
         setFlagged(new Set((restoredDraft.flagged || []).filter((id) => validIds.has(id))));
         setCurrentIndex(Number.isInteger(restoredDraft.currentIndex) ? Math.max(0, Math.min(Number(restoredDraft.currentIndex), preparedQuestions.length - 1)) : 0);
         if (restoredDraft.activeSubject && subjects.includes(restoredDraft.activeSubject)) setActiveSubject(restoredDraft.activeSubject);
+        const restoredIndexes = Object.fromEntries(Object.entries(restoredDraft.subjectQuestionIndexes || {}).filter(([subject, index]) => subjects.includes(subject) && Number.isInteger(index) && Number(index) >= 0).map(([subject, index]) => [subject, Math.min(Number(index), Math.max(0, preparedQuestions.filter((question) => (question.subject || subjects[0]) === subject).length - 1)]));
+        if (restoredDraft.activeSubject && !Number.isInteger(restoredIndexes[restoredDraft.activeSubject])) restoredIndexes[restoredDraft.activeSubject] = Number.isInteger(restoredDraft.currentIndex) ? Math.max(0, Number(restoredDraft.currentIndex)) : 0;
+        setSubjectQuestionIndexes(restoredIndexes);
         draftRestoredSessionRef.current = startedSessionId;
       } else {
         setAnswers({});
@@ -247,6 +251,7 @@ const Exam = () => {
         setFlagged(new Set());
         setCurrentIndex(0);
         setActiveSubject(subjects[0] || "");
+        setSubjectQuestionIndexes({});
         draftRestoredSessionRef.current = startedSessionId;
       }
       setSessionId(startedSessionId);
@@ -403,6 +408,7 @@ const Exam = () => {
       flagged: [...flagged],
       currentIndex,
       activeSubject,
+      subjectQuestionIndexes: { ...subjectQuestionIndexes, [activeSubject]: currentIndex },
       questionTimeSpent: savedQuestionTimes,
       deadline: deadlineRef.current,
       savedAt: now,
@@ -412,7 +418,7 @@ const Exam = () => {
     } catch (error) {
       console.warn("Could not save the exam recovery draft:", error);
     }
-  }, [sessionId, answers, flagged, currentIndex, activeSubject, currentQuestion?.id, submissionComplete]);
+  }, [sessionId, answers, flagged, currentIndex, activeSubject, subjectQuestionIndexes, currentQuestion?.id, submissionComplete]);
   const navigatorQuestions = hasMultipleSubjects ? displayedQuestions : questions;
   const totalQuestions = navigatorQuestions.length;
   const answeredCount = navigatorQuestions.filter((question) => answers[question.id]).length;
@@ -490,7 +496,18 @@ const Exam = () => {
 
   const goToQuestion = (index: number) => {
     questionStartRef[1](Date.now());
+    if (hasMultipleSubjects) setSubjectQuestionIndexes((previous) => ({ ...previous, [activeSubject]: index }));
     setCurrentIndex(index);
+    setShowResult(false);
+    setShowNav(false);
+  };
+
+  const switchSubject = (subject: string) => {
+    if (subject === activeSubject) return;
+    setSubjectQuestionIndexes((previous) => ({ ...previous, [activeSubject]: currentIndex }));
+    setActiveSubject(subject);
+    setCurrentIndex(subjectQuestionIndexes[subject] ?? 0);
+    questionStartRef[1](Date.now());
     setShowResult(false);
     setShowNav(false);
   };
@@ -511,8 +528,9 @@ const Exam = () => {
     if (!adjacentSubject || !adjacentQuestions.length) return;
 
     questionStartRef[1](Date.now());
+    setSubjectQuestionIndexes((previous) => ({ ...previous, [activeSubject]: currentIndex }));
     setActiveSubject(adjacentSubject);
-    setCurrentIndex(direction === 1 ? 0 : adjacentQuestions.length - 1);
+    setCurrentIndex(direction === 1 ? (subjectQuestionIndexes[adjacentSubject] ?? 0) : (subjectQuestionIndexes[adjacentSubject] ?? adjacentQuestions.length - 1));
     setShowResult(false);
     setShowNav(false);
   };
@@ -881,9 +899,9 @@ const Exam = () => {
                 return (
                   <button
                     key={subj}
-                    onClick={() => { setActiveSubject(subj); setCurrentIndex(0); setShowResult(false); }}
+                    onClick={() => switchSubject(subj)}
                     className={cn(
-                      "flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition-all",
+                      "flex min-h-11 items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition-all",
                       activeSubject === subj
                         ? "bg-primary text-primary-foreground shadow-md"
                         : "bg-secondary text-secondary-foreground hover:bg-secondary/80"
@@ -891,6 +909,7 @@ const Exam = () => {
                   >
                     <SubjIcon className="h-3.5 w-3.5" />
                     {getSubjectName(subj)}
+                    <span className="text-[10px] opacity-80">{(questionsBySubject[subj] || []).filter((question) => Boolean(answers[question.id])).length}/{(questionsBySubject[subj] || []).length}</span>
                   </button>
                 );
               })}
@@ -942,10 +961,11 @@ const Exam = () => {
                 <button
                   key={subj}
                   type="button"
-                  onClick={() => { setActiveSubject(subj); setCurrentIndex(0); setShowResult(false); }}
-                  className={cn("flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors", activeSubject === subj ? "bg-primary text-primary-foreground" : "bg-slate-100 text-slate-600 hover:bg-slate-200")}
+                  onClick={() => switchSubject(subj)}
+                  className={cn("flex min-h-10 shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors", activeSubject === subj ? "bg-primary text-primary-foreground" : "bg-slate-100 text-slate-600 hover:bg-slate-200")}
                 >
                   <SubjIcon className="h-3.5 w-3.5" />{getSubjectName(subj)}
+                    <span className="text-[10px] opacity-80">{(questionsBySubject[subj] || []).filter((question) => Boolean(answers[question.id])).length}/{(questionsBySubject[subj] || []).length}</span>
                 </button>
               );
             })}
