@@ -468,11 +468,40 @@ const AssignedQuiz = () => {
                   <SelectContent>{SUBJECTS.map(item => <SelectItem key={item.id} value={item.name}>{item.name}</SelectItem>)}</SelectContent>
                 </Select>
               </div>
-              <div className="grid gap-4 sm:grid-cols-3">
-                <div className="space-y-2">
-                  <Label htmlFor="assignment-count">Questions</Label>
-                  <Input id="assignment-count" type="number" min="1" max="100" value={questionCount} onChange={e => setQuestionCount(e.target.value)} className="h-11" />
+              <div className="space-y-3 rounded-xl border p-3">
+                <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
+                  <div className="space-y-1">
+                    <Label htmlFor="assignment-count">Number of questions</Label>
+                    <Input id="assignment-count" type="number" min="1" max="100" value={questionCount} onChange={e => { setQuestionCount(e.target.value); setPreviewQuestions([]); }} className="h-11" />
+                  </div>
+                  <Button type="button" variant="outline" className="h-11" onClick={previewAssignmentQuestions} disabled={previewing || !subject || (questionSource === "ai" && !topic.trim())}>
+                    {previewing ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Preparing preview...</> : "Generate / fetch preview"}
+                  </Button>
                 </div>
+                {previewQuestions.length > 0 && (
+                  <div className="space-y-3">
+                    <Alert><AlertDescription>{previewQuestions.length} questions loaded. Review the set below before creating the assignment.</AlertDescription></Alert>
+                    <div className="max-h-[560px] space-y-3 overflow-y-auto pr-1">
+                      {previewQuestions.map((q, index) => (
+                        <div key={q.provider_id || index} className="space-y-2 rounded-lg bg-muted/40 p-3">
+                          <p className="text-sm font-semibold">{index + 1}. {q.question_text}</p>
+                          {q.passage && <p className="whitespace-pre-wrap rounded-md bg-background p-2 text-xs leading-relaxed">{q.passage}</p>}
+                          {q.diagram_url && <img src={q.diagram_url} alt={"Question " + (index + 1) + " diagram"} className="max-h-48 w-full object-contain" loading="lazy" />}
+                          <div className="grid gap-1 text-xs sm:grid-cols-2">
+                            {(["A", "B", "C", "D", "E"] as const).map(letter => {
+                              const key = ("option_" + letter.toLowerCase()) as "option_a" | "option_b" | "option_c" | "option_d" | "option_e";
+                              const value = q[key];
+                              return value ? <p key={letter} className={q.correct_answer === letter ? "font-semibold text-primary" : "text-muted-foreground"}>{letter}. {value}{q.correct_answer === letter ? " ✓" : ""}</p> : null;
+                            })}
+                          </div>
+                          {q.explanation && <p className="text-xs text-muted-foreground">Explanation: {q.explanation}</p>}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+              <div className="grid gap-4 sm:grid-cols-3">
                 <div className="space-y-2">
                   <Label htmlFor="assignment-duration">Minutes per student</Label>
                   <Input id="assignment-duration" type="number" min="1" max="1440" value={durationMinutes} onChange={e => setDurationMinutes(e.target.value)} className="h-11" />
@@ -498,7 +527,7 @@ const AssignedQuiz = () => {
                 </Select>
                 <p className="text-xs text-muted-foreground">{selectedClass === "open" ? "Students with the link can join before the deadline." : "Only students enrolled in the selected class can start this exam."}</p>
               </div>
-              <Button className="h-12 w-full" onClick={createAssignment} disabled={creating}>
+              <Button className="h-12 w-full" onClick={createAssignment} disabled={creating || previewQuestions.length !== Number(questionCount)}>
                 {creating ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Creating assignment...</> : <><CalendarClock className="mr-2 h-4 w-4" /> Create assignment</>}
               </Button>
             </CardContent>
