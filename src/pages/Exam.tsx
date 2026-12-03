@@ -23,6 +23,9 @@ import ExamSubmitOverlay from "@/components/ExamSubmitOverlay";
 import { useOnlinePresence } from "@/hooks/useOnlinePresence";
 import "./Exam.css";
 
+const normalizeSubjectKey = (value?: string | null) =>
+  (value || "").trim().toLowerCase().replace(/[^a-z0-9]/g, "");
+
 const cleanQuestionExplanation = (value?: string | null) =>
   (value || "")
     .replace(/^\s*(?:(?:matches\s+pdf\s+answer\s+key|independently\s+verified)[^:]*):\s*/i, "")
@@ -113,11 +116,15 @@ const Exam = () => {
   // Group questions by subject
   const questionsBySubject = useMemo(() => {
     const grouped: Record<string, QuestionWithShuffledOptions[]> = {};
-    subjects.forEach(s => { grouped[s] = []; });
-    questions.forEach(q => {
-      const subj = q.subject || subjects[0];
-      if (grouped[subj]) grouped[subj].push(q);
-      else if (subjects[0]) grouped[subjects[0]].push(q);
+    const subjectByKey = new Map<string, string>();
+    subjects.forEach((subject) => {
+      grouped[subject] = [];
+      subjectByKey.set(normalizeSubjectKey(subject), subject);
+    });
+    questions.forEach((question) => {
+      const matchedSubject = subjectByKey.get(normalizeSubjectKey(question.subject));
+      const targetSubject = matchedSubject || subjects[0];
+      if (targetSubject) grouped[targetSubject].push(question);
     });
     return grouped;
   }, [questions, subjects]);
@@ -246,7 +253,7 @@ const Exam = () => {
             .filter(([subject, index]) => subjects.includes(subject) && Number.isInteger(index) && Number(index) >= 0)
             .map(([subject, index]) => {
               const subjectQuestionCount = preparedQuestions.filter(
-                (question) => (question.subject || subjects[0]) === subject,
+                (question) => normalizeSubjectKey(question.subject || subjects[0]) === normalizeSubjectKey(subject),
               ).length;
               return [subject, Math.min(Number(index), Math.max(0, subjectQuestionCount - 1))];
             }),
