@@ -185,10 +185,19 @@ Deno.serve(async (req: Request) => {
         .select("id").eq("id", classId).eq("owner_id", user.id).maybeSingle();
       if (ownerError) throw ownerError;
       if (!owned) return respond({ error: "Only the class teacher can view its roster." }, 403);
-      const { data: members, error } = await admin.from("quiz_class_members")
-        .select("student_id,display_name,joined_at").eq("class_id", classId).order("joined_at", { ascending: true });
-      if (error) throw error;
-      return respond({ members: members ?? [] });
+      const members: Array<{ student_id: string; display_name: string | null; joined_at: string }> = [];
+      for (let offset = 0; ; offset += 1000) {
+        const { data: page, error } = await admin.from("quiz_class_members")
+          .select("student_id,display_name,joined_at")
+          .eq("class_id", classId)
+          .order("joined_at", { ascending: true })
+          .order("student_id", { ascending: true })
+          .range(offset, offset + 999);
+        if (error) throw error;
+        members.push(...(page ?? []));
+        if (!page || page.length < 1000) break;
+      }
+      return respond({ members });
     }
 
     if (action === "create") {
