@@ -526,7 +526,8 @@ const Referral = () => {
             <Card id="withdrawal-history" className="referral-withdrawals rounded-2xl shadow-sm">
               <CardContent className="space-y-3 p-4">
                 <div><h2 className="font-bold">Withdrawal history</h2><p className="text-xs text-muted-foreground">Every withdrawal request and its latest status.</p></div>
-                {withdrawals.length === 0 ? <p className="py-3 text-center text-sm text-muted-foreground">You have not made a withdrawal yet.</p> : withdrawals.map((item) => (
+                <div className="referral-withdrawal-history-list space-y-3 pr-1">
+                  {withdrawals.length === 0 ? <p className="py-3 text-center text-sm text-muted-foreground">You have not made a withdrawal yet.</p> : withdrawals.map((item) => (
                   <div key={item.id} className="flex flex-col gap-3 border-b pb-3 last:border-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between">
                     <div className="min-w-0"><p className="text-sm font-semibold">{money(item.amount)}</p><p className="text-xs text-muted-foreground">{new Date(item.completed_at || item.requested_at).toLocaleString("en-NG", { dateStyle: "medium", timeStyle: "short" })}</p><Badge className="mt-1" variant={item.status === "success" ? "default" : item.status === "failed" || item.status === "reversed" ? "destructive" : "secondary"}>{withdrawalStatusLabel(item.status)}</Badge></div>
                     <div className="flex flex-wrap gap-2 self-start sm:self-auto">
@@ -547,6 +548,7 @@ const Referral = () => {
                     </div>
                   </div>
                 ))}
+                </div>
               </CardContent>
             </Card>
           </>
