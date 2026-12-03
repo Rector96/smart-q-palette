@@ -66,15 +66,18 @@ function loadMathJax(): Promise<LoadedMathJax> {
 function FormulaDisplay({ formula }: { formula: string }) {
   const formulaRef = useRef<HTMLDivElement>(null);
   const [mathReady, setMathReady] = useState(false);
+  const [mathFailed, setMathFailed] = useState(false);
   useEffect(() => {
     const formulaElement = formulaRef.current;
     if (!formulaElement) return;
     let cancelled = false;
+    setMathReady(false);
+    setMathFailed(false);
     loadMathJax().then(async (mathJax) => {
       if (cancelled) return;
       await mathJax.typesetPromise([formulaElement]);
       if (!cancelled) setMathReady(true);
-    }).catch(() => setMathReady(false));
+    }).catch(() => { if (!cancelled) setMathFailed(true); });
     return () => {
       cancelled = true;
       const mathJax = window.MathJax;
@@ -84,8 +87,9 @@ function FormulaDisplay({ formula }: { formula: string }) {
   return (
     <div className="mt-3 overflow-x-auto rounded-2xl border border-amber-200 bg-gradient-to-br from-amber-50 via-white to-violet-50 px-4 py-4 text-center shadow-inner dark:border-amber-900 dark:from-amber-950/30 dark:via-slate-950 dark:to-violet-950/30">
       <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-violet-700 dark:text-violet-300">Mathematical formula</div>
-      <div ref={formulaRef} className="mt-3 min-h-9 text-xl font-semibold text-slate-950 dark:text-slate-100 sm:text-2xl" aria-label={`Mathematical formula ${formula}`}>{`\\[${formula}\\]`}</div>
-      {!mathReady && <p className="mt-1 text-[10px] text-muted-foreground">Loading formatted equation…</p>}
+      {mathFailed ? <code className="mt-3 block whitespace-pre-wrap break-words text-base font-semibold text-slate-950 dark:text-slate-100">{formula}</code> : <div ref={formulaRef} className="mt-3 min-h-9 text-xl font-semibold text-slate-950 dark:text-slate-100 sm:text-2xl" aria-label={`Mathematical formula ${formula}`}>{`\\[${formula}\\]`}</div>}
+      {!mathReady && !mathFailed && <p className="mt-1 text-[10px] text-muted-foreground">Formatting equation…</p>}
+      {mathFailed && <p className="mt-2 text-[10px] text-muted-foreground">Plain-text formula shown because equation formatting is unavailable.</p>}
     </div>
   );
 }
