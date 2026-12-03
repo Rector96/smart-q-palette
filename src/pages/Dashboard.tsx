@@ -300,7 +300,7 @@ const Dashboard = () => {
                 </Card>
               </motion.div>
             )}
-            <Card data-tour="ai-tutor" className="dashboard-ai-card cursor-pointer overflow-hidden rounded-2xl border border-indigo-100 shadow-sm transition hover:shadow-md" onClick={() => navigate("/ai-tutor")}>
+            <Card data-tour="ai-tutor" role="button" tabIndex={0} aria-label="Open AI Tutor" onKeyDown={(event) => { if (event.target === event.currentTarget) activateCardOnKeyDown(event, () => navigate("/ai-tutor")); }} className="dashboard-ai-card cursor-pointer overflow-hidden rounded-2xl border border-indigo-100 shadow-sm transition hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2" onClick={() => navigate("/ai-tutor")}>
               <CardContent className="p-4">
                 <div className="mb-3 flex items-center justify-between gap-2">
                   <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-400 via-blue-500 to-violet-600 text-white shadow-sm"><Sparkles className="h-5 w-5" /></span>
