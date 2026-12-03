@@ -12,9 +12,13 @@ const ReferralSharePanel = ({ referralCode, shareUrl }: Props) => {
   const { toast } = useToast();
   const [busy, setBusy] = useState(false);
   useEffect(() => {
-    if (!canvasRef.current) return;
-    try { await drawReferralShareCard(canvasRef.current, referralCode, window.location.host); }
-    catch (error) { toast({ title: "Could not prepare referral card", description: error instanceof Error ? error.message : "Please refresh and try again.", variant: "destructive" }); }
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    let active = true;
+    void drawReferralShareCard(canvas, referralCode, window.location.host).catch((error) => {
+      if (active) toast({ title: "Could not prepare referral card", description: error instanceof Error ? error.message : "Please refresh and try again.", variant: "destructive" });
+    });
+    return () => { active = false; };
   }, [referralCode, toast]);
   const copyLink = async () => {
     if (!shareUrl) return;
