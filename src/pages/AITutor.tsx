@@ -280,19 +280,19 @@ const AITutor = () => {
   return (
     <section className="flex h-[calc(100dvh_-_5.25rem_-_env(safe-area-inset-bottom,0px))] min-h-0 w-full min-w-0 flex-col overflow-hidden bg-background lg:h-dvh">
       <header className="z-10 shrink-0 bg-gradient-to-br from-[#17133F] via-[#39218A] to-[#6D28D9] text-white shadow-md shadow-blue-950/10">
-        <div className="mx-auto flex w-full max-w-7xl items-center gap-2 px-3 py-3 sm:gap-3 sm:px-5 sm:py-4 safe-area-top">
+        <div className="mx-auto flex w-full max-w-7xl items-center gap-2 px-3 py-2.5 sm:gap-3 sm:px-5 sm:py-4 safe-area-top">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-white/15 shadow-md"><Sparkles className="h-5 w-5 text-white" /></div>
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-bold text-white sm:text-base">ROCKCBT AI Tutor</p>
             <p className="truncate text-xs text-blue-100 sm:text-xs">Ask · Understand · Practise · Improve</p>
           </div>
           <Button type="button" variant="ghost" size="sm" onClick={() => navigate("/saved-lessons")} className="h-9 shrink-0 gap-1.5 rounded-xl border border-white/20 bg-white/10 px-2.5 text-[11px] font-semibold text-white hover:bg-white/20 hover:text-white sm:px-3 sm:text-xs"><BookMarked className="h-4 w-4" /><span className="hidden sm:inline">Saved</span><span className="sr-only">Open saved lessons</span></Button>
-          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-2.5 py-1.5 text-[11px] font-semibold text-white sm:text-xs"><span className="h-1.5 w-1.5 rounded-full bg-emerald-400" /> Ready to learn</span>
+          <span className="hidden shrink-0 items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-2.5 py-1.5 text-[11px] font-semibold text-white sm:inline-flex sm:text-xs"><span className="h-1.5 w-1.5 rounded-full bg-emerald-400" /> Ready to learn</span>
         </div>
       </header>
 
       <div ref={scrollRef} role="log" aria-live="polite" aria-label="Tutor conversation" className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain scroll-smooth [scrollbar-gutter:stable]">
-        <div className="mx-auto grid w-full max-w-7xl grid-cols-1 items-start gap-5 px-3 py-5 sm:gap-6 sm:px-5 sm:py-7 lg:grid-cols-[minmax(0,1fr)_270px]"><div className="min-w-0 space-y-5 sm:space-y-6">
+        <div className="mx-auto grid w-full max-w-7xl grid-cols-1 items-start gap-4 px-3 py-3 sm:gap-6 sm:px-5 sm:py-7 lg:grid-cols-[minmax(0,1fr)_270px]"><div className="min-w-0 space-y-4 sm:space-y-6">
           {messages.map((msg, i) => (
             <motion.div key={i} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className={`flex w-full min-w-0 gap-2 sm:gap-3 ${msg.role === "user" ? "justify-end" : "justify-start"}`}>
               {msg.role === "assistant" && <div className="mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary sm:h-9 sm:w-9"><Bot className="h-4 w-4 sm:h-[18px] sm:w-[18px]" /></div>}
@@ -354,7 +354,7 @@ const AITutor = () => {
       </div>
 
       <footer className="z-10 shrink-0 border-t border-border/80 bg-card/95 backdrop-blur-xl">
-        <div className="mx-auto w-full max-w-7xl px-3 pb-2 pt-3 sm:px-5 sm:pb-3 safe-area-bottom">
+        <div className="mx-auto w-full max-w-7xl px-3 pb-2 pt-2 sm:px-5 sm:pb-3 sm:pt-3 safe-area-bottom">
           {usageCheckError && (
             <div role="alert" className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-xs text-muted-foreground">
               <span>{usageCheckError}</span>
