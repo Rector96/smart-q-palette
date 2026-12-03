@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { ArrowLeft, CheckCircle2, Clock3, Flag, Loader2, Send } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Clock3, Loader2, Send } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
 type AssignmentQuestion = {
