@@ -60,6 +60,67 @@ Deno.serve(async (req: Request) => {
     const displayName = String(profile?.full_name ?? "").trim().split(/\\s+/)[0] || "Student";
 
 
+
+    if (action === "class_create") {
+      const name = typeof body.name === "string" ? body.name.trim().slice(0, 100) : "";
+      const description = typeof body.description === "string" ? body.description.trim().slice(0, 500) : null;
+      if (name.length < 1) return respond({ error: "Enter a class name." }, 400);
+      const inviteCode = crypto.randomUUID().replace(/-/g, "").slice(0, 8).toUpperCase();
+      const { data, error } = await admin.from("quiz_classes")
+        .insert({ owner_id: user.id, name, description, invite_code: inviteCode })
+        .select("id,name,description,invite_code,created_at")
+        .single();
+      if (error) {
+        if (error.code === "23505") return respond({ error: "You already have a class with that name. Choose another name." }, 409);
+        throw error;
+      }
+      return respond({ class: data });
+    }
+
+    if (action === "class_list") {
+      const [{ data: owned, error: ownedError }, { data: memberships, error: membershipError }] = await Promise.all([
+        admin.from("quiz_classes").select("id,name,description,invite_code,created_at").eq("owner_id", user.id).order("created_at", { ascending: false }),
+        admin.from("quiz_class_members").select("class_id,display_name,joined_at,quiz_classes(id,name,description,invite_code,owner_id)").eq("student_id", user.id).order("joined_at", { ascending: false }),
+      ]);
+      if (ownedError) throw ownedError;
+      if (membershipError) throw membershipError;
+      return respond({
+        owned_classes: owned ?? [],
+        joined_classes: (memberships ?? []).map((m: any) => ({ ...m.quiz_classes, joined_at: m.joined_at })),
+      });
+    }
+
+    if (action === "class_join") {
+      const inviteCode = typeof body.invite_code === "string" ? body.invite_code.trim().toUpperCase() : "";
+      if (!/^[A-F0-9]{8}$/.test(inviteCode)) return respond({ error: "Enter a valid 8-character class code." }, 400);
+      const { data: target, error: targetError } = await admin.from("quiz_classes")
+        .select("id,name,owner_id").eq("invite_code", inviteCode).maybeSingle();
+      if (targetError) throw targetError;
+      if (!target) return respond({ error: "No class was found for that code." }, 404);
+      if (target.owner_id === user.id) return respond({ error: "You already manage this class." }, 409);
+      const { error } = await admin.from("quiz_class_members").upsert({
+        class_id: target.id,
+        student_id: user.id,
+        added_by: target.owner_id,
+        display_name: displayName,
+      }, { onConflict: "class_id,student_id" });
+      if (error) throw error;
+      return respond({ joined: { id: target.id, name: target.name } });
+    }
+
+    if (action === "class_roster") {
+      const classId = typeof body.class_id === "string" ? body.class_id : "";
+      if (!classId) return respond({ error: "Class ID is required." }, 400);
+      const { data: owned, error: ownerError } = await admin.from("quiz_classes")
+        .select("id").eq("id", classId).eq("owner_id", user.id).maybeSingle();
+      if (ownerError) throw ownerError;
+      if (!owned) return respond({ error: "Only the class teacher can view its roster." }, 403);
+      const { data: members, error } = await admin.from("quiz_class_members")
+        .select("student_id,display_name,joined_at").eq("class_id", classId).order("joined_at", { ascending: true });
+      if (error) throw error;
+      return respond({ members: members ?? [] });
+    }
+
     if (action === "create") {
       const title = typeof body.title === "string" ? body.title.trim().slice(0, 120) : "";
       const subject = typeof body.subject === "string" ? body.subject.trim() : "";
