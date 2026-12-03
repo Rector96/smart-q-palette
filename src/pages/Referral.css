@@ -18,6 +18,10 @@
   min-width: 0;
 }
 
+.referral-column {
+  display: contents;
+}
+
 .referral-hero {
   grid-area: hero;
 }
@@ -55,10 +59,6 @@
 }
 
 .referral-history-list {
-  min-height: 0;
-}
-
-.referral-withdrawal-history-list {
   min-height: 0;
 }
 
@@ -104,13 +104,13 @@
   border-radius: 999px;
   background: hsl(var(--primary));
   color: hsl(var(--primary-foreground));
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 800;
 }
 
 .referral-steps p {
   margin-top: 5px;
-  font-size: 12px;
+  font-size: 9px;
   font-weight: 700;
   color: hsl(var(--muted-foreground));
   white-space: nowrap;
@@ -134,14 +134,14 @@
 .referral-stat p {
   margin-top: 6px;
   color: hsl(var(--muted-foreground));
-  font-size: 11px;
-  line-height: 1.35;
+  font-size: 10px;
+  line-height: 1.2;
 }
 
 .referral-stat strong {
   display: block;
   margin-top: 3px;
-  font-size: 13px;
+  font-size: 12px;
 }
 
 @media (min-width: 1024px) {
@@ -149,28 +149,32 @@
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     grid-template-areas:
       "hero hero"
-      "wallet share"
-      "status status"
-      "bank withdraw"
-      "rewards withdrawals"
+      "left right"
       "footer footer";
     align-items: start;
     column-gap: 18px;
-    row-gap: 8px;
+    row-gap: 10px;
+  }
+
+  .referral-column {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .referral-column-left {
+    grid-area: left;
+  }
+
+  .referral-column-right {
+    grid-area: right;
   }
 
   .referral-history-list {
-    max-height: 280px;
+    max-height: 118px;
     overflow-y: auto;
     overscroll-behavior: contain;
-    scrollbar-gutter: stable;
-  }
-
-  .referral-withdrawal-history-list {
-    max-height: 280px;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    scrollbar-gutter: stable;
   }
 
   .referral-hero {
@@ -216,89 +220,21 @@
     box-shadow: 0 8px 24px rgba(27, 39, 61, 0.06);
   }
 
-  .referral-wallet,
-  .referral-share,
+  .referral-wallet {
+    min-height: 230px;
+  }
+
+  .referral-share {
+    min-height: 230px;
+  }
+
   .referral-bank,
-  .referral-withdraw,
+  .referral-withdraw {
+    min-height: 210px;
+  }
+
   .referral-rewards,
   .referral-withdrawals {
-    min-height: 0;
-  }
-}
-
-
-/* Mobile touch comfort and safe-area spacing for the referral wallet. */
-@media (max-width: 639px) {
-  .referral-layout {
-    gap: 12px;
-    padding-bottom: calc(12px + env(safe-area-inset-bottom));
-  }
-
-  .referral-hero {
-    padding: 18px;
-  }
-
-  .referral-steps {
-    width: 100%;
-    justify-content: space-around;
-    padding: 10px 6px;
-  }
-
-  .referral-steps div {
-    min-width: 0;
-    flex: 1 1 0;
-  }
-
-  .referral-steps i {
-    flex: 0 0 14px;
-  }
-
-  .referral-stat {
-    min-width: 0;
-    padding: 10px 8px;
-  }
-
-  .referral-stat strong {
-    overflow-wrap: anywhere;
-  }
-
-  .referral-history-list,
-  .referral-withdrawal-history-list {
-    overflow: visible;
-  }
-
-  .referral-bank select,
-  .referral-withdraw select {
-    min-height: 44px;
-  }
-}
-
-
-/* Keep referral wallet content comfortable on narrow phones. */
-@media (max-width: 639px) {
-  .referral-layout > * {
-    min-width: 0;
-  }
-
-  .referral-wallet .text-3xl {
-    font-size: clamp(1.65rem, 8vw, 1.875rem);
-    overflow-wrap: anywhere;
-  }
-
-  .referral-stat strong {
-    font-size: clamp(0.7rem, 3.2vw, 0.8125rem);
-  }
-
-  .referral-bank,
-  .referral-withdraw,
-  .referral-rewards,
-  .referral-withdrawals,
-  .referral-share {
-    min-width: 0;
-  }
-
-  .referral-bank [class*="CardContent"],
-  .referral-withdraw [class*="CardContent"] {
-    overflow-wrap: anywhere;
+    min-height: 180px;
   }
 }
