@@ -39,6 +39,8 @@ const AssignedQuiz = () => {
   const [className, setClassName] = useState("");
   const [joinCode, setJoinCode] = useState("");
   const [classBusy, setClassBusy] = useState(false);
+  const [rosterClassId, setRosterClassId] = useState<string | null>(null);
+  const [roster, setRoster] = useState<Array<{ student_id: string; display_name: string | null; joined_at: string }>>([]);
 
   const loadClasses = useCallback(async () => {
     const { data, error } = await supabase.functions.invoke("assigned-quiz", { body: { action: "class_list" } });
@@ -73,6 +75,24 @@ const AssignedQuiz = () => {
       toast({ title: "Class created", description: `Invite code: ${data.class.invite_code}` });
     } catch (error) {
       toast({ title: "Could not create class", description: error instanceof Error ? error.message : "Please try again.", variant: "destructive" });
+    } finally {
+      setClassBusy(false);
+    }
+  };
+
+
+  const viewRoster = async (classId: string) => {
+    setClassBusy(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("assigned-quiz", {
+        body: { action: "class_roster", class_id: classId },
+      });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+      setRoster(data.members ?? []);
+      setRosterClassId(classId);
+    } catch (error) {
+      toast({ title: "Could not load class students", description: error instanceof Error ? error.message : "Please try again.", variant: "destructive" });
     } finally {
       setClassBusy(false);
     }
@@ -202,11 +222,29 @@ const AssignedQuiz = () => {
                 {ownedClasses.map(item => (
                   <div key={item.id} className="flex items-center justify-between gap-3 rounded-xl border p-3">
                     <div className="min-w-0"><p className="font-semibold">{item.name}</p><p className="text-xs text-muted-foreground">Invite code: <span className="font-mono font-bold">{item.invite_code}</span></p></div>
-                    <Button size="sm" variant="ghost" onClick={() => {
-                      void navigator.clipboard.writeText(item.invite_code).then(() => toast({ title: "Class code copied" })).catch(() => toast({ title: "Copy failed", variant: "destructive" }));
-                    }}>Copy code</Button>
+                    <div className="flex shrink-0 gap-1">
+                      <Button size="sm" variant="ghost" disabled={classBusy} onClick={() => void viewRoster(item.id)}>Students</Button>
+                      <Button size="sm" variant="ghost" onClick={() => {
+                        void navigator.clipboard.writeText(item.invite_code).then(() => toast({ title: "Class code copied" })).catch(() => toast({ title: "Copy failed", variant: "destructive" }));
+                      }}>Copy code</Button>
+                    </div>
                   </div>
                 ))}
+              </div>
+            )}
+
+            {rosterClassId && (
+              <div className="space-y-2 rounded-xl border p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-sm font-semibold">Enrolled students ({roster.length})</p>
+                  <Button size="sm" variant="ghost" onClick={() => setRosterClassId(null)}>Close</Button>
+                </div>
+                {roster.length ? roster.map(member => (
+                  <div key={member.student_id} className="flex items-center justify-between border-t py-2 text-sm">
+                    <span>{member.display_name || "Student"}</span>
+                    <span className="text-xs text-muted-foreground">{new Date(member.joined_at).toLocaleDateString()}</span>
+                  </div>
+                )) : <p className="text-sm text-muted-foreground">No students have joined yet.</p>}
               </div>
             )}
             {joinedClasses.length > 0 && (
