@@ -113,7 +113,7 @@ const PastQuestions = () => {
                   <CardContent className="p-5 text-center">
                     <GraduationCap className="mx-auto mb-2 h-6 w-6 text-primary" />
                     <p className="text-sm font-semibold">{exam}</p>
-                    <p className="mt-1 text-xs text-muted-foreground">
+                    <p className="mt-1 text-sm text-muted-foreground">
                       {examination === exam ? "Selected" : "Select examination"}
                     </p>
                   </CardContent>
@@ -156,7 +156,7 @@ const PastQuestions = () => {
               onChange={(event) => setYear(event.target.value)}
               className="h-11"
             />
-            <p className="text-xs text-muted-foreground">Enter the year for the examination you want to practise.</p>
+            <p className="text-sm text-muted-foreground">Enter the year for the examination you want to practise.</p>
           </CardContent>
         </Card>
 
@@ -189,7 +189,7 @@ const PastQuestions = () => {
                 onChange={(event) => setQuestionCount(event.target.value === "" ? 0 : Number(event.target.value))}
                 className="h-10 w-28"
               />
-              <span className="text-xs text-muted-foreground">Maximum 50 questions</span>
+              <span className="text-sm text-muted-foreground">Maximum 50 questions</span>
             </div>
           </CardContent>
         </Card>
@@ -210,7 +210,7 @@ const PastQuestions = () => {
                 onChange={(event) => setDurationMinutes(event.target.value === "" ? 0 : Number(event.target.value))}
                 className="h-10 w-28"
               />
-              <span className="text-xs text-muted-foreground">Minutes (0 = no timer)</span>
+              <span className="text-sm text-muted-foreground">Minutes (0 = no timer)</span>
             </div>
           </CardContent>
         </Card>
