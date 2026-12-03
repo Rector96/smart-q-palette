@@ -186,10 +186,10 @@ const TakeExam = () => {
             {review.map((q, i) => {
               const isCorrect = q.selected_answer === q.correct_answer;
               return (
-                <div key={i} className={`p-2.5 rounded-lg border text-xs ${isCorrect ? "bg-[hsl(var(--success))]/5 border-[hsl(var(--success))]/20" : "bg-destructive/5 border-destructive/20"}`}>
+                <div key={i} className={`p-2.5 rounded-lg border text-sm ${isCorrect ? "bg-[hsl(var(--success))]/5 border-[hsl(var(--success))]/20" : "bg-destructive/5 border-destructive/20"}`}>
                   {q.passage?.trim() && (
                     <div className="mb-2 rounded-lg bg-muted/60 p-3">
-                      <div className="mb-1 flex items-center justify-between gap-2"><p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">English Comprehension Passage</p><div className="flex shrink-0 items-center gap-1" aria-label="Passage text size controls"><button type="button" onClick={() => setPassageFontSize((size) => Math.max(14, size - 1))} disabled={passageFontSize <= 14} aria-label="Decrease passage text size" className="h-7 min-w-7 rounded-md border border-border px-1.5 text-[10px] font-semibold disabled:opacity-40">A−</button><button type="button" onClick={() => setPassageFontSize((size) => Math.min(22, size + 1))} disabled={passageFontSize >= 22} aria-label="Increase passage text size" className="h-7 min-w-7 rounded-md border border-border px-1.5 text-[10px] font-semibold disabled:opacity-40">A+</button></div></div>
+                      <div className="mb-1 flex items-center justify-between gap-2"><p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">English Comprehension Passage</p><div className="flex shrink-0 items-center gap-1" aria-label="Passage text size controls"><button type="button" onClick={() => setPassageFontSize((size) => Math.max(14, size - 1))} disabled={passageFontSize <= 14} aria-label="Decrease passage text size" className="h-7 min-w-7 rounded-md border border-border px-1.5 text-[10px] font-semibold disabled:opacity-40">A−</button><button type="button" onClick={() => setPassageFontSize((size) => Math.min(22, size + 1))} disabled={passageFontSize >= 22} aria-label="Increase passage text size" className="h-7 min-w-7 rounded-md border border-border px-1.5 text-[10px] font-semibold disabled:opacity-40">A+</button></div></div>
                       <p className="max-h-40 overflow-y-auto whitespace-pre-wrap leading-6" style={{ fontSize: `${passageFontSize}px` }}>{q.passage}</p>
                     </div>
                   )}
@@ -211,7 +211,7 @@ const TakeExam = () => {
                 </div>
                 <div>
                   <p className="text-sm font-bold">Enjoy more with ROCKCBT!</p>
-                  <p className="text-[11px] text-muted-foreground">Create a free account to unlock powerful features</p>
+                  <p className="text-xs text-muted-foreground">Create a free account to unlock powerful features</p>
                 </div>
               </div>
               <ul className="space-y-1.5 text-xs text-muted-foreground">
@@ -275,7 +275,7 @@ const TakeExam = () => {
       </header>
 
       <main className="flex-1 max-w-3xl mx-auto px-4 py-5 w-full">
-        <p className="text-[10px] text-muted-foreground mb-2">Question {currentIdx + 1} of {exam.questions.length}</p>
+        <p className="text-xs text-muted-foreground mb-2">Question {currentIdx + 1} of {exam.questions.length}</p>
         {q.passage?.trim() && (
           <Card className="mb-5 border-border/60">
             <CardContent className="p-4 sm:p-5">
@@ -303,7 +303,7 @@ const TakeExam = () => {
                 key={label}
                 onClick={() => { const nextAnswers = { ...answersRef.current, [currentIdx]: label }; answersRef.current = nextAnswers; setAnswers(nextAnswers); }}
                 className={cn(
-                  "w-full text-left p-3 rounded-xl border text-sm transition-all flex items-center gap-3",
+                  "w-full text-left p-3 rounded-xl border text-base transition-all flex items-center gap-3",
                   selected ? "border-primary bg-primary/5 font-medium" : "border-border/50 hover:border-primary/30"
                 )}
               >
