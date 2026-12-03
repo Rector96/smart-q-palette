@@ -238,6 +238,9 @@ const AssignedQuiz = () => {
           examination: board,
           exam_year: Number(year),
           question_source: questionSource,
+          provider_subject: questionSource === "sdashapi"
+            ? SDASHAPI_SUBJECTS.find(item => item.name.toLowerCase() === subject.toLowerCase())?.providerSlug
+            : undefined,
           questions: previewQuestions,
         },
       });
@@ -448,14 +451,14 @@ const AssignedQuiz = () => {
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-2">
                   <Label>Examination</Label>
-                  <Select value={board} onValueChange={v => { if (["JAMB", "WAEC", "NECO"].includes(v)) setBoard(v as ExamBoard); }}>
+                  <Select value={board} onValueChange={v => { if (["JAMB", "WAEC", "NECO"].includes(v)) { setBoard(v as ExamBoard); setPreviewQuestions([]); } }}>
                     <SelectTrigger className="h-11"><SelectValue /></SelectTrigger>
                     <SelectContent><SelectItem value="JAMB">JAMB</SelectItem><SelectItem value="WAEC">WAEC</SelectItem><SelectItem value="NECO">NECO</SelectItem></SelectContent>
                   </Select>
                 </div>
                 <div className="space-y-2">
                   <Label>Exam year</Label>
-                  <Select value={year} onValueChange={setYear}>
+                  <Select value={year} onValueChange={v => { setYear(v); setPreviewQuestions([]); }}>
                     <SelectTrigger className="h-11"><SelectValue /></SelectTrigger>
                     <SelectContent>{years.map(y => <SelectItem key={y} value={y}>{y}</SelectItem>)}</SelectContent>
                   </Select>
@@ -463,7 +466,7 @@ const AssignedQuiz = () => {
               </div>
               <div className="space-y-2">
                 <Label>Subject</Label>
-                <Select value={subject} onValueChange={setSubject}>
+                <Select value={subject} onValueChange={v => { setSubject(v); setPreviewQuestions([]); }}>
                   <SelectTrigger className="h-11"><SelectValue placeholder="Choose a subject" /></SelectTrigger>
                   <SelectContent>{SUBJECTS.map(item => <SelectItem key={item.id} value={item.name}>{item.name}</SelectItem>)}</SelectContent>
                 </Select>
