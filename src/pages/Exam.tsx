@@ -241,7 +241,16 @@ const Exam = () => {
         setFlagged(new Set((restoredDraft.flagged || []).filter((id) => validIds.has(id))));
         setCurrentIndex(Number.isInteger(restoredDraft.currentIndex) ? Math.max(0, Math.min(Number(restoredDraft.currentIndex), preparedQuestions.length - 1)) : 0);
         if (restoredDraft.activeSubject && subjects.includes(restoredDraft.activeSubject)) setActiveSubject(restoredDraft.activeSubject);
-        const restoredIndexes = Object.fromEntries(Object.entries(restoredDraft.subjectQuestionIndexes || {}).filter(([subject, index]) => subjects.includes(subject) && Number.isInteger(index) && Number(index) >= 0).map(([subject, index]) => [subject, Math.min(Number(index), Math.max(0, preparedQuestions.filter((question) => (question.subject || subjects[0]) === subject).length - 1)]));
+        const restoredIndexes = Object.fromEntries(
+          Object.entries(restoredDraft.subjectQuestionIndexes || {})
+            .filter(([subject, index]) => subjects.includes(subject) && Number.isInteger(index) && Number(index) >= 0)
+            .map(([subject, index]) => {
+              const subjectQuestionCount = preparedQuestions.filter(
+                (question) => (question.subject || subjects[0]) === subject,
+              ).length;
+              return [subject, Math.min(Number(index), Math.max(0, subjectQuestionCount - 1))];
+            }),
+        );
         if (restoredDraft.activeSubject && !Number.isInteger(restoredIndexes[restoredDraft.activeSubject])) restoredIndexes[restoredDraft.activeSubject] = Number.isInteger(restoredDraft.currentIndex) ? Math.max(0, Number(restoredDraft.currentIndex)) : 0;
         setSubjectQuestionIndexes(restoredIndexes);
         draftRestoredSessionRef.current = startedSessionId;
