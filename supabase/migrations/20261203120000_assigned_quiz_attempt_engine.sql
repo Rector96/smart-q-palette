@@ -146,7 +146,7 @@ begin
     update public.quiz_attempts
     set status = 'expired', submitted_at = v_now, updated_at = v_now
     where id = v_attempt.id;
-    raise exception 'ATTEMPT_DEADLINE_PASSED';
+    return jsonb_build_object('saved', false, 'status', 'expired', 'error', 'ATTEMPT_DEADLINE_PASSED');
   end if;
   if p_question_index is null or p_question_index < 0
      or p_question_index >= v_attempt.total_questions then
@@ -184,11 +184,19 @@ begin
     v_correct, case when v_correct then 10 else 0 end,
     greatest(0, floor(extract(epoch from (v_now - v_attempt.started_at)))::integer),
     coalesce(p_is_flagged, false), v_now
-  );
+  )
+  on conflict (attempt_id, question_index) do update
+  set selected_option = excluded.selected_option,
+      is_correct = excluded.is_correct,
+      points_awarded = excluded.points_awarded,
+      is_flagged = excluded.is_flagged,
+      answered_at = excluded.answered_at;
 
   return jsonb_build_object(
     'already_answered', false,
     'saved', true,
+    'selected_option', v_selected,
+    'is_flagged', coalesce(p_is_flagged, false),
     'question_index', p_question_index
   );
 end;
