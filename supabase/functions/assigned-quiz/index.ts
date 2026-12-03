@@ -86,7 +86,10 @@ Deno.serve(async (req: Request) => {
       if (membershipError) throw membershipError;
       return respond({
         owned_classes: owned ?? [],
-        joined_classes: (memberships ?? []).map((m: any) => ({ ...m.quiz_classes, joined_at: m.joined_at })),
+        joined_classes: (memberships ?? []).map((m: {
+          quiz_classes: { id: string; name: string; description: string | null; invite_code: string; owner_id: string } | null;
+          joined_at: string;
+        }) => ({ ...(m.quiz_classes ?? {}), joined_at: m.joined_at })),
       });
     }
 
