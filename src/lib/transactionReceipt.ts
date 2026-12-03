@@ -1,5 +1,13 @@
 const money = (amount: number) => new Intl.NumberFormat("en-NG", { style: "currency", currency: "NGN", maximumFractionDigits: 0 }).format(Number(amount) || 0);
 
+// Shareable receipts must not expose full payment-provider or payout references.
+const maskReference = (reference: string) => {
+  const normalized = String(reference || "").trim();
+  if (!normalized) return "Not provided";
+  const suffix = normalized.slice(-4);
+  return "••••••••" + (suffix ? suffix : "");
+};
+
 export type ShareReceiptInput = {
   brand: string;
   type: string;
@@ -111,9 +119,9 @@ export async function createTransactionReceipt(input: ShareReceiptInput): Promis
 
   const details: Array<[string, string]> = [
     ["DATE & TIME", new Date(input.date).toLocaleString("en-NG", { dateStyle: "medium", timeStyle: "short" })],
-    ["REFERENCE", input.reference || "Not provided"],
+    ["REFERENCE", maskReference(input.reference)],
   ];
-  if (input.description) details.push(["DETAILS", input.description]);
+  // Omit free-form descriptions: callers may include account or personal details.
   let y = 980;
   for (const [label, value] of details) {
     ctx.fillStyle = "#64748b";
