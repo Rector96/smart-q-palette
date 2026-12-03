@@ -332,7 +332,7 @@ const LiveQuiz = () => {
                   </SelectContent>
                 </Select>
                 {questionSource === "bank" && availableSubjects !== null && availableSubjects.length === 0 && (
-                  <p className="text-xs text-destructive">No published questions are available for this examination, year and subject. Choose AI generation instead.</p>
+                  <p className="text-sm text-destructive">No published questions are available for this examination, year and subject. Choose AI generation instead.</p>
                 )}
               </div>
 
@@ -345,7 +345,7 @@ const LiveQuiz = () => {
                 {questionSource === "ai" && <div className="space-y-2">
                   <Label htmlFor="quiz-ai-topic">What topic should the questions cover?</Label>
                   <Textarea id="quiz-ai-topic" value={aiTopic} onChange={e => { setAiTopic(e.target.value); setGeneratedQuestions(null); }} placeholder="e.g. Cell structure, photosynthesis and transport in plants" rows={3} className="rounded-xl resize-y" />
-                  <p className="text-xs text-muted-foreground">AI will create questions specifically about this topic for your selected examination and subject.</p>
+                  <p className="text-sm text-muted-foreground">AI will create questions specifically about this topic for your selected examination and subject.</p>
                 </div>}
               </div>
 
@@ -357,17 +357,17 @@ const LiveQuiz = () => {
                 <div className="space-y-2">
                   <Label>Total quiz duration (minutes)</Label>
                   <Input type="number" min={1} max={180} step={1} inputMode="numeric" placeholder="e.g. 30" value={durationMinutes} onChange={e => setDurationMinutes(e.target.value)} className="h-12 rounded-xl" />
-                  <p className="text-xs text-muted-foreground">One shared countdown for the entire quiz (1–180 minutes).</p>
+                  <p className="text-sm text-muted-foreground">One shared countdown for the entire quiz (1–180 minutes).</p>
                 </div>
               </div>
 
               {generatedQuestions && questionSource === "ai" && <div className="space-y-3 rounded-xl border bg-muted/30 p-3 sm:p-4">
-                <div className="flex items-center justify-between gap-2"><p className="font-semibold">Question preview</p><span className="text-xs text-muted-foreground">{generatedQuestions.length} questions</span></div>
+                <div className="flex items-center justify-between gap-2"><p className="font-semibold">Question preview</p><span className="text-sm text-muted-foreground">{generatedQuestions.length} questions</span></div>
                 <div className="max-h-[420px] space-y-3 overflow-y-auto pr-1">
                   {generatedQuestions.map((question, index) => <div key={index} className="rounded-lg border bg-card p-3 space-y-2">
                     <p className="text-sm font-semibold">{index + 1}. {question.question_text}</p>
                     {(["a", "b", "c", "d", "e"] as const).map(option => { const value = question[`option_${option}` as keyof LiveQuizQuestionInput]; return value ? <p key={option} className="text-sm text-muted-foreground">{option.toUpperCase()}. {value}</p> : null; })}
-                    <p className="text-xs text-primary">Answer: {question.correct_answer}</p>
+                    <p className="text-sm text-primary">Answer: {question.correct_answer}</p>
                   </div>)}
                 </div>
                 <Button type="button" variant="outline" className="w-full rounded-xl" onClick={() => setGeneratedQuestions(null)}>Regenerate questions</Button>
