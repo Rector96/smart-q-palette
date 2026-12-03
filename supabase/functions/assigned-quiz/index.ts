@@ -183,8 +183,9 @@ Deno.serve(async (req: Request) => {
       if (!title || !subject || !Number.isInteger(questionCount) || questionCount < 1 || questionCount > 100 ||
           !Number.isInteger(durationSeconds) || durationSeconds < 60 || durationSeconds > 86400 ||
           !deadline || Number.isNaN(deadline.getTime()) || deadline.getTime() <= Date.now() ||
+          deadline.getTime() > Date.now() + 90 * 24 * 60 * 60 * 1000 ||
           !Number.isInteger(maxParticipants) || maxParticipants < 2 || maxParticipants > 1000) {
-        return respond({ error: "Enter a title, subject, valid question count, duration, future deadline and participant limit." }, 400);
+        return respond({ error: "Enter valid assignment details. The deadline must be within the next 90 days." }, 400);
       }
       if (quizType === "examination" &&
           (!["JAMB", "WAEC", "NECO"].includes(examination) ||
