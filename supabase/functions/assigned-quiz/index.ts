@@ -185,8 +185,6 @@ Deno.serve(async (req: Request) => {
         .select("id,status,current_question_index,duration_seconds,started_at,deadline_at,submitted_at,score,total_questions")
         .eq("room_id", room.id).eq("user_id", user.id).maybeSingle();
       if (attemptError) throw attemptError;
-      if (!isHost && !attempt) return respond({ error: "Start this assignment to open its questions." }, 403);
-
       let answers: Array<{ question_index: number; selected_option: string | null; is_flagged: boolean }> = [];
       if (attempt) {
         const { data, error } = await admin.from("quiz_attempt_answers")
@@ -197,7 +195,8 @@ Deno.serve(async (req: Request) => {
         if (error) throw error;
         answers = data ?? [];
       }
-      return respond({ room, attempt, answers, is_host: isHost });
+      const safeRoom = attempt || isHost ? room : { ...room, questions: [] };
+      return respond({ room: safeRoom, attempt, answers, is_host: isHost, can_start: !attempt && !isHost });
     }
 
     if (action === "save") {
