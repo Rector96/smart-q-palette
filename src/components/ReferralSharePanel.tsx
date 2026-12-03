@@ -13,7 +13,7 @@ const ReferralSharePanel = ({ referralCode, shareUrl }: Props) => {
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     if (!canvasRef.current) return;
-    try { drawReferralShareCard(canvasRef.current, referralCode, window.location.host); }
+    try { await drawReferralShareCard(canvasRef.current, referralCode, window.location.host); }
     catch (error) { toast({ title: "Could not prepare referral card", description: error instanceof Error ? error.message : "Please refresh and try again.", variant: "destructive" }); }
   }, [referralCode, toast]);
   const copyLink = async () => {
@@ -34,7 +34,7 @@ const ReferralSharePanel = ({ referralCode, shareUrl }: Props) => {
   const download = async () => {
     const canvas = canvasRef.current; if (!canvas) return;
     try {
-      drawReferralShareCard(canvas, referralCode, window.location.host);
+      await drawReferralShareCard(canvas, referralCode, window.location.host);
       const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob((value) => value ? resolve(value) : reject(new Error("Could not create image.")), "image/png"));
       const url = URL.createObjectURL(blob); const anchor = document.createElement("a"); anchor.href = url; anchor.download = "rockcbt-referral-card.png"; anchor.click();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
