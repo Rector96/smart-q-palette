@@ -107,56 +107,66 @@ const Index = () => {
       </header>
 
       {/* Hero */}
-      <section className="max-w-6xl mx-auto px-4 py-12 sm:py-20">
-        <div className="grid lg:grid-cols-2 gap-10 items-center">
-          <motion.div {...fadeUp} className="text-center lg:text-left">
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/10 text-primary text-[10px] font-medium mb-6">
-              <Zap className="h-3 w-3" /> AI-Powered Exam Preparation
+      <section className="relative isolate w-full overflow-hidden bg-gradient-to-br from-[#eef8ff] via-[#f5f9ff] to-[#e4efff]">
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+          <div className="absolute -right-24 top-16 h-72 w-72 rounded-full bg-blue-200/30 blur-3xl sm:h-96 sm:w-96" />
+          <div className="absolute -left-24 bottom-0 h-64 w-64 rounded-full bg-cyan-100/50 blur-3xl" />
+          <div className="absolute right-[8%] top-16 hidden grid-cols-6 gap-3 opacity-40 lg:grid">
+            {Array.from({ length: 36 }).map((_, i) => <span key={i} className="h-1 w-1 rounded-full bg-blue-400" />)}
+          </div>
+        </div>
+        <div className="relative mx-auto grid max-w-7xl items-center gap-8 px-4 pb-12 pt-10 sm:gap-10 sm:px-6 sm:pb-16 sm:pt-14 lg:min-h-[560px] lg:grid-cols-[0.92fr_1.08fr] lg:gap-8 lg:px-8 lg:py-16">
+          <motion.div {...fadeUp} className="z-10 mx-auto w-full max-w-xl text-center lg:mx-0 lg:text-left">
+            <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-blue-200/80 bg-white/75 px-3.5 py-1.5 text-xs font-semibold text-blue-900 shadow-sm backdrop-blur">
+              <Zap className="h-3.5 w-3.5 text-blue-600" /> AI-Powered Exam Preparation
             </div>
-            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight leading-tight">
-              Ace Your Exams with ROCKCBT
+            <h1 className="text-[2.35rem] font-extrabold leading-[1.08] tracking-[-0.045em] text-slate-950 sm:text-5xl lg:text-[3.65rem]">
+              Ace Your Exams with <span className="text-blue-700">ROCKCBT</span>
             </h1>
-            <p className="mt-4 text-sm sm:text-base text-muted-foreground max-w-lg mx-auto lg:mx-0 leading-relaxed">
-              Practice with real CBT questions for JAMB, WAEC, NECO & more. Get instant AI explanations and track your progress. Start preparing smarter with ROCKCBT.
+            <p className="mx-auto mt-5 max-w-lg text-[15px] leading-7 text-slate-600 sm:text-base lg:mx-0">
+              Practice with CBT questions for JAMB, WAEC, NECO and more. Get instant AI explanations and track your progress. Prepare smarter and walk into your exams with confidence.
             </p>
-            <div className="mt-6 flex items-center justify-center lg:justify-start gap-3">
-              {isLoggedIn ? (
-                <>
-                  <Button className="h-11 px-6 text-sm rounded-xl" onClick={() => navigate("/dashboard")}>
-                    Dashboard <ArrowRight className="h-4 w-4 ml-1" />
-                  </Button>
-                  <Button variant="outline" className="h-11 px-6 text-sm rounded-xl" onClick={() => navigate("/select-subjects?mode=practice")}>
-                    Continue
-                  </Button>
-                </>
-              ) : (
-                <>
-                  <Button className="h-11 px-6 text-sm rounded-xl" onClick={() => navigate({ pathname: "/auth", search: window.location.search })}>
-                    Get Started <ArrowRight className="h-4 w-4 ml-1" />
-                  </Button>
-                </>
-              )}
-            </div>
-            <div className="mt-4 flex justify-center lg:justify-start">
-              <PWAInstallButton />
+            <div className="mx-auto mt-7 flex w-full max-w-[430px] items-stretch justify-center gap-3 lg:mx-0 lg:justify-start">
+              <Button className="h-12 min-w-0 flex-1 rounded-xl bg-blue-700 px-3 text-xs font-semibold shadow-lg shadow-blue-700/20 hover:bg-blue-800 sm:px-5 sm:text-sm" onClick={() => navigate(isLoggedIn ? "/dashboard" : { pathname: "/auth", search: window.location.search })}>
+                {isLoggedIn ? "Go to Dashboard" : "Get Started"} <ArrowRight className="ml-1 h-4 w-4 shrink-0" />
+              </Button>
+              <div className="flex min-w-0 flex-1 [&>button]:h-12 [&>button]:w-full [&>button]:justify-center [&>button]:rounded-xl [&>button]:px-3 [&>button]:text-xs sm:[&>button]:px-5 sm:[&>button]:text-sm">
+                <PWAInstallButton />
+              </div>
             </div>
             {!isLoggedIn && (
-              <div className="mt-3 text-xs text-muted-foreground">
-                3 free exam sessions · No credit card required
-              </div>
+              <p className="mt-4 text-xs font-medium text-slate-500">
+                <span className="text-amber-500">✦</span> 3 free exam sessions <span className="mx-1.5 text-slate-300">·</span> No credit card required
+              </p>
             )}
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs text-slate-600 lg:justify-start">
+              <span className="flex items-center gap-1 text-amber-500" aria-label="Five star rating">
+                {Array.from({ length: 5 }).map((_, i) => <Star key={i} className="h-3.5 w-3.5 fill-current" />)}
+              </span>
+              <span>Built for Nigerian exam preparation</span>
+            </div>
           </motion.div>
 
-          {/* Dashboard Preview */}
-          <motion.div initial={{ opacity: 0, x: 30 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.3, duration: 0.6 }}>
-            <div className="relative flex items-center justify-center">
-              <img
-                src={studentReading}
-                alt="Student reading and preparing for exams with ROCKCBT"
-                className="w-full max-w-md mx-auto"
-                width={800}
-                height={800}
-              />
+          <motion.div initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.2, duration: 0.6 }} className="relative mx-auto w-full max-w-[620px] lg:max-w-none">
+            <div className="absolute inset-x-8 bottom-5 top-8 rounded-[2rem] bg-blue-300/30 blur-2xl" />
+            <div className="relative mx-auto max-w-[560px]">
+              <div className="absolute left-0 top-[16%] z-20 hidden max-w-[190px] rounded-2xl border border-emerald-100 bg-white/95 p-3 shadow-xl shadow-slate-900/10 sm:block">
+                <p className="text-[10px] font-semibold text-slate-500">YOUR PROGRESS</p>
+                <p className="mt-1 text-sm font-bold text-slate-900">Great improvement!</p>
+                <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100"><div className="h-full w-4/5 rounded-full bg-emerald-500" /></div>
+                <p className="mt-1 text-[10px] text-emerald-700">Keep up the good work</p>
+              </div>
+              <div className="absolute right-0 top-[10%] z-20 rounded-xl border border-blue-100 bg-white/95 px-3 py-2 shadow-lg shadow-slate-900/10">
+                <div className="flex items-center gap-2 text-xs font-semibold text-slate-800"><span className="flex h-6 w-6 items-center justify-center rounded-lg bg-blue-100 text-blue-700"><Zap className="h-3.5 w-3.5" /></span> AI Explanations</div>
+              </div>
+              <div className="relative overflow-hidden rounded-[1.6rem] border border-white/90 bg-white/70 p-2 shadow-2xl shadow-blue-900/15 backdrop-blur sm:rounded-[2rem] sm:p-3">
+                <div className="absolute inset-x-0 top-0 h-20 bg-gradient-to-b from-white/80 to-transparent" />
+                <img src={studentReading} alt="Student preparing for exams with ROCKCBT" className="relative z-10 mx-auto max-h-[390px] w-full object-contain sm:max-h-[440px]" width={800} height={800} />
+              </div>
+              <div className="absolute -bottom-3 left-1/2 z-20 -translate-x-1/2 whitespace-nowrap rounded-xl border border-white bg-white/95 px-3 py-2 text-xs font-semibold text-slate-800 shadow-lg sm:bottom-3 sm:left-auto sm:right-3 sm:translate-x-0">
+                <span className="mr-1.5 inline-flex h-5 w-5 items-center justify-center rounded-md bg-blue-100 text-blue-700"><CheckCircle2 className="h-3 w-3" /></span>
+                Learn. Practise. Succeed.
+              </div>
             </div>
           </motion.div>
         </div>
