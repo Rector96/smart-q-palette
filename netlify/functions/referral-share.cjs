@@ -5,9 +5,8 @@ exports.handler = async (event) => {
     return { statusCode: 400, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" }, body: "<!doctype html><title>ROCKCBT</title><p>This referral link is invalid. Ask the sender for a new link.</p>" };
   }
 
-  const forwardedHost = event.headers?.["x-forwarded-host"] || event.headers?.host || "rockcbt.com";
-  const host = String(forwardedHost).split(",")[0].trim().replace(/[^a-zA-Z0-9.-]/g, "") || "rockcbt.com";
-  const origin = "https://" + host;
+  // Use the canonical public origin; never trust request host headers for share metadata.
+  const origin = "https://rockcbt.com";
   const authUrl = origin + "/auth?ref=" + encodeURIComponent(referralCode);
   const shareUrl = origin + "/r/" + encodeURIComponent(referralCode);
   const imageUrl = origin + "/rockcbt-share-card.png";
