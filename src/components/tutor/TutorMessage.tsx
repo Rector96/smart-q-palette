@@ -82,9 +82,9 @@ function FormulaDisplay({ formula }: { formula: string }) {
     };
   }, [formula]);
   return (
-    <div className="mt-3 overflow-x-auto rounded-xl border border-blue-100 bg-white px-3 py-3 text-center dark:border-blue-900 dark:bg-slate-950">
-      <div className="text-[10px] font-semibold uppercase tracking-wider text-blue-600 dark:text-blue-300">Mathematical formula</div>
-      <div ref={formulaRef} className="mt-2 min-h-7 text-lg text-slate-900 dark:text-slate-100" aria-label={`Mathematical formula ${formula}`}>{`\\[${formula}\\]`}</div>
+    <div className="mt-3 overflow-x-auto rounded-2xl border border-amber-200 bg-gradient-to-br from-amber-50 via-white to-violet-50 px-4 py-4 text-center shadow-inner dark:border-amber-900 dark:from-amber-950/30 dark:via-slate-950 dark:to-violet-950/30">
+      <div className="text-[10px] font-bold uppercase tracking-[0.16em] text-violet-700 dark:text-violet-300">Mathematical formula</div>
+      <div ref={formulaRef} className="mt-3 min-h-9 text-xl font-semibold text-slate-950 dark:text-slate-100 sm:text-2xl" aria-label={`Mathematical formula ${formula}`}>{`\\[${formula}\\]`}</div>
       {!mathReady && <p className="mt-1 text-[10px] text-muted-foreground">Loading formatted equation…</p>}
     </div>
   );
@@ -157,10 +157,10 @@ export function TutorMessage({
 
   return (
     <div className="w-full min-w-0 space-y-5">
-      <section className="relative overflow-hidden rounded-2xl border border-primary/15 bg-gradient-to-br from-primary/[0.09] via-card to-card p-4 sm:p-5">
+      <section className="relative overflow-hidden rounded-2xl border border-primary/15 bg-gradient-to-br from-violet-100/90 via-white to-indigo-50/70 dark:from-violet-950/35 dark:via-card dark:to-indigo-950/20 p-4 sm:p-5">
         <div aria-hidden="true" className="pointer-events-none absolute -right-8 -top-10 h-28 w-28 rounded-full bg-primary/10 blur-2xl" />
         <div className="relative">
-          <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-primary/15 bg-background/80 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-primary">
+          <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-violet-200 bg-white/90 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-violet-700 dark:border-violet-900 dark:bg-slate-950/80 dark:text-violet-300">
             <BookOpen className="h-3.5 w-3.5" /> Your lesson
           </div>
           <h2 className="text-xl font-extrabold leading-tight tracking-tight text-foreground sm:text-2xl">{response.title}</h2>
