@@ -113,7 +113,7 @@ const SdashApiResult = () => {
           </Button>
           <div>
             <p className="text-sm font-bold">Past Questions Result</p>
-            <p className="text-[10px] text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               {[result.examination, result.subject, result.examYear ?? result.exam_year].filter(Boolean).join(" · ")}
             </p>
           </div>
@@ -183,7 +183,7 @@ const SdashApiResult = () => {
                     return (
                       <div
                         key={letter}
-                        className={`flex items-start gap-2 rounded-lg border p-2.5 text-xs ${
+                        className={`flex items-start gap-2 rounded-lg border p-2.5 text-sm ${
                           isAnswer
                             ? "border-emerald-500/40 bg-emerald-500/5"
                             : isSelected
@@ -204,8 +204,8 @@ const SdashApiResult = () => {
 
                 {question.solution && (
                   <div className="rounded-lg bg-muted/60 p-3">
-                    <p className="mb-1 text-xs font-semibold">Explanation</p>
-                    <p className="whitespace-pre-wrap text-xs leading-5 text-muted-foreground">{question.solution}</p>
+                    <p className="mb-1 text-sm font-semibold">Explanation</p>
+                    <p className="whitespace-pre-wrap text-sm leading-6 text-muted-foreground">{question.solution}</p>
                   </div>
                 )}
               </CardContent>
