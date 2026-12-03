@@ -132,34 +132,46 @@ Deno.serve(async (req: Request) => {
       providerUrl.searchParams.set("subject", providerSubject);
       providerUrl.searchParams.set("type", providerType);
       providerUrl.searchParams.set("year", String(year));
-      providerUrl.searchParams.set("limit", String(count));
-      let upstream: Response;
-      try {
-        upstream = await fetch(providerUrl, {
-          headers: { AccessToken: accessToken, Accept: "application/json" },
-          signal: AbortSignal.timeout(25000),
-        });
-      } catch {
-        return respond({ error: "SdashAPI could not be reached. Please try again.", code: "PROVIDER_UNAVAILABLE" }, 503);
+      providerUrl.searchParams.set("limit", String(Math.min(50, count)));
+      providerUrl.searchParams.set("sort", "id");
+      providerUrl.searchParams.set("order", "asc");
+
+      // SdashAPI caps each response at 50 questions. Use its documented
+      // deterministic page/limit pagination for larger assignment previews.
+      const rows: unknown[] = [];
+      const pages = Math.ceil(count / 50);
+      for (let page = 1; page <= pages; page++) {
+        providerUrl.searchParams.set("page", String(page));
+        let upstream: Response;
+        try {
+          upstream = await fetch(providerUrl, {
+            headers: { AccessToken: accessToken, Accept: "application/json" },
+            signal: AbortSignal.timeout(25000),
+          });
+        } catch {
+          return respond({ error: "SdashAPI could not be reached. Please try again.", code: "PROVIDER_UNAVAILABLE" }, 503);
+        }
+        const raw = await upstream.text();
+        let payload: unknown;
+        try { payload = JSON.parse(raw); } catch {
+          return respond({ error: "SdashAPI returned an invalid response.", code: "INVALID_PROVIDER_RESPONSE" }, 502);
+        }
+        if (!upstream.ok) {
+          const message = upstream.status === 401 ? "The SdashAPI token is invalid." :
+            upstream.status === 403 || upstream.status === 402 ? "This exam selection is not available on your SdashAPI plan or credits." :
+            upstream.status === 404 ? "No questions were found for this subject and year." :
+            upstream.status === 429 ? "SdashAPI request quota has been reached. Try again later." :
+            "SdashAPI could not provide questions right now.";
+          return respond({ error: message, code: "PROVIDER_REQUEST_FAILED" }, upstream.status === 429 ? 429 : upstream.status === 404 ? 404 : upstream.status === 403 || upstream.status === 402 ? 403 : 503);
+        }
+        const root = payload && typeof payload === "object" ? payload as Record<string, unknown> : {};
+        const pageRows = Array.isArray(payload) ? payload :
+          Array.isArray(root.data) ? root.data :
+          root.question && typeof root.question === "object" ? [root.question] :
+          root.data && typeof root.data === "object" ? [root.data] : [];
+        rows.push(...pageRows);
+        if (pageRows.length < Math.min(50, count - rows.length + pageRows.length)) break;
       }
-      const raw = await upstream.text();
-      let payload: unknown;
-      try { payload = JSON.parse(raw); } catch {
-        return respond({ error: "SdashAPI returned an invalid response." }, 502);
-      }
-      if (!upstream.ok) {
-        const message = upstream.status === 401 ? "The SdashAPI token is invalid." :
-          upstream.status === 403 ? "This exam selection is not available on your SdashAPI plan." :
-          upstream.status === 404 ? "No questions were found for this subject and year." :
-          upstream.status === 429 ? "SdashAPI request quota has been reached. Try again later." :
-          "SdashAPI could not provide questions right now.";
-        return respond({ error: message, code: "PROVIDER_REQUEST_FAILED" }, upstream.status === 429 ? 429 : upstream.status === 404 ? 404 : upstream.status === 403 ? 403 : 503);
-      }
-      const root = payload && typeof payload === "object" ? payload as Record<string, unknown> : {};
-      const rows = Array.isArray(payload) ? payload :
-        Array.isArray(root.data) ? root.data :
-        root.question && typeof root.question === "object" ? [root.question] :
-        root.data && typeof root.data === "object" ? [root.data] : [];
       const seen = new Set<string>();
       const questions = rows.filter((item): item is Record<string, unknown> =>
         !!item && typeof item === "object" && !Array.isArray(item)
