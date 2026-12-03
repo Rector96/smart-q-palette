@@ -37,6 +37,7 @@ const Reader = lazy(() => import("./pages/Reader"));
 const TakeExam = lazy(() => import("./pages/TakeExam"));
 const LiveQuiz = lazy(() => import("./pages/LiveQuiz"));
 const AssignedQuiz = lazy(() => import("./pages/AssignedQuiz"));
+const AssignedQuizTake = lazy(() => import("./pages/AssignedQuizTake"));
 const QuizRoom = lazy(() => import("./pages/QuizRoom"));
 const QuizRedirect = lazy(() => import("./pages/QuizRedirect"));
 
@@ -144,6 +145,7 @@ const App = () => (
               
               <Route path="/live-quiz" element={<ProtectedRoute><AppLayout><LiveQuiz /></AppLayout></ProtectedRoute>} />
               <Route path="/assigned-quiz" element={<ProtectedRoute><AssignedQuiz /></ProtectedRoute>} />
+              <Route path="/assigned-quiz/:roomCode" element={<ProtectedRoute><AssignedQuizTake /></ProtectedRoute>} />
               <Route path="/quiz-room/:roomCode" element={<ProtectedRoute><QuizRoom /></ProtectedRoute>} />
 
 
