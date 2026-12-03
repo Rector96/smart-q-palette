@@ -12,6 +12,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { motion, AnimatePresence } from "framer-motion";
 import { cn } from "@/lib/utils";
 import QuizResultMobileShare from "@/components/QuizResultMobileShare";
+import PageLoader from "@/components/PageLoader";
 import "./QuizRoom.css";
 
 interface Participant {
@@ -671,7 +672,7 @@ const QuizRoom = () => {
   };
 
   if (loading) {
-    return <div className="min-h-screen bg-background flex items-center justify-center"><div className="animate-spin h-8 w-8 border-4 border-primary border-t-transparent rounded-full" /></div>;
+    return <PageLoader />;
   }
 
   // ENDED
@@ -706,7 +707,7 @@ const QuizRoom = () => {
                 <div className="flex min-w-0 items-center gap-3">
                   <div className="quiz-results-crown"><Crown className="h-5 w-5" /></div>
                   <div className="min-w-0 text-left">
-                    <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-primary">Quiz champion</p>
+                    <p className="text-xs font-bold uppercase tracking-[0.16em] text-primary">Quiz champion</p>
                     <p className="truncate text-lg font-extrabold">{winner.display_name}{isChampion ? " · You" : ""}</p>
                   </div>
                 </div>
@@ -723,12 +724,12 @@ const QuizRoom = () => {
 
           <section className="quiz-results-leaderboard">
             <div className="quiz-results-section-heading">
-              <div><p className="text-[10px] font-bold uppercase tracking-[0.16em] text-primary">Final standings</p><h2 className="text-lg font-extrabold">Leaderboard</h2></div>
+              <div><p className="text-xs font-bold uppercase tracking-[0.16em] text-primary">Final standings</p><h2 className="text-lg font-extrabold">Leaderboard</h2></div>
               <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-bold text-primary">{participants.length} players</span>
             </div>
             <div className="mb-3 grid grid-cols-2 gap-2">
-              <Card className="rounded-2xl border-border/60 shadow-none"><CardContent className="p-3"><p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">Highest score</p><p className="mt-1 truncate text-sm font-extrabold">{sorted[0]?.display_name || "—"}</p><p className="text-xs font-semibold text-primary">{sorted[0]?.score ?? 0} pts</p></CardContent></Card>
-              <Card className="rounded-2xl border-border/60 shadow-none"><CardContent className="p-3"><p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">Lowest score</p><p className="mt-1 truncate text-sm font-extrabold">{sorted[sorted.length - 1]?.display_name || "—"}</p><p className="text-xs font-semibold text-muted-foreground">{sorted[sorted.length - 1]?.score ?? 0} pts</p></CardContent></Card>
+              <Card className="rounded-2xl border-border/60 shadow-none"><CardContent className="p-3"><p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Highest score</p><p className="mt-1 truncate text-sm font-extrabold">{sorted[0]?.display_name || "—"}</p><p className="text-xs font-semibold text-primary">{sorted[0]?.score ?? 0} pts</p></CardContent></Card>
+              <Card className="rounded-2xl border-border/60 shadow-none"><CardContent className="p-3"><p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Lowest score</p><p className="mt-1 truncate text-sm font-extrabold">{sorted[sorted.length - 1]?.display_name || "—"}</p><p className="text-xs font-semibold text-muted-foreground">{sorted[sorted.length - 1]?.score ?? 0} pts</p></CardContent></Card>
             </div>
             <div className="quiz-results-player-list space-y-2">
               {sorted.map((p, i) => (
@@ -1013,7 +1014,7 @@ const QuizRoom = () => {
       <main className="quiz-live-main mx-auto grid w-full max-w-5xl flex-1 grid-cols-1 gap-5 px-4 py-6 sm:py-8 lg:grid-cols-[minmax(0,1fr)_280px]"><section className="quiz-live-question-column min-w-0 space-y-5">
         {hasSubmitted && <div className="rounded-2xl border border-[hsl(var(--success))]/25 bg-[hsl(var(--success))]/10 p-4"><p className="text-sm font-bold text-[hsl(var(--success))]">Your quiz has been submitted.</p><p className="mt-1 text-xs text-muted-foreground">Your answers are locked. You can follow the live leaderboard while other players finish.</p></div>}
         <motion.div className="quiz-live-question-motion" key={currentQ} initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }}>
-          <div className="quiz-live-question-card relative overflow-hidden rounded-[28px] border border-primary/15 bg-gradient-to-br from-card via-card to-primary/[0.07] p-6 shadow-lg shadow-primary/5 sm:p-9"><div className="absolute -right-10 -top-10 h-36 w-36 rounded-full bg-primary/[0.07] blur-2xl" /><div className="relative"><div className="quiz-live-question-meta mb-4 flex items-center justify-between gap-3"><p className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-primary">Your question</p><span className="rounded-full border border-border/60 bg-background/70 px-3 py-1 text-[10px] font-bold text-muted-foreground">Question {currentQ + 1} of {questions.length}</span></div>{currentQuestion.passage?.trim() && <section aria-label="English comprehension passage" className="mb-5 max-h-[55vh] overflow-y-auto overscroll-contain rounded-2xl border border-primary/15 bg-background/80 p-4 leading-7 sm:max-h-[60vh] sm:p-5 lg:max-h-[calc(100dvh-17rem)]"><div className="mb-2 flex items-center justify-between gap-3"><p className="text-xs font-bold uppercase tracking-wider text-primary">English Comprehension Passage</p><div className="flex shrink-0 items-center gap-1" aria-label="Passage text size controls"><button type="button" onClick={() => setPassageFontSize((size) => Math.max(14, size - 1))} disabled={passageFontSize <= 14} aria-label="Decrease passage text size" className="h-8 min-w-8 rounded-lg border border-border px-2 text-xs font-semibold disabled:opacity-40">A−</button><button type="button" onClick={() => setPassageFontSize((size) => Math.min(22, size + 1))} disabled={passageFontSize >= 22} aria-label="Increase passage text size" className="h-8 min-w-8 rounded-lg border border-border px-2 text-xs font-semibold disabled:opacity-40">A+</button></div></div><p className="whitespace-pre-wrap" style={{ fontSize: `${passageFontSize}px` }}>{currentQuestion.passage}</p></section>}<p className="quiz-live-question-text text-lg font-semibold leading-relaxed sm:text-xl">{currentQuestion.question_text}</p>{currentQuestion.diagram_url && <img src={currentQuestion.diagram_url} alt="Question diagram" className="mt-4 max-h-80 w-full rounded-xl object-contain" loading="lazy" decoding="async" />}</div></div>
+          <div className="quiz-live-question-card relative overflow-hidden rounded-[28px] border border-primary/15 bg-gradient-to-br from-card via-card to-primary/[0.07] p-6 shadow-lg shadow-primary/5 sm:p-9"><div className="absolute -right-10 -top-10 h-36 w-36 rounded-full bg-primary/[0.07] blur-2xl" /><div className="relative"><div className="quiz-live-question-meta mb-4 flex items-center justify-between gap-3"><p className="text-xs font-extrabold uppercase tracking-[0.2em] text-primary">Your question</p><span className="rounded-full border border-border/60 bg-background/70 px-3 py-1 text-[10px] font-bold text-muted-foreground">Question {currentQ + 1} of {questions.length}</span></div>{currentQuestion.passage?.trim() && <section aria-label="English comprehension passage" className="mb-5 max-h-[55vh] overflow-y-auto overscroll-contain rounded-2xl border border-primary/15 bg-background/80 p-4 leading-7 sm:max-h-[60vh] sm:p-5 lg:max-h-[calc(100dvh-17rem)]"><div className="mb-2 flex items-center justify-between gap-3"><p className="text-xs font-bold uppercase tracking-wider text-primary">English Comprehension Passage</p><div className="flex shrink-0 items-center gap-1" aria-label="Passage text size controls"><button type="button" onClick={() => setPassageFontSize((size) => Math.max(14, size - 1))} disabled={passageFontSize <= 14} aria-label="Decrease passage text size" className="h-8 min-w-8 rounded-lg border border-border px-2 text-xs font-semibold disabled:opacity-40">A−</button><button type="button" onClick={() => setPassageFontSize((size) => Math.min(22, size + 1))} disabled={passageFontSize >= 22} aria-label="Increase passage text size" className="h-8 min-w-8 rounded-lg border border-border px-2 text-xs font-semibold disabled:opacity-40">A+</button></div></div><p className="whitespace-pre-wrap" style={{ fontSize: `${passageFontSize}px` }}>{currentQuestion.passage}</p></section>}<p className="quiz-live-question-text text-lg font-semibold leading-relaxed sm:text-xl">{currentQuestion.question_text}</p>{currentQuestion.diagram_url && <img src={currentQuestion.diagram_url} alt="Question diagram" className="mt-4 max-h-80 w-full rounded-xl object-contain" loading="lazy" decoding="async" />}</div></div>
         </motion.div>
 
         <div className="quiz-live-answer-section space-y-2">
@@ -1038,7 +1039,7 @@ const QuizRoom = () => {
                   <div className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-sm font-extrabold", showResult && isCorrect ? "bg-[hsl(var(--success))] text-white" : showResult && isSelected ? "bg-destructive text-white" : "bg-secondary")}>
                     {showResult && isCorrect ? <CheckCircle2 className="h-4 w-4" /> : showResult && isSelected ? <XCircle className="h-4 w-4" /> : opt}
                   </div>
-                  <p className="text-sm font-medium leading-relaxed">{text}</p>
+                  <p className="text-base font-medium leading-relaxed">{text}</p>
                 </CardContent>
               </Card>
             );
@@ -1052,11 +1053,11 @@ const QuizRoom = () => {
             <motion.div className="quiz-live-result space-y-2" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
               {selectedOption === currentQuestion.correct_answer ? (
                 <div className="rounded-2xl border border-[hsl(var(--success))]/20 bg-[hsl(var(--success))]/10 p-4">
-                  <p className="text-xs font-semibold text-[hsl(var(--success))]">✅ Correct! {currentQuestion.exam_hint || MOTIVATIONAL[Math.floor(Math.random() * MOTIVATIONAL.length)]}</p>
+                  <p className="text-sm font-semibold text-[hsl(var(--success))]">✅ Correct! {currentQuestion.exam_hint || MOTIVATIONAL[Math.floor(Math.random() * MOTIVATIONAL.length)]}</p>
                 </div>
               ) : (
                 <div className="rounded-2xl border border-destructive/20 bg-destructive/10 p-4">
-                  <p className="text-xs font-semibold text-destructive">❌ Not quite. {currentQuestion.exam_hint || `The correct answer is ${currentQuestion.correct_answer}.`}</p>
+                  <p className="text-sm font-semibold text-destructive">❌ Not quite. {currentQuestion.exam_hint || `The correct answer is ${currentQuestion.correct_answer}.`}</p>
                 </div>
               )}
             </motion.div>
