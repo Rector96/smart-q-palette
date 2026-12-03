@@ -134,15 +134,15 @@ const SdashApiResult = () => {
             <div className="grid grid-cols-3 gap-3 pt-2">
               <div>
                 <p className="text-2xl font-bold">{correct}</p>
-                <p className="text-xs text-muted-foreground">Correct</p>
+                <p className="text-sm text-muted-foreground">Correct</p>
               </div>
               <div>
                 <p className="text-2xl font-bold">{Math.max(0, total - correct)}</p>
-                <p className="text-xs text-muted-foreground">Incorrect / Blank</p>
+                <p className="text-sm text-muted-foreground">Incorrect / Blank</p>
               </div>
               <div>
                 <p className="text-2xl font-bold">{total}</p>
-                <p className="text-xs text-muted-foreground">Total</p>
+                <p className="text-sm text-muted-foreground">Total</p>
               </div>
             </div>
           </CardContent>
