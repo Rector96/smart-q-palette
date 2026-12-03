@@ -265,7 +265,7 @@ const Profile = () => {
                   <div key={stat.label} className="flex min-w-0 flex-col items-center justify-center px-2 py-2 text-center">
                     <stat.icon aria-hidden="true" className={`mb-1 h-5 w-5 ${stat.color}`} />
                     <p className="text-xl font-bold leading-6 text-[#171b2d]">{stat.value}</p>
-                    <p className="mt-0.5 text-xs leading-4 text-[#687386]">{stat.label}</p>
+                    <p className="mt-0.5 text-sm leading-5 text-[#687386]">{stat.label}</p>
                   </div>
                 ))}
                 <div className="col-span-2 flex min-w-0 items-center justify-center gap-3 px-3 py-3 text-left sm:col-span-4 lg:col-span-1 lg:justify-start lg:pl-4">
@@ -273,7 +273,7 @@ const Profile = () => {
                     {bestSubject ? "A+" : "—"}
                   </div>
                   <div className="min-w-0">
-                    <p className="text-xs leading-4 text-[#687386]">Best Subject</p>
+                    <p className="text-sm leading-5 text-[#687386]">Best Subject</p>
                     <p className="truncate text-sm font-bold text-[#171b2d]">{bestSubject ? capitalize(bestSubject) : "Keep practicing"}</p>
                   </div>
                 </div>
@@ -306,7 +306,7 @@ const Profile = () => {
               </CardContent>
             </Card>
             {weakSubject && (
-              <p className="mt-2 text-xs text-[#687386]">
+              <p className="mt-2 text-sm text-[#687386]">
                 Focus area: <span className="font-semibold text-[#171b2d]">{capitalize(weakSubject)}</span>
               </p>
             )}
@@ -321,14 +321,14 @@ const Profile = () => {
                     <Award className="h-4 w-4 text-emerald-600" />
                   </div>
                   <span className="min-w-0 flex-1 text-sm font-medium text-[#252b3a]">Complete 3 practice tests this week</span>
-                  {stats.sessions >= 3 ? <Check className="h-5 w-5 shrink-0 text-emerald-600" /> : <span className="text-xs font-medium text-[#7b8494]">{stats.sessions}/3</span>}
+                  {stats.sessions >= 3 ? <Check className="h-5 w-5 shrink-0 text-emerald-600" /> : <span className="text-sm font-medium text-[#7b8494]">{stats.sessions}/3</span>}
                 </div>
                 <div className="flex min-h-[62px] items-center gap-3 px-4 py-3">
                   <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-amber-50">
                     <Flame className="h-4 w-4 text-amber-500" />
                   </div>
                   <span className="min-w-0 flex-1 text-sm font-medium text-[#252b3a]">Study for 5 hours this weekend</span>
-                  <span className="text-xs text-[#7b8494]">In progress</span>
+                  <span className="text-sm text-[#7b8494]">In progress</span>
                 </div>
               </CardContent>
             </Card>
