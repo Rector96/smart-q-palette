@@ -133,7 +133,7 @@ const CBTResultSharePanel = ({
     try {
       const link = await ensureLink();
       if (!link) { popup?.close(); return; }
-      const message = `${displayName.trim()} scored ${correct}/${total} (${Math.round(scorePercentage)}%) in ${[examLabel, examYear, subject].filter(Boolean).join(" · ")} on ROCKCBT.\\n\\nCan you beat my score? Practise JAMB, WAEC and NECO questions and take your own CBT here: ${link}`;
+      const message = `${displayName.trim()} scored ${correct}/${total} (${Math.round(scorePercentage)}%) in ${[examLabel, examYear, subject].filter(Boolean).join(" · ")} on ROCKCBT.\n\nCan you beat my score? Practise JAMB, WAEC and NECO questions and take your own CBT here: ${link}`;
       void recordShare("share_clicked", "whatsapp");
       const target = `https://wa.me/?text=${encodeURIComponent(message)}`;
       if (popup) popup.location.href = target;
