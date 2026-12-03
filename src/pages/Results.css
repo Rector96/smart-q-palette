@@ -1095,3 +1095,42 @@
   outline: 2px solid hsl(var(--ring));
   outline-offset: 2px;
 }
+
+
+/* Small-screen answer review refinements */
+@media (max-width: 520px) {
+  .cbt-results-filter {
+    min-height: 44px;
+    padding-inline: 14px;
+  }
+
+  .cbt-results-answer-card {
+    scroll-margin-top: 112px;
+  }
+
+  .cbt-results-answer-choice {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 6px 8px;
+    line-height: 1.5;
+  }
+
+  .cbt-results-answer-choice span {
+    overflow-wrap: anywhere;
+  }
+
+  .cbt-results-answer-choice strong {
+    margin-left: auto;
+    white-space: nowrap;
+  }
+
+  .cbt-results-answer-card section[aria-label="English comprehension passage"] button {
+    min-width: 40px;
+    min-height: 40px;
+    touch-action: manipulation;
+  }
+
+  .cbt-results-explanation p {
+    line-height: 1.6;
+  }
+}
