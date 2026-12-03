@@ -218,11 +218,8 @@ begin
       set status = 'in_progress', started_at = v_now, deadline_at = v_deadline, updated_at = v_now
       where id = v_attempt.id
       returning * into v_attempt;
-    elsif v_attempt.status = 'in_progress' and v_attempt.deadline_at <= v_now then
-      update public.quiz_attempts
-      set status = 'expired', submitted_at = v_now, updated_at = v_now
-      where id = v_attempt.id
-      returning * into v_attempt;
+    -- Leave an overdue attempt in progress here. The client will call the
+    -- finalize RPC, which calculates and persists the score before marking it expired.
     end if;
 
     return jsonb_build_object(
@@ -295,9 +292,8 @@ begin
   if not found then raise exception 'ATTEMPT_NOT_FOUND'; end if;
   if v_attempt.status <> 'in_progress' then raise exception 'ATTEMPT_NOT_ACTIVE'; end if;
   if v_attempt.deadline_at is null or v_attempt.deadline_at <= v_now then
-    update public.quiz_attempts
-    set status = 'expired', submitted_at = v_now, updated_at = v_now
-    where id = v_attempt.id;
+    -- Do not mark the row expired before finalization: the finalize RPC must
+    -- still see in_progress so it can calculate the score from saved answers.
     return jsonb_build_object(
       'saved', false,
       'status', 'expired',
