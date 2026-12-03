@@ -177,7 +177,14 @@ const AssignedQuizTake = () => {
         void finalize(true);
       }
     } catch (error) {
-      toast({ title: "Answer could not be saved", description: error instanceof Error ? error.message : "Try again.", variant: "destructive" });
+      // The server may reach the deadline just before the local countdown.
+      // A 409 means the attempt must be finalized now so saved answers are scored.
+      const responseStatus = (error as { context?: Response })?.context?.status;
+      if (responseStatus === 409) {
+        void finalize(true);
+      } else {
+        toast({ title: "Answer could not be saved", description: error instanceof Error ? error.message : "Try again.", variant: "destructive" });
+      }
     } finally {
       setSaving(false);
     }
