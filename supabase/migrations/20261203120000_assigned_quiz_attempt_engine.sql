@@ -188,6 +188,7 @@ begin
 
   if not found then raise exception 'ROOM_NOT_FOUND'; end if;
   if v_room.session_mode <> 'assigned' then raise exception 'NOT_AN_ASSIGNED_QUIZ'; end if;
+  if v_room.host_id = p_user_id then raise exception 'HOST_CANNOT_ATTEMPT'; end if;
   if v_room.status not in ('waiting', 'live') or v_room.is_locked then
     raise exception 'ASSIGNMENT_CLOSED';
   end if;
