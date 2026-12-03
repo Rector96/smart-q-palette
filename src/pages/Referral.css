@@ -152,7 +152,7 @@
       "footer footer";
     align-items: start;
     column-gap: 18px;
-    row-gap: 10px;
+    row-gap: 8px;
   }
 
   .referral-history-list {
@@ -204,21 +204,12 @@
     box-shadow: 0 8px 24px rgba(27, 39, 61, 0.06);
   }
 
-  .referral-wallet {
-    min-height: 230px;
-  }
-
-  .referral-share {
-    min-height: 230px;
-  }
-
+  .referral-wallet,
+  .referral-share,
   .referral-bank,
-  .referral-withdraw {
-    min-height: 210px;
-  }
-
+  .referral-withdraw,
   .referral-rewards,
   .referral-withdrawals {
-    min-height: 180px;
+    min-height: 0;
   }
 }
