@@ -202,6 +202,10 @@ Deno.serve(async (req: Request) => {
       }
       const previewToken = await sealPreview(secretKey, {
         userId: user.id,
+        providerSubject,
+        examination,
+        examYear: year,
+        questionCount: count,
         expiresAt: Date.now() + 15 * 60 * 1000,
         questions,
       });
@@ -431,9 +435,14 @@ Deno.serve(async (req: Request) => {
         if (!previewToken) return respond({ error: "The secure SdashAPI preview expired. Fetch the questions again." }, 400);
         try {
           const decoded = await openPreview(secretKey, previewToken) as {
-            userId?: string; expiresAt?: number; questions?: unknown[];
+            userId?: string; providerSubject?: string; examination?: string;
+            examYear?: number; questionCount?: number; expiresAt?: number; questions?: unknown[];
           };
-          if (decoded.userId !== user.id || !Number.isFinite(decoded.expiresAt) ||
+          const requestedProviderSubject = typeof body.provider_subject === "string"
+            ? body.provider_subject.trim().toLowerCase() : "";
+          if (decoded.userId !== user.id || decoded.providerSubject !== requestedProviderSubject ||
+              decoded.examination !== examination || decoded.examYear !== examYear ||
+              decoded.questionCount !== questionCount || !Number.isFinite(decoded.expiresAt) ||
               Number(decoded.expiresAt) <= Date.now() || !Array.isArray(decoded.questions)) {
             return respond({ error: "The secure SdashAPI preview expired or belongs to another account. Fetch the questions again." }, 403);
           }
