@@ -301,7 +301,7 @@ const Referral = () => {
     <div className="min-h-[100dvh] bg-[#f4f7fb]">
       <SEOHead title="ROCKCBT – Referral Wallet" description="Practise for exams and still earn with ROCKCBT referral rewards." path="/referrals" />
       <header className="sticky top-0 z-20 border-b border-[#e6eaf0] bg-white/95 backdrop-blur">
-        <div className="mx-auto grid max-w-[1080px] grid-cols-[40px_1fr_40px] items-center px-4 py-3 sm:px-6">
+        <div className="mx-auto grid max-w-[1080px] grid-cols-[44px_minmax(0,1fr)_44px] items-center px-4 py-3 sm:px-6">
           <Button variant="ghost" size="icon" aria-label="Go back" className="h-11 w-11 rounded-full" onClick={() => navigate(-1)}>
             <ArrowLeft className="h-4 w-4" />
           </Button>
