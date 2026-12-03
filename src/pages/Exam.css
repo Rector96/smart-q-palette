@@ -205,3 +205,48 @@
     }
   }
 }
+
+/* Mobile-first exam readability and touch targets. */
+@media (max-width: 767px) {
+  .exam-question-main {
+    min-width: 0;
+    padding: 0.75rem 0.75rem 1rem;
+  }
+
+  .exam-question-card {
+    width: 100%;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .exam-question-card .exam-answer-list {
+    display: grid;
+    gap: 0.625rem;
+    min-width: 0;
+  }
+
+  .exam-question-card .exam-answer-option {
+    min-width: 0;
+    min-height: 3.75rem;
+    align-items: flex-start;
+    padding: 0.875rem;
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .exam-question-card .exam-answer-option > span:nth-child(2) {
+    min-width: 0;
+    padding-top: 0.25rem;
+  }
+
+  .exam-question-card .exam-comprehension-panel {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .exam-mobile-footer button {
+    min-height: 2.75rem;
+    touch-action: manipulation;
+  }
+}
