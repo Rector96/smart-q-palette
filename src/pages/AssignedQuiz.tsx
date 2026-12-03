@@ -149,6 +149,57 @@ const AssignedQuiz = () => {
     }
   };
 
+  const previewAssignmentQuestions = async () => {
+    const count = Number(questionCount);
+    if (!subject || !Number.isInteger(count) || count < 1 || count > 100) {
+      toast({ title: "Choose a subject and a valid question count (1–100).", variant: "destructive" });
+      return;
+    }
+    if (questionSource === "ai" && !topic.trim()) {
+      toast({ title: "Enter a topic for AI-generated questions.", variant: "destructive" });
+      return;
+    }
+    setPreviewing(true);
+    setPreviewQuestions([]);
+    try {
+      let questions: AssignmentQuestion[] = [];
+      if (questionSource === "ai") {
+        for (let remaining = count; remaining > 0;) {
+          const batchCount = Math.min(50, remaining);
+          const { data, error } = await supabase.functions.invoke("live-quiz", {
+            body: { action: "generate", subject, topic: topic.trim(), num_questions: batchCount, difficulty: "mixed", quiz_type: "examination", examination: board, exam_year: Number(year) },
+          });
+          if (error) throw new Error(await getFunctionErrorMessage(error, "AI question generation failed."));
+          if (data?.error) throw new Error(data.error);
+          if (!Array.isArray(data?.questions) || data.questions.length !== batchCount) throw new Error("AI did not return the complete question batch.");
+          questions = questions.concat(data.questions as AssignmentQuestion[]);
+          remaining -= batchCount;
+        }
+      } else {
+        const providerSubject = SDASHAPI_SUBJECTS.find(item => item.name.toLowerCase() === subject.toLowerCase());
+        if (!providerSubject) throw new Error("This subject does not have a verified SdashAPI mapping yet. Choose AI generation or another supported subject.");
+        const { data, error } = await supabase.functions.invoke("assigned-quiz", {
+          body: { action: "preview_sdashapi", provider_subject: providerSubject.providerSlug, examination: board, exam_year: Number(year), num_questions: count },
+        });
+        if (error) {
+          let message = error.message;
+          try { const payload = await error.context?.json(); if (typeof payload?.error === "string") message = payload.error; } catch { /* use SDK message */ }
+          throw new Error(message);
+        }
+        if (data?.error) throw new Error(data.error);
+        if (!Array.isArray(data?.questions)) throw new Error("SdashAPI did not return a valid preview.");
+        questions = data.questions as AssignmentQuestion[];
+      }
+      setPreviewQuestions(questions);
+      toast({ title: "Questions ready to review", description: questions.length + " questions loaded." });
+    } catch (error) {
+      setPreviewQuestions([]);
+      toast({ title: "Could not prepare questions", description: error instanceof Error ? error.message : "Please try again.", variant: "destructive" });
+    } finally {
+      setPreviewing(false);
+    }
+  };
+
   const createAssignment = async () => {
     const count = Number(questionCount);
     const duration = Number(durationMinutes);
