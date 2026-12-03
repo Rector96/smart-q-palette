@@ -108,7 +108,7 @@ const QuizResultMobileShare = ({
     const canvas = canvasRef.current;
     if (!canvas) return;
     try {
-      drawResultShareCard(canvas, {
+      void drawResultShareCard(canvas, {
         firstName: getFirstName(firstName) || "Your name",
         score: correct,
         totalQuestions: total,
@@ -119,7 +119,7 @@ const QuizResultMobileShare = ({
         referralCode,
         siteHost: window.location.host,
         layout: "landscape",
-      });
+      }).catch((error) => toast({ title: "Could not prepare your share card", description: error instanceof Error ? error.message : "Try refreshing the page.", variant: "destructive" }));
     } catch (error) {
       toast({
         title: "Could not prepare your share card",
@@ -174,7 +174,7 @@ const QuizResultMobileShare = ({
   const makeCardFile = async (name: string) => {
     const canvas = canvasRef.current;
     if (!canvas) throw new Error("Your share card is still loading. Please try again.");
-    drawResultShareCard(canvas, {
+    await drawResultShareCard(canvas, {
       firstName: name,
       score: correct,
       totalQuestions: total,
