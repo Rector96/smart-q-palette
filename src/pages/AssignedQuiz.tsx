@@ -85,7 +85,10 @@ const AssignedQuiz = () => {
       const { data, error } = await supabase.functions.invoke("sdashapi-catalog", { body: {} });
       if (!active) return;
       if (!error && data?.active === true && Array.isArray(data.catalog)) {
-        setProviderCatalog(data.catalog as ProviderCatalogItem[]);
+        const catalog = data.catalog as ProviderCatalogItem[];
+        setProviderCatalog(catalog);
+        const latestJambYear = [...new Set(catalog.filter(item => item.examination === "JAMB").map(item => item.year))].sort((a, b) => b - a)[0];
+        if (latestJambYear) setYear(String(latestJambYear));
         setProviderCatalogError("");
       } else {
         setProviderCatalog([]);
@@ -491,7 +494,19 @@ const AssignedQuiz = () => {
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-2">
                   <Label>Examination</Label>
-                  <Select value={board} onValueChange={v => { if (["JAMB", "WAEC", "NECO"].includes(v)) { setBoard(v as ExamBoard); setPreviewQuestions([]); setPreviewToken(""); } }}>
+                  <Select value={board} onValueChange={v => {
+                    if (["JAMB", "WAEC", "NECO"].includes(v)) {
+                      const nextBoard = v as ExamBoard;
+                      setBoard(nextBoard);
+                      if (questionSource === "sdashapi") {
+                        const latestYear = [...new Set(providerCatalog.filter(item => item.examination === nextBoard).map(item => item.year))].sort((a, b) => b - a)[0];
+                        if (latestYear) setYear(String(latestYear));
+                      }
+                      setSubject("");
+                      setPreviewQuestions([]);
+                      setPreviewToken("");
+                    }
+                  }}>
                     <SelectTrigger className="h-11"><SelectValue /></SelectTrigger>
                     <SelectContent><SelectItem value="JAMB">JAMB</SelectItem><SelectItem value="WAEC">WAEC</SelectItem><SelectItem value="NECO">NECO</SelectItem></SelectContent>
                   </Select>
