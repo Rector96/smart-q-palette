@@ -4,7 +4,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { Send, Bot, User, Loader2, Sparkles, Lock, GraduationCap } from "lucide-react";
+import { Send, Bot, User, Loader2, Sparkles, Lock, GraduationCap, BookMarked } from "lucide-react";
 import { motion } from "framer-motion";
 import { useToast } from "@/hooks/use-toast";
 import SubscriptionModal from "@/components/SubscriptionModal";
@@ -262,6 +262,7 @@ const AITutor = () => {
             <p className="truncate text-sm font-bold text-white sm:text-base">ROCKCBT AI Tutor</p>
             <p className="truncate text-xs text-blue-100 sm:text-xs">Your personal Nigerian exam study coach</p>
           </div>
+          <Button type="button" variant="ghost" size="sm" onClick={() => navigate("/saved-lessons")} className="h-9 shrink-0 gap-1.5 rounded-xl border border-white/20 bg-white/10 px-2.5 text-[11px] font-semibold text-white hover:bg-white/20 hover:text-white sm:px-3 sm:text-xs"><BookMarked className="h-4 w-4" /><span className="hidden xs:inline">Saved</span><span className="sr-only">Open saved lessons</span></Button>
           <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-2.5 py-1.5 text-[11px] font-semibold text-white sm:text-xs"><span className="h-1.5 w-1.5 rounded-full bg-emerald-400" /> Ready to learn</span>
         </div>
       </header>
