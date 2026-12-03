@@ -1080,3 +1080,13 @@
     font-size: 12px;
   }
 }
+
+/* Visible keyboard focus for result navigation and sharing controls */
+.cbt-results-back:focus-visible,
+.cbt-results-actions > button:focus-visible,
+.cbt-results-actions [data-radix-dropdown-menu-trigger]:focus-visible,
+.cbt-results-filter:focus-visible,
+.cbt-result-share-content button:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 3px;
+}
