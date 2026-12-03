@@ -32,7 +32,7 @@ const AssignedQuiz = () => {
   const [capacity, setCapacity] = useState("100");
   const [creating, setCreating] = useState(false);
   const [created, setCreated] = useState<{ code: string; deadline: string; count: number } | null>(null);
-  const years = useMemo(() => Array.from({ length: new Date().getFullYear() - 1999 }, (_, i) => String(new Date().getFullYear() - i)), []);
+  const years = useMemo(() => Array.from({ length: new Date().getFullYear() - 1999 + 1 }, (_, i) => String(new Date().getFullYear() - i)), []);
 
   const createAssignment = async () => {
     const count = Number(questionCount);
@@ -104,7 +104,7 @@ const AssignedQuiz = () => {
 
   return (
     <div className="min-h-screen bg-background">
-      <DesktopHeader />
+      <DesktopHeader profileName={null} isPro={false} />
       <main className="mx-auto w-full max-w-3xl space-y-5 px-4 pb-24 pt-6 sm:px-6">
         <Button variant="ghost" className="-ml-3" onClick={() => navigate("/live-quiz")}>
           <ArrowLeft className="mr-2 h-4 w-4" /> Back to Live Quiz
