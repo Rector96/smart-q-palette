@@ -187,7 +187,7 @@ Deno.serve(async (req: Request) => {
         };
       }).filter((q) => {
         const id = q.provider_id;
-        if (!/^\\d+$/.test(id) || seen.has(id) || !q.question_text ||
+        if (!/^[0-9]+$/.test(id) || seen.has(id) || !q.question_text ||
             !q.option_a || !q.option_b || !q.option_c || !q.option_d ||
             !["A", "B", "C", "D", "E"].includes(q.correct_answer) ||
             (q.correct_answer === "E" && !q.option_e)) return false;
