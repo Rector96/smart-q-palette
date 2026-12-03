@@ -72,14 +72,20 @@ const PWAInstallButton = () => {
     <>
       <Button
         type="button"
-        variant="outline"
-        className="h-11 px-5 text-sm gap-2 shadow-sm rounded-xl"
+        variant="default"
+        className="group h-12 gap-3 rounded-full border border-primary/20 bg-gradient-to-r from-primary to-blue-600 px-6 text-sm font-semibold text-primary-foreground shadow-lg shadow-primary/25 transition-all duration-200 hover:-translate-y-0.5 hover:from-primary/90 hover:to-blue-700 hover:shadow-xl hover:shadow-primary/30 active:translate-y-0 disabled:cursor-default disabled:opacity-100"
         onClick={handleInstall}
         disabled={installed}
         aria-label={installed ? "ROCKCBT is installed" : "Install ROCKCBT app"}
       >
-        {installed ? <CheckCircle2 className="h-5 w-5 text-success" /> : <Download className="h-5 w-5" />}
-        {installed ? "ROCKCBT Installed" : "Install ROCKCBT"}
+        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white/20 ring-1 ring-white/25">
+          {installed ? (
+            <CheckCircle2 className="h-4 w-4" />
+          ) : (
+            <Download className="h-4 w-4 transition-transform duration-200 group-hover:translate-y-0.5" />
+          )}
+        </span>
+        <span>{installed ? "ROCKCBT Installed" : "Install App"}</span>
       </Button>
 
       <Dialog open={showGuide} onOpenChange={setShowGuide}>
