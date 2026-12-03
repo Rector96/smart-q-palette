@@ -73,8 +73,8 @@ begin
     raise exception 'CLASS_NOT_OWNED';
   end if;
 
-  if jsonb_typeof(p_questions) <> 'array'
-     or jsonb_typeof(p_answer_keys) <> 'array' then
+  if coalesce(jsonb_typeof(p_questions), '') <> 'array'
+     or coalesce(jsonb_typeof(p_answer_keys), '') <> 'array' then
     raise exception 'INVALID_QUESTION_PAYLOAD';
   end if;
 
