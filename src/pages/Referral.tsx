@@ -375,7 +375,7 @@ const Referral = () => {
               <ReferralSharePanel referralCode={profile?.referral_code || ""} shareUrl={referralShareUrl} />
 
             <Dialog open={!!withdrawalConfirmation} onOpenChange={(open) => { if (!open) setWithdrawalConfirmation(null); }}>
-              <DialogContent className="max-h-[92dvh] w-[calc(100%-1.5rem)] max-w-lg overflow-y-auto rounded-3xl border-0 bg-transparent p-0 shadow-2xl">
+              <DialogContent className="max-h-[92dvh] w-[calc(100%-1.5rem)] max-w-lg overflow-y-auto rounded-3xl border-0 bg-transparent p-0 shadow-2xl [&>button]:right-4 [&>button]:top-4 [&>button]:z-20 [&>button]:rounded-full [&>button]:bg-white/10 [&>button]:p-2 [&>button]:text-white [&>button]:opacity-100 [&>button]:hover:bg-white/20 [&>button]:hover:text-white">
                 {withdrawalConfirmation && (
                   <div className="overflow-hidden rounded-3xl bg-white text-slate-900 shadow-2xl">
                     <div className={`relative overflow-hidden px-5 pb-7 pt-6 text-white sm:px-7 ${withdrawalConfirmation.status === "success" ? "bg-gradient-to-br from-emerald-950 via-emerald-900 to-slate-950" : withdrawalConfirmation.status === "failed" || withdrawalConfirmation.status === "reversed" ? "bg-gradient-to-br from-rose-950 to-slate-900" : "bg-gradient-to-br from-slate-950 via-slate-900 to-primary"}`}>
