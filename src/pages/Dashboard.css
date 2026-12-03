@@ -64,9 +64,8 @@
 @media (min-width: 1200px) {
   .dashboard-overview {
     grid-template-columns: minmax(0, 1.4fr) minmax(330px, 0.95fr);
-    align-items: stretch;
-    gap: 1rem;
     align-items: start;
+    gap: 1rem;
   }
 
   .dashboard-welcome {
