@@ -91,7 +91,21 @@ const CreateExam = () => {
         body: { topic: aiTopic, count: aiCount }
       });
 
-      if (resp.error) throw new Error(resp.error.message);
+      if (resp.error) {
+        const errorContext = resp.error.context;
+        if (errorContext instanceof Response) {
+          const errorPayload = await errorContext.clone().json().catch(() => null);
+          if (errorPayload?.error === "AI_BUILDER_LIMIT_REACHED") {
+            setAiUsage(MAX_FREE_AI);
+            setShowSub(true);
+            return;
+          }
+          if (typeof errorPayload?.message === "string") {
+            throw new Error(errorPayload.message);
+          }
+        }
+        throw new Error(resp.error.message);
+      }
       const text = resp.data?.content || (typeof resp.data === 'string' ? resp.data : JSON.stringify(resp.data));
       const jsonMatch = text.match(/\[[\s\S]*\]/);
       if (jsonMatch) {
