@@ -118,7 +118,7 @@ const SavedTutorLessons = () => {
                     {expanded && <div className="border-t border-border/70 bg-muted/20 px-4 py-4 sm:px-5">
                       <div className="whitespace-pre-wrap break-words text-sm leading-7 text-foreground">{lesson.content}</div>
                       <div className="mt-4 flex flex-wrap gap-2">
-                        <Button type="button" size="sm" className="h-9 rounded-xl" onClick={() => navigate("/ai-tutor")}><GraduationCap className="mr-2 h-4 w-4" /> Continue with AI Tutor</Button>
+                        <Button type="button" size="sm" className="h-9 rounded-xl" onClick={() => navigate("/ai-tutor", { state: { revisionPrompt: `Help me revise this saved lesson. Use it as context, explain any difficult part clearly, then ask me one exam-style question to check my understanding.\n\nLesson: ${lesson.title}\n\n${lesson.content}` } })}><GraduationCap className="mr-2 h-4 w-4" /> Revise with AI Tutor</Button>
                         <Button type="button" size="sm" variant="outline" className="h-9 rounded-xl" onClick={() => removeLesson(originalIndex)}><Trash2 className="mr-2 h-3.5 w-3.5" /> Delete lesson</Button>
                       </div>
                     </div>}
