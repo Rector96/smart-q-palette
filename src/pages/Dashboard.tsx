@@ -171,7 +171,7 @@ const Dashboard = () => {
                 {isPro ? <><Crown className="h-3.5 w-3.5" /> Pro Member</> : <><Shield className="h-3.5 w-3.5" /> Free Plan · {attemptsLeft}/10 attempts</>}
               </div>
               <h1 className="text-[22px] font-extrabold leading-tight tracking-tight sm:text-3xl">Welcome back{getSurname(profile.full_name) ? `, ${getSurname(profile.full_name)}` : ""} 👋</h1>
-              <p className="mt-2 max-w-lg text-xs leading-relaxed text-blue-100 sm:text-sm">
+              <p className="mt-2 max-w-lg text-[13px] leading-relaxed text-blue-100 sm:text-sm">
                 {isPro ? "You have unlimited access. Keep crushing it!" : `You have ${attemptsLeft} free attempt${attemptsLeft !== 1 ? "s" : ""} remaining. Keep building your confidence!`}
               </p>
               <motion.div whileTap={{ scale: 0.98 }} data-tour="start-test" className="mt-5 flex flex-wrap gap-2">
@@ -190,7 +190,7 @@ const Dashboard = () => {
               <div className="mb-3 flex items-center justify-between gap-3">
                 <div>
                   <h2 className="text-sm font-bold text-slate-900">Performance overview</h2>
-                  <p className="mt-0.5 text-[11px] text-slate-500">Your learning at a glance</p>
+                  <p className="mt-0.5 text-xs text-slate-500">Your learning at a glance</p>
                 </div>
                 <span className="rounded-full bg-blue-50 px-2.5 py-1 text-[10px] font-semibold text-blue-700">All time</span>
               </div>
@@ -211,7 +211,7 @@ const Dashboard = () => {
                     )}
                     <span className="min-w-0">
                       <span className="block truncate text-base font-extrabold leading-tight text-slate-900">{stat.value}</span>
-                      <span className="mt-0.5 block truncate text-[10px] font-medium text-slate-500">{stat.label}</span>
+                      <span className="mt-0.5 block truncate text-[11px] font-medium text-slate-500">{stat.label}</span>
                     </span>
                   </div>
                 ))}
@@ -236,7 +236,7 @@ const Dashboard = () => {
                           <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${iconColors[index % iconColors.length]}`}><Icon className="h-5 w-5" /></span>
                           <span className="min-w-0">
                             <span className="flex items-center gap-1 text-[13px] font-bold text-slate-900">{mode.name}{locked ? <Lock className="h-3 w-3 text-slate-400" /> : null}</span>
-                            <span className="mt-1 block text-[11px] leading-4 text-slate-500">{mode.description}</span>
+                            <span className="mt-1 block text-xs leading-4 text-slate-500">{mode.description}</span>
                           </span>
                         </CardContent>
                       </Card>
@@ -266,8 +266,8 @@ const Dashboard = () => {
                         <CardContent className="dashboard-subject-content flex h-full items-center gap-2.5 p-3">
                           <span className={`dashboard-subject-icon flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${["bg-blue-50 text-blue-600","bg-indigo-50 text-indigo-600","bg-cyan-50 text-cyan-700","bg-violet-50 text-violet-600","bg-emerald-50 text-emerald-600"][index % 5]}`}><subject.icon className="h-4 w-4" /></span>
                           <span className="min-w-0 flex-1">
-                            <span className="dashboard-subject-name block truncate text-xs font-bold text-slate-800">{subject.name}</span>
-                            <span className="mt-0.5 block truncate text-[10px] text-slate-400">Explore questions</span>
+                            <span className="dashboard-subject-name block truncate text-[13px] font-bold text-slate-800">{subject.name}</span>
+                            <span className="mt-0.5 block truncate text-[11px] text-slate-500">Explore questions</span>
                           </span>
                           <ChevronRight className="dashboard-subject-arrow h-3.5 w-3.5 shrink-0 text-slate-300" />
                         </CardContent>
