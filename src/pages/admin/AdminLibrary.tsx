@@ -218,9 +218,9 @@ const AdminLibrary = () => {
                     <div className="space-y-1">
                       <Label className="text-xs">Book Cover Image</Label>
                       <Input type="file" accept="image/jpeg,image/png,image/webp,image/avif" onChange={(e) => setCoverFile(e.target.files?.[0] || null)} className="h-9 text-xs file:mr-2 file:rounded file:border-0 file:bg-secondary file:px-2 file:py-1 file:text-xs" />
-                      <p className="text-[10px] text-muted-foreground">Choose JPG, PNG, WEBP or AVIF from your device (maximum 5 MB).</p>
-                      {coverFile && <p className="text-[10px] text-primary">Selected: {coverFile.name}</p>}
-                      {!coverFile && editing?.cover_image_url && <p className="text-[10px] text-muted-foreground">Current cover will be kept unless you choose another image.</p>}
+                      <p className="text-xs text-muted-foreground">Choose JPG, PNG, WEBP or AVIF from your device (maximum 5 MB).</p>
+                      {coverFile && <p className="text-xs text-primary">Selected: {coverFile.name}</p>}
+                      {!coverFile && editing?.cover_image_url && <p className="text-xs text-muted-foreground">Current cover will be kept unless you choose another image.</p>}
                     </div>
                   </div>
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -236,12 +236,12 @@ const AdminLibrary = () => {
                     <div className="space-y-1">
                       <Label className="text-xs">Preview PDF (public sample)</Label>
                       <Input type="file" accept="application/pdf,.pdf" onChange={(e) => setPreviewFile(e.target.files?.[0] || null)} className="h-9 text-xs file:mr-2 file:rounded file:border-0 file:bg-secondary file:px-2 file:py-1 file:text-xs" />
-                      {previewFile ? <p className="text-[10px] text-primary">Selected: {previewFile.name}</p> : <p className="text-[10px] text-muted-foreground">{editing?.preview_file_url ? "Existing preview will be kept." : "Select a short sample PDF. Maximum 25 MB."}</p>}
+                      {previewFile ? <p className="text-xs text-primary">Selected: {previewFile.name}</p> : <p className="text-xs text-muted-foreground">{editing?.preview_file_url ? "Existing preview will be kept." : "Select a short sample PDF. Maximum 25 MB."}</p>}
                     </div>
                     <div className="space-y-1">
                       <Label className="text-xs">Full Literature PDF (protected)</Label>
                       <Input type="file" accept="application/pdf,.pdf" onChange={(e) => setFullFile(e.target.files?.[0] || null)} className="h-9 text-xs file:mr-2 file:rounded file:border-0 file:bg-secondary file:px-2 file:py-1 file:text-xs" />
-                      {fullFile ? <p className="text-[10px] text-primary">Selected: {fullFile.name}</p> : <p className="text-[10px] text-muted-foreground">{editing?.full_file_url ? "Existing full PDF will be kept." : "Select the complete book PDF. Maximum 25 MB."}</p>}
+                      {fullFile ? <p className="text-xs text-primary">Selected: {fullFile.name}</p> : <p className="text-xs text-muted-foreground">{editing?.full_file_url ? "Existing full PDF will be kept." : "Select the complete book PDF. Maximum 25 MB."}</p>}
                     </div>
                   </div>
                   {(coverUrl || editing?.cover_image_url) && !coverFile && (
@@ -252,7 +252,7 @@ const AdminLibrary = () => {
                   )}
                   <div className="flex items-center gap-3">
                     <Switch checked={isFree} onCheckedChange={setIsFree} />
-                    <div><Label className="text-xs">{isFree ? "Free for every student" : "Included with paid subscription"}</Label><p className="text-[10px] text-muted-foreground">A paid subscriber can read every paid book in the library; students do not pay per book.</p></div>
+                    <div><Label className="text-xs">{isFree ? "Free for every student" : "Included with paid subscription"}</Label><p className="text-xs text-muted-foreground">A paid subscriber can read every paid book in the library; students do not pay per book.</p></div>
                   </div>
                   <Button size="sm" className="h-10 w-full gap-1 text-xs sm:h-8 sm:w-auto" onClick={handleSave} disabled={saving}>
                     {saving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
@@ -287,8 +287,8 @@ const AdminLibrary = () => {
                   )}
                   <div className="flex-1 min-w-0">
                     <p className="text-xs font-bold truncate">{item.title}</p>
-                    {item.author && <p className="text-[10px] text-primary mt-0.5">By {item.author}</p>}
-                    {item.description && <p className="text-[10px] text-muted-foreground line-clamp-2 mt-0.5">{item.description}</p>}
+                    {item.author && <p className="text-xs text-primary mt-0.5">By {item.author}</p>}
+                    {item.description && <p className="text-xs text-muted-foreground line-clamp-2 mt-0.5">{item.description}</p>}
                     <div className="flex items-center gap-2 mt-2">
                       <Badge variant={item.is_free ? "default" : "secondary"} className="text-[9px] h-4">
                         {item.is_free ? "Free" : "Paid"}
