@@ -50,7 +50,7 @@ const About = () => {
                     <t.icon className="h-6 w-6 text-primary" />
                   </div>
                   <h3 className="text-sm font-bold mb-2">{t.name}</h3>
-                  <p className="text-xs text-muted-foreground leading-relaxed">{t.desc}</p>
+                  <p className="text-sm text-muted-foreground leading-relaxed">{t.desc}</p>
                 </CardContent>
               </Card>
             </motion.div>
@@ -80,7 +80,7 @@ const About = () => {
                       <v.icon className="h-5 w-5 text-primary" />
                     </div>
                     <h3 className="text-sm font-semibold mb-1">{v.title}</h3>
-                    <p className="text-xs text-muted-foreground leading-relaxed">{v.desc}</p>
+                    <p className="text-sm text-muted-foreground leading-relaxed">{v.desc}</p>
                   </CardContent>
                 </Card>
               </motion.div>
