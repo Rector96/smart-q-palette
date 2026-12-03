@@ -139,6 +139,7 @@ Deno.serve(async (req: Request) => {
           .select("room_id,user_id,status,score,total_questions,started_at,deadline_at,submitted_at")
           .in("room_id", roomIds)
           .order("created_at", { ascending: false })
+          .order("id", { ascending: true })
           .range(offset, offset + 999);
         if (error) throw error;
         attemptRows.push(...(data ?? []));
@@ -150,6 +151,8 @@ Deno.serve(async (req: Request) => {
         const { data, error } = await admin.from("quiz_participants")
           .select("room_id,user_id,display_name")
           .in("room_id", roomIds)
+          .order("room_id", { ascending: true })
+          .order("user_id", { ascending: true })
           .range(offset, offset + 999);
         if (error) throw error;
         participants.push(...(data ?? []));
