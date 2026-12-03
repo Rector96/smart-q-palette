@@ -985,7 +985,7 @@ const Exam = () => {
                 <Card className="exam-comprehension-panel mb-3 border-border/50">
                   <CardContent className="p-4 sm:p-5 max-h-[55vh] sm:max-h-[60vh] lg:max-h-[calc(100dvh-15rem)] overflow-y-auto overscroll-contain">
                     <div className="mb-3 flex items-center justify-between gap-3">
-                      <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">📖 Comprehension Passage</p>
+                      <p className="text-xs uppercase tracking-wider text-muted-foreground font-semibold">📖 Comprehension Passage</p>
                       <div className="flex shrink-0 items-center gap-1" aria-label="Passage text size controls">
                         <button type="button" onClick={() => setPassageFontSize((size) => Math.max(14, size - 1))} disabled={passageFontSize <= 14} aria-label="Decrease passage text size" className="h-8 min-w-8 rounded-lg border border-border px-2 text-xs font-semibold disabled:opacity-40">A−</button>
                         <button type="button" onClick={() => setPassageFontSize((size) => Math.min(22, size + 1))} disabled={passageFontSize >= 22} aria-label="Increase passage text size" className="h-8 min-w-8 rounded-lg border border-border px-2 text-xs font-semibold disabled:opacity-40">A+</button>
@@ -1008,7 +1008,7 @@ const Exam = () => {
               )}
               <div className="mb-5 rounded-2xl border border-border/60 bg-card p-4 sm:mb-4 sm:border-0 sm:bg-transparent sm:p-0">
                 <div className="flex items-start justify-between gap-2 mb-1">
-                  <span className="text-[10px] text-muted-foreground">Q{currentIndex + 1} · {currentQuestion.topic} · {currentQuestion.difficulty}</span>
+                  <span className="text-xs text-muted-foreground">Q{currentIndex + 1} · {currentQuestion.topic} · {currentQuestion.difficulty}</span>
                   <button type="button" aria-label={flagged.has(currentQuestion.id) ? "Remove question flag" : "Flag question for review"} onClick={toggleFlag} className="shrink-0 rounded-lg p-2 hover:bg-secondary">
                     <Flag className={cn("h-3.5 w-3.5", flagged.has(currentQuestion.id) ? "text-warning fill-warning" : "text-muted-foreground")} />
                   </button>
@@ -1023,7 +1023,7 @@ const Exam = () => {
                   return (
                     <div key={option.label}>
                       <motion.button whileTap={{ scale: 0.99 }} onClick={() => selectAnswer(currentQuestion.id, option.label)}
-                        className={cn("exam-answer-option w-full min-h-[58px] text-left p-3.5 sm:p-4 rounded-2xl border-2 transition-all text-sm leading-relaxed flex items-center gap-3 active:scale-[0.995]",
+                        className={cn("exam-answer-option w-full min-h-[58px] text-left p-3.5 sm:p-4 rounded-2xl border-2 transition-all text-base leading-relaxed flex items-center gap-3 active:scale-[0.995]",
                           showFeedback && isCorrect ? "border-[hsl(var(--success))] bg-[hsl(var(--success))]/10" : showFeedback && isSelected && !isCorrect ? "border-destructive bg-destructive/10" : isSelected ? "border-primary bg-primary/5" : "border-border/50 hover:border-primary/30")}>
                         <span className={cn("shrink-0 h-8 w-8 rounded-full flex items-center justify-center text-xs font-bold", isSelected ? "bg-primary text-primary-foreground" : "bg-secondary text-secondary-foreground")}>{option.label}</span>
                         <span className="flex-1">{option.text}</span>
@@ -1034,7 +1034,7 @@ const Exam = () => {
                         {showFeedback && isSelected && !isCorrect && <XCircle className="h-4 w-4 text-destructive shrink-0" />}
                       </motion.button>
                       {showFeedback && (
-                        <motion.p ref={feedbackRef} initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} className={cn("text-[10px] mt-1 ml-9 leading-relaxed scroll-mt-24", isCorrect ? "text-[hsl(var(--success))]" : "text-muted-foreground")}>
+                        <motion.p ref={feedbackRef} initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} className={cn("text-xs mt-1 ml-9 leading-relaxed scroll-mt-24", isCorrect ? "text-[hsl(var(--success))]" : "text-muted-foreground")}>
                           {isCorrect
                             ? `✅ Correct! ${currentQuestion.exam_hint || "Well done!"}`
                             : `❌ Not quite. ${currentQuestion.exam_hint || "Review this concept."}`}
@@ -1046,15 +1046,15 @@ const Exam = () => {
               </div>
               {isPractice && showResult && (
                 <motion.div ref={explanationRef} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="mt-3 p-3 bg-secondary/50 rounded-lg scroll-mt-24">
-                  <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold mb-1">Explanation</p>
-                  <p className="text-xs leading-relaxed">{cleanQuestionExplanation(currentQuestion.explanation) || "An explanation is not available for this question yet."}</p>
+                  <p className="text-xs uppercase tracking-wider text-muted-foreground font-semibold mb-1">Explanation</p>
+                  <p className="text-sm leading-relaxed">{cleanQuestionExplanation(currentQuestion.explanation) || "An explanation is not available for this question yet."}</p>
                 </motion.div>
               )}
               {isPractice && showResult && (
                 <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }} className="mt-2">
-                  <p className="text-[11px] font-medium text-primary">{getMotivationalMessage()}</p>
+                  <p className="text-xs font-medium text-primary">{getMotivationalMessage()}</p>
                   {shouldShowTip() && (
-                    <p className="text-[10px] text-muted-foreground mt-1 italic">{getLearningTip()}</p>
+                    <p className="text-xs text-muted-foreground mt-1 italic">{getLearningTip()}</p>
                   )}
                 </motion.div>
               )}
