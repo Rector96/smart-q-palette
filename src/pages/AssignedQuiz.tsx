@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { SUBJECTS } from "@/lib/subjects";
-import { SDASHAPI_SUBJECTS } from "@/lib/sdashapi";
+
 import DesktopHeader from "@/components/DesktopHeader";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,7 @@ import { ArrowLeft, BookOpenCheck, CalendarClock, Check, ClipboardList, Copy, Lo
 import { useToast } from "@/hooks/use-toast";
 
 type ExamBoard = "JAMB" | "WAEC" | "NECO";
+type ProviderCatalogItem = { examination: ExamBoard; year: number; subject: string; name?: string };
 type QuestionSource = "ai" | "sdashapi";
 type AssignmentQuestion = { question_text: string; passage?: string | null; option_a: string; option_b: string; option_c: string; option_d: string; option_e?: string | null; diagram_url?: string | null; topic?: string | null; correct_answer: string; explanation?: string | null; exam_hint?: string | null; provider_id?: string };
 type QuizClass = { id: string; name: string; description?: string | null; invite_code: string; joined_at?: string };
@@ -30,6 +31,9 @@ const AssignedQuiz = () => {
   const { toast } = useToast();
   const [title, setTitle] = useState("");
   const [subject, setSubject] = useState("");
+  const [providerCatalog, setProviderCatalog] = useState<ProviderCatalogItem[]>([]);
+  const [providerCatalogLoading, setProviderCatalogLoading] = useState(true);
+  const [providerCatalogError, setProviderCatalogError] = useState("");
   const [board, setBoard] = useState<ExamBoard>("JAMB");
   const [year, setYear] = useState(String(new Date().getFullYear()));
   const [questionCount, setQuestionCount] = useState("20");
@@ -75,6 +79,25 @@ const AssignedQuiz = () => {
   }, []);
 
   useEffect(() => {
+    let active = true;
+    const loadProviderCatalog = async () => {
+      setProviderCatalogLoading(true);
+      const { data, error } = await supabase.functions.invoke("sdashapi-catalog", { body: {} });
+      if (!active) return;
+      if (!error && data?.active === true && Array.isArray(data.catalog)) {
+        setProviderCatalog(data.catalog as ProviderCatalogItem[]);
+        setProviderCatalogError("");
+      } else {
+        setProviderCatalog([]);
+        setProviderCatalogError(data?.message || error?.message || "SdashAPI catalogue is not active. Configure the server token to enable past-question assignments.");
+      }
+      setProviderCatalogLoading(false);
+    };
+    void loadProviderCatalog();
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
     loadClasses().catch(error => toast({
       title: "Could not load classes",
       description: error instanceof Error ? error.message : "Please try again.",
@@ -90,7 +113,17 @@ const AssignedQuiz = () => {
     }));
   }, [loadTeacherAssignments, toast]);
 
-  const years = useMemo(() => Array.from({ length: new Date().getFullYear() - 1999 + 1 }, (_, i) => String(new Date().getFullYear() - i)), []);
+  const years = useMemo(() => {
+    if (questionSource === "sdashapi" && providerCatalog.length) {
+      return [...new Set(providerCatalog.filter(item => item.examination === board).map(item => String(item.year)))].sort((a, b) => Number(b) - Number(a));
+    }
+    return Array.from({ length: new Date().getFullYear() - 1999 + 1 }, (_, i) => String(new Date().getFullYear() - i));
+  }, [board, providerCatalog, questionSource]);
+  const availableProviderSubjects = useMemo(
+    () => providerCatalog.filter(item => item.examination === board && String(item.year) === year),
+    [providerCatalog, board, year],
+  );
+  const providerSubjectSlug = availableProviderSubjects.find(item => item.name?.toLowerCase() === subject.toLowerCase() || item.subject.toLowerCase() === subject.toLowerCase())?.subject;
 
 
   const createClass = async () => {
@@ -180,10 +213,10 @@ const AssignedQuiz = () => {
           remaining -= Math.min(batchCount, remaining);
         }
       } else {
-        const providerSubject = SDASHAPI_SUBJECTS.find(item => item.name.toLowerCase() === subject.toLowerCase());
-        if (!providerSubject) throw new Error("This subject does not have a verified SdashAPI mapping yet. Choose AI generation or another supported subject.");
+        const providerSubject = providerSubjectSlug;
+        if (!providerSubject) throw new Error("This subject is not listed in the active SdashAPI catalogue for the selected examination and year.");
         const { data, error } = await supabase.functions.invoke("assigned-quiz", {
-          body: { action: "preview_sdashapi", provider_subject: providerSubject.providerSlug, examination: board, exam_year: Number(year), num_questions: count },
+          body: { action: "preview_sdashapi", provider_subject: providerSubject, examination: board, exam_year: Number(year), num_questions: count },
         });
         if (error) {
           let message = error.message;
@@ -245,7 +278,7 @@ const AssignedQuiz = () => {
           exam_year: Number(year),
           question_source: questionSource,
           provider_subject: questionSource === "sdashapi"
-            ? SDASHAPI_SUBJECTS.find(item => item.name.toLowerCase() === subject.toLowerCase())?.providerSlug
+            ? providerSubjectSlug
             : undefined,
           questions: previewQuestions,
           preview_token: questionSource === "sdashapi" ? previewToken : undefined,
@@ -453,7 +486,7 @@ const AssignedQuiz = () => {
                   <Button type="button" variant={questionSource === "ai" ? "default" : "outline"} className="h-auto min-h-12 justify-start whitespace-normal py-3 text-left" onClick={() => { setQuestionSource("ai"); setPreviewQuestions([]); setPreviewToken(""); }}><ClipboardList className="mr-2 h-4 w-4 shrink-0" /> Generate with AI</Button>
                 </div>
                 {questionSource === "ai" && <div className="space-y-2"><Label htmlFor="assignment-topic">Topic or area to cover</Label><Input id="assignment-topic" value={topic} onChange={e => { setTopic(e.target.value); setPreviewQuestions([]); setPreviewToken(""); }} maxLength={300} placeholder="e.g. Cell structure, photosynthesis and transport in plants" className="h-11" /><p className="text-xs text-muted-foreground">AI creates original questions for the selected subject, examination and year.</p></div>}
-                {questionSource === "sdashapi" && <p className="text-xs text-muted-foreground">Past questions are fetched securely from SdashAPI using the server-configured access token. Provider errors are shown directly; local questions are not substituted.</p>}
+                {questionSource === "sdashapi" && <p className="text-xs text-muted-foreground">{providerCatalogLoading ? "Loading the live SdashAPI examination, year and subject catalogue..." : providerCatalog.length ? "Choices below come directly from the active SdashAPI catalogue. Exact subject/year coverage is confirmed when questions are fetched." : providerCatalogError || "SdashAPI catalogue is not available."}</p>}
               </div>
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-2">
@@ -475,7 +508,7 @@ const AssignedQuiz = () => {
                 <Label>Subject</Label>
                 <Select value={subject} onValueChange={v => { setSubject(v); setPreviewQuestions([]); setPreviewToken(""); }}>
                   <SelectTrigger className="h-11"><SelectValue placeholder="Choose a subject" /></SelectTrigger>
-                  <SelectContent>{SUBJECTS.map(item => <SelectItem key={item.id} value={item.name}>{item.name}</SelectItem>)}</SelectContent>
+                  <SelectContent>{(questionSource === "sdashapi" ? [...new Map(availableProviderSubjects.map(item => [item.subject, { id: item.subject, name: item.name || item.subject }])).values()] : SUBJECTS).map(item => <SelectItem key={item.id} value={item.name}>{item.name}</SelectItem>)}</SelectContent>
                 </Select>
               </div>
               <div className="space-y-3 rounded-xl border p-3">
@@ -484,7 +517,7 @@ const AssignedQuiz = () => {
                     <Label htmlFor="assignment-count">Number of questions</Label>
                     <Input id="assignment-count" type="number" min="1" max="100" value={questionCount} onChange={e => { setQuestionCount(e.target.value); setPreviewQuestions([]); setPreviewToken(""); }} className="h-11" />
                   </div>
-                  <Button type="button" variant="outline" className="h-11" onClick={previewAssignmentQuestions} disabled={previewing || !subject || (questionSource === "ai" && !topic.trim())}>
+                  <Button type="button" variant="outline" className="h-11" onClick={previewAssignmentQuestions} disabled={previewing || !subject || (questionSource === "ai" && !topic.trim()) || (questionSource === "sdashapi" && (providerCatalogLoading || !providerSubjectSlug))}>
                     {previewing ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Preparing preview...</> : "Generate / fetch preview"}
                   </Button>
                 </div>
