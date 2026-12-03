@@ -168,7 +168,7 @@ const Dashboard = () => {
     <div className="min-h-[100dvh] overflow-x-clip bg-[#F8FAFC]">
       <SEOHead title="Dashboard - ROCKCBT" description="Your personalized exam dashboard. Track progress, start practice sessions, and access all features." path="/dashboard" />
       <DesktopHeader profileName={profile.full_name} isPro={isPro} />
-      <main className="mx-auto w-full max-w-[1320px] px-3 pb-8 pt-4 sm:px-5 lg:px-6 lg:pb-8 xl:px-7">
+      <main className="mx-auto w-full max-w-[1320px] px-3 pb-28 pt-4 sm:px-5 sm:pb-8 lg:px-6 lg:pb-8 xl:px-7">
         <div className="dashboard-overview">
           <section className="dashboard-welcome relative isolate overflow-hidden rounded-[26px] bg-gradient-to-br from-[#1E40AF] via-[#1D4ED8] to-[#2563EB] p-5 text-white shadow-lg shadow-blue-900/10 sm:p-7">
             <div className="pointer-events-none absolute -right-16 -top-24 h-64 w-64 rounded-full border border-white/15 bg-white/[0.04]" />
@@ -182,10 +182,10 @@ const Dashboard = () => {
                 {isPro ? "You have unlimited access. Keep crushing it!" : `You have ${attemptsLeft} free attempt${attemptsLeft !== 1 ? "s" : ""} remaining. Keep building your confidence!`}
               </p>
               <motion.div whileTap={{ scale: 0.98 }} data-tour="start-test" className="mt-5 flex flex-wrap gap-2">
-                <Button className="h-10 rounded-xl bg-white px-4 text-sm font-bold text-blue-800 shadow-sm hover:bg-blue-50" onClick={handleStartTest}>
+                <Button className="min-h-11 rounded-xl bg-white px-4 text-sm font-bold text-blue-800 shadow-sm hover:bg-blue-50" onClick={handleStartTest}>
                   <Sparkles className="mr-2 h-4 w-4" /> Start Practice Test <ChevronRight className="ml-1 h-4 w-4" />
                 </Button>
-                <Button variant="outline" className="h-10 rounded-xl border-white/40 bg-white/10 px-4 text-sm font-semibold text-white hover:bg-white/20 hover:text-white" onClick={() => void shareRockcbt()}>
+                <Button variant="outline" className="min-h-11 rounded-xl border-white/40 bg-white/10 px-4 text-sm font-semibold text-white hover:bg-white/20 hover:text-white" onClick={() => void shareRockcbt()}>
                   <Share2 className="mr-2 h-4 w-4" /> Share ROCKCBT
                 </Button>
               </motion.div>
@@ -239,7 +239,7 @@ const Dashboard = () => {
                   return (
                     <motion.div key={mode.id} whileTap={{ scale: 0.98 }} data-tour={mode.id === "library" ? "library" : mode.id === "live-quiz" ? "live-quiz" : undefined}>
                       <Card role="button" tabIndex={0} aria-label={`${mode.name}${locked ? ", locked, upgrade to Pro required" : ""}. ${mode.description}`} onKeyDown={(event) => activateCardOnKeyDown(event, () => { if (locked) { setShowSubscription(true); return; } mode.action(); })} className="h-full cursor-pointer rounded-2xl border border-slate-100 bg-white shadow-sm transition hover:border-blue-200 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2" onClick={() => { if (locked) { setShowSubscription(true); return; } mode.action(); }}>
-                        <CardContent className="flex h-full items-center gap-3 p-3">
+                        <CardContent className="flex min-h-[76px] h-full items-center gap-3 p-3">
                           <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${iconColors[index % iconColors.length]}`}><Icon className="h-5 w-5" /></span>
                           <span className="min-w-0">
                             <span className="flex items-center gap-1 text-[13px] font-bold text-slate-900">{mode.name}{locked ? <Lock className="h-3 w-3 text-slate-400" /> : null}</span>
@@ -262,7 +262,7 @@ const Dashboard = () => {
                 <label className="dashboard-subject-search relative block w-full sm:max-w-[260px]">
                   <span className="sr-only">Search subjects</span>
                   <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                  <Input value={subjectSearch} onChange={(event) => setSubjectSearch(event.target.value)} placeholder="Search subjects" className="h-9 rounded-xl border-slate-200 bg-white pl-9 text-xs" />
+                  <Input value={subjectSearch} onChange={(event) => setSubjectSearch(event.target.value)} placeholder="Search subjects" className="h-11 rounded-xl border-slate-200 bg-white pl-9 text-xs sm:h-9" />
                 </label>
               </div>
               {filteredSubjects.length > 0 ? (
@@ -270,7 +270,7 @@ const Dashboard = () => {
                   {filteredSubjects.map((subject, index) => (
                     <motion.div key={subject.id} whileTap={{ scale: 0.97 }}>
                       <Card role="button" tabIndex={0} aria-label={`Practice ${subject.name}`} onKeyDown={(event) => activateCardOnKeyDown(event, () => navigate(`/select-subjects?mode=practice&subject=${subject.id}`))} className="h-full cursor-pointer rounded-2xl border border-slate-100 bg-white shadow-sm transition hover:border-blue-200 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2" onClick={() => navigate(`/select-subjects?mode=practice&subject=${subject.id}`)}>
-                        <CardContent className="dashboard-subject-content flex h-full items-center gap-2.5 p-3">
+                        <CardContent className="dashboard-subject-content flex min-h-16 h-full items-center gap-2.5 p-3">
                           <span className={`dashboard-subject-icon flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${["bg-blue-50 text-blue-600","bg-indigo-50 text-indigo-600","bg-cyan-50 text-cyan-700","bg-violet-50 text-violet-600","bg-emerald-50 text-emerald-600"][index % 5]}`}><subject.icon className="h-4 w-4" /></span>
                           <span className="min-w-0 flex-1">
                             <span className="dashboard-subject-name block truncate text-[13px] font-bold text-slate-800">{subject.name}</span>
