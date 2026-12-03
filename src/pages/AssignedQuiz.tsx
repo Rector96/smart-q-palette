@@ -36,6 +36,7 @@ const AssignedQuiz = () => {
   const [questionSource, setQuestionSource] = useState<QuestionSource>("sdashapi");
   const [topic, setTopic] = useState("");
   const [previewQuestions, setPreviewQuestions] = useState<AssignmentQuestion[]>([]);
+  const [previewToken, setPreviewToken] = useState("");
   const [previewing, setPreviewing] = useState(false);
   const [durationMinutes, setDurationMinutes] = useState("30");
   const [deadline, setDeadline] = useState(() => localDateTime(new Date(Date.now() + 24 * 60 * 60 * 1000)));
@@ -161,6 +162,7 @@ const AssignedQuiz = () => {
     }
     setPreviewing(true);
     setPreviewQuestions([]);
+    setPreviewToken("");
     try {
       let questions: AssignmentQuestion[] = [];
       if (questionSource === "ai") {
@@ -189,6 +191,8 @@ const AssignedQuiz = () => {
         if (data?.error) throw new Error(data.error);
         if (!Array.isArray(data?.questions)) throw new Error("SdashAPI did not return a valid preview.");
         questions = data.questions as AssignmentQuestion[];
+        if (typeof data.preview_token !== "string" || !data.preview_token) throw new Error("SdashAPI did not return a secure preview token. Fetch the questions again.");
+        setPreviewToken(data.preview_token);
       }
       setPreviewQuestions(questions);
       toast({ title: "Questions ready to review", description: questions.length + " questions loaded." });
@@ -209,7 +213,7 @@ const AssignedQuiz = () => {
       toast({ title: "Add an assignment title and choose a subject.", variant: "destructive" });
       return;
     }
-    if (previewQuestions.length !== count) {
+    if (previewQuestions.length !== count || (questionSource === "sdashapi" && !previewToken)) {
       toast({ title: "Preview the complete question set before creating the assignment.", variant: "destructive" });
       return;
     }
@@ -242,6 +246,7 @@ const AssignedQuiz = () => {
             ? SDASHAPI_SUBJECTS.find(item => item.name.toLowerCase() === subject.toLowerCase())?.providerSlug
             : undefined,
           questions: previewQuestions,
+          preview_token: questionSource === "sdashapi" ? previewToken : undefined,
         },
       });
       if (error) {
@@ -442,23 +447,23 @@ const AssignedQuiz = () => {
               <div className="space-y-3">
                 <Label>Question source</Label>
                 <div className="grid gap-2 sm:grid-cols-2">
-                  <Button type="button" variant={questionSource === "sdashapi" ? "default" : "outline"} className="h-auto min-h-12 justify-start whitespace-normal py-3 text-left" onClick={() => { setQuestionSource("sdashapi"); setPreviewQuestions([]); }}><BookOpenCheck className="mr-2 h-4 w-4 shrink-0" /> SdashAPI past questions</Button>
-                  <Button type="button" variant={questionSource === "ai" ? "default" : "outline"} className="h-auto min-h-12 justify-start whitespace-normal py-3 text-left" onClick={() => { setQuestionSource("ai"); setPreviewQuestions([]); }}><ClipboardList className="mr-2 h-4 w-4 shrink-0" /> Generate with AI</Button>
+                  <Button type="button" variant={questionSource === "sdashapi" ? "default" : "outline"} className="h-auto min-h-12 justify-start whitespace-normal py-3 text-left" onClick={() => { setQuestionSource("sdashapi"); setPreviewQuestions([]); setPreviewToken(""); }}><BookOpenCheck className="mr-2 h-4 w-4 shrink-0" /> SdashAPI past questions</Button>
+                  <Button type="button" variant={questionSource === "ai" ? "default" : "outline"} className="h-auto min-h-12 justify-start whitespace-normal py-3 text-left" onClick={() => { setQuestionSource("ai"); setPreviewQuestions([]); setPreviewToken(""); }}><ClipboardList className="mr-2 h-4 w-4 shrink-0" /> Generate with AI</Button>
                 </div>
-                {questionSource === "ai" && <div className="space-y-2"><Label htmlFor="assignment-topic">Topic or area to cover</Label><Input id="assignment-topic" value={topic} onChange={e => { setTopic(e.target.value); setPreviewQuestions([]); }} maxLength={300} placeholder="e.g. Cell structure, photosynthesis and transport in plants" className="h-11" /><p className="text-xs text-muted-foreground">AI creates original questions for the selected subject, examination and year.</p></div>}
+                {questionSource === "ai" && <div className="space-y-2"><Label htmlFor="assignment-topic">Topic or area to cover</Label><Input id="assignment-topic" value={topic} onChange={e => { setTopic(e.target.value); setPreviewQuestions([]); setPreviewToken(""); }} maxLength={300} placeholder="e.g. Cell structure, photosynthesis and transport in plants" className="h-11" /><p className="text-xs text-muted-foreground">AI creates original questions for the selected subject, examination and year.</p></div>}
                 {questionSource === "sdashapi" && <p className="text-xs text-muted-foreground">Past questions are fetched securely from SdashAPI using the server-configured access token. Provider errors are shown directly; local questions are not substituted.</p>}
               </div>
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-2">
                   <Label>Examination</Label>
-                  <Select value={board} onValueChange={v => { if (["JAMB", "WAEC", "NECO"].includes(v)) { setBoard(v as ExamBoard); setPreviewQuestions([]); } }}>
+                  <Select value={board} onValueChange={v => { if (["JAMB", "WAEC", "NECO"].includes(v)) { setBoard(v as ExamBoard); setPreviewQuestions([]); setPreviewToken(""); } }}>
                     <SelectTrigger className="h-11"><SelectValue /></SelectTrigger>
                     <SelectContent><SelectItem value="JAMB">JAMB</SelectItem><SelectItem value="WAEC">WAEC</SelectItem><SelectItem value="NECO">NECO</SelectItem></SelectContent>
                   </Select>
                 </div>
                 <div className="space-y-2">
                   <Label>Exam year</Label>
-                  <Select value={year} onValueChange={v => { setYear(v); setPreviewQuestions([]); }}>
+                  <Select value={year} onValueChange={v => { setYear(v); setPreviewQuestions([]); setPreviewToken(""); }}>
                     <SelectTrigger className="h-11"><SelectValue /></SelectTrigger>
                     <SelectContent>{years.map(y => <SelectItem key={y} value={y}>{y}</SelectItem>)}</SelectContent>
                   </Select>
@@ -466,7 +471,7 @@ const AssignedQuiz = () => {
               </div>
               <div className="space-y-2">
                 <Label>Subject</Label>
-                <Select value={subject} onValueChange={v => { setSubject(v); setPreviewQuestions([]); }}>
+                <Select value={subject} onValueChange={v => { setSubject(v); setPreviewQuestions([]); setPreviewToken(""); }}>
                   <SelectTrigger className="h-11"><SelectValue placeholder="Choose a subject" /></SelectTrigger>
                   <SelectContent>{SUBJECTS.map(item => <SelectItem key={item.id} value={item.name}>{item.name}</SelectItem>)}</SelectContent>
                 </Select>
@@ -475,7 +480,7 @@ const AssignedQuiz = () => {
                 <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
                   <div className="space-y-1">
                     <Label htmlFor="assignment-count">Number of questions</Label>
-                    <Input id="assignment-count" type="number" min="1" max="100" value={questionCount} onChange={e => { setQuestionCount(e.target.value); setPreviewQuestions([]); }} className="h-11" />
+                    <Input id="assignment-count" type="number" min="1" max="100" value={questionCount} onChange={e => { setQuestionCount(e.target.value); setPreviewQuestions([]); setPreviewToken(""); }} className="h-11" />
                   </div>
                   <Button type="button" variant="outline" className="h-11" onClick={previewAssignmentQuestions} disabled={previewing || !subject || (questionSource === "ai" && !topic.trim())}>
                     {previewing ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Preparing preview...</> : "Generate / fetch preview"}
@@ -530,7 +535,7 @@ const AssignedQuiz = () => {
                 </Select>
                 <p className="text-xs text-muted-foreground">{selectedClass === "open" ? "Students with the link can join before the deadline." : "Only students enrolled in the selected class can start this exam."}</p>
               </div>
-              <Button className="h-12 w-full" onClick={createAssignment} disabled={creating || previewQuestions.length !== Number(questionCount)}>
+              <Button className="h-12 w-full" onClick={createAssignment} disabled={creating || previewQuestions.length !== Number(questionCount) || (questionSource === "sdashapi" && !previewToken)}>
                 {creating ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Creating assignment...</> : <><CalendarClock className="mr-2 h-4 w-4" /> Create assignment</>}
               </Button>
             </CardContent>
