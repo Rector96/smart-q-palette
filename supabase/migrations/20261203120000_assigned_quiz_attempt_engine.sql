@@ -58,7 +58,8 @@ begin
   end if;
 
   if p_quiz_type = 'examination' then
-    if p_examination not in ('JAMB','WAEC','NECO')
+    if p_examination is null
+       or p_examination not in ('JAMB','WAEC','NECO')
        or p_exam_year is null
        or p_exam_year < 1980
        or p_exam_year > extract(year from current_date)::integer then
