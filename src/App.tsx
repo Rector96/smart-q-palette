@@ -108,8 +108,8 @@ const App = () => (
       <BrowserRouter>
                   <RouteIndexing /><AuthProvider>
           <ScrollToTop />
-          <RouteTransition>
-            <Suspense fallback={<PageLoader />}>
+          <Suspense fallback={<PageLoader />}>
+            <RouteTransition>
               <Routes>
               {/* Public pages - no bottom nav */}
               <Route path="/" element={<Index />} />
@@ -156,8 +156,8 @@ const App = () => (
               <Route path="/admin/audit" element={<AdminRoute><AdminAuditLog /></AdminRoute>} />
               <Route path="*" element={<NotFound />} />
               </Routes>
-            </Suspense>
-          </RouteTransition>
+            </RouteTransition>
+          </Suspense>
         </AuthProvider>
       </BrowserRouter>
     </TooltipProvider>
