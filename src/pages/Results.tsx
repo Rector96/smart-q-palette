@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -65,6 +65,7 @@ const Results = () => {
   const { sessionId } = useParams();
   const { user } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [session, setSession] = useState<ExamSession | null>(null);
   const [profileName, setProfileName] = useState("");
   const [referralCode, setReferralCode] = useState("");
@@ -318,7 +319,7 @@ const Results = () => {
           variant="ghost"
           className="cbt-results-back"
           aria-label="Go back"
-          onClick={() => navigate(-1)}
+          onClick={() => navigate(location.key === "default" ? "/dashboard" : -1)}
         >
           <ArrowLeft aria-hidden="true" />
           <span>Back</span>
