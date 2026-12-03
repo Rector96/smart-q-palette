@@ -235,9 +235,11 @@ begin
     );
   end if;
 
+  -- Capacity is a lifetime participant limit, not a concurrent-attempt limit.
+  -- Expired attempts still represent students who already took a place.
   select count(*) into v_count
   from public.quiz_attempts
-  where room_id = p_room_id and status <> 'expired';
+  where room_id = p_room_id;
   if v_count >= v_room.max_participants then raise exception 'ASSIGNMENT_FULL'; end if;
 
   v_duration := least(
