@@ -556,7 +556,6 @@ as $$
 declare
   v_attempt public.quiz_attempts%rowtype;
   v_key private.quiz_room_answer_keys%rowtype;
-  v_existing public.quiz_attempt_answers%rowtype;
   v_selected text;
   v_correct boolean;
   v_now timestamptz := clock_timestamp();
@@ -577,18 +576,6 @@ begin
   if p_question_index is null or p_question_index < 0
      or p_question_index >= v_attempt.total_questions then
     raise exception 'INVALID_QUESTION_INDEX';
-  end if;
-
-  select * into v_existing
-  from public.quiz_attempt_answers
-  where attempt_id = v_attempt.id and question_index = p_question_index;
-
-  if found then
-    return jsonb_build_object(
-      'already_answered', true,
-      'selected_option', v_existing.selected_option,
-      'is_flagged', v_existing.is_flagged
-    );
   end if;
 
   v_selected := upper(nullif(trim(p_selected_option), ''));
