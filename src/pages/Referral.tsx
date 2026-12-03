@@ -301,8 +301,8 @@ const Referral = () => {
     <div className="min-h-[100dvh] bg-[#f4f7fb]">
       <SEOHead title="ROCKCBT – Referral Wallet" description="Practise for exams and still earn with ROCKCBT referral rewards." path="/referrals" />
       <header className="sticky top-0 z-20 border-b border-[#e6eaf0] bg-white/95 backdrop-blur">
-        <div className="mx-auto grid max-w-[1080px] grid-cols-[44px_minmax(0,1fr)_44px] items-center px-4 py-3 sm:px-6">
-          <Button variant="ghost" size="icon" aria-label="Go back" className="h-11 w-11 rounded-full" onClick={() => navigate(-1)}>
+        <div className="mx-auto grid max-w-[1080px] grid-cols-[40px_1fr_40px] items-center px-4 py-3 sm:px-6">
+          <Button variant="ghost" size="icon" aria-label="Go back" className="h-9 w-9 rounded-full" onClick={() => navigate(-1)}>
             <ArrowLeft className="h-4 w-4" />
           </Button>
           <h1 className="text-center text-lg font-bold text-[#171b2d]" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>Refer & Earn</h1>
@@ -347,6 +347,7 @@ const Referral = () => {
             </Card>
           ) : (
             <>
+              <div className="referral-column referral-column-left">
               <Card className="referral-wallet referral-card overflow-hidden rounded-3xl border-primary/20 bg-gradient-to-br from-primary/[0.09] via-card to-card">
                 <CardContent className="space-y-4 p-4 sm:p-5">
                   <div className="flex items-center justify-between gap-3">
@@ -372,81 +373,89 @@ const Referral = () => {
                 </CardContent>
               </Card>
 
+              <Card className="referral-bank rounded-2xl shadow-sm">
+                <CardContent className="space-y-3 p-3 sm:p-4">
+                  <div className="flex items-center gap-2"><Landmark className="h-5 w-5 text-primary" /><div><h2 className="font-bold">Bank account</h2><p className="text-xs text-muted-foreground">Verify the account name before saving your payout account.</p></div></div>
+                  {bankAccounts.map((account) => (
+                    <div key={account.id} className="flex items-center justify-between gap-3 rounded-xl border p-3">
+                      <div className="min-w-0"><p className="truncate text-sm font-semibold">{account.account_name}</p><p className="text-xs text-muted-foreground">{account.bank_name} · {account.account_number_masked}</p></div>
+                      <Badge variant="secondary">{account.paystack_recipient_code.startsWith("TEST:") ? "Test only" : "Verified"}</Badge>
+                    </div>
+                  ))}
+                  {showBankSetup && <>
+                  <p className="text-xs text-muted-foreground">The verified bank account holder name must match your ROCKCBT signup name: <span className="font-semibold text-foreground">{user?.user_metadata?.full_name || "your registered full name"}</span>.</p>
+                  {testModeEnabled && <div className="space-y-2 rounded-xl border border-amber-500/40 bg-amber-500/5 p-3">
+                    <p className="text-sm font-semibold">Paystack test mode</p>
+                    <p className="text-xs text-muted-foreground">Add a clearly marked test recipient to check the bank-setup screen without using your real account. No payout can be made to this test recipient.</p>
+                    <Button type="button" variant="outline" className="w-full" disabled={bankBusy} onClick={() => void saveTestBank()}>
+                      {bankBusy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Add Paystack test bank account
+                    </Button>
+                  </div>}
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="space-y-1.5"><Label htmlFor="referral-bank">Bank</Label>
+                      <select id="referral-bank" value={bankCode} onChange={(event) => { const selected = banks.find((item) => item.code === event.target.value); setBankCode(event.target.value); setBankName(selected?.name || ""); setVerifiedAccountName(""); }} className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm">
+                        <option value="">Select your bank</option>{banks.map((bank) => <option key={bank.code} value={bank.code}>{bank.name}</option>)}
+                      </select>
+                    </div>
+                    <div className="space-y-1.5"><Label htmlFor="referral-account-number">10-digit account number</Label><Input id="referral-account-number" inputMode="numeric" maxLength={10} value={accountNumber} onChange={(event) => { setAccountNumber(event.target.value.replace(/\D/g, "").slice(0, 10)); setVerifiedAccountName(""); }} placeholder="Enter account number" /></div>
+                  </div>
+                  <p className="text-xs text-muted-foreground">Choose a bank from the list. Paystack must verify the account before it can be saved; test-mode verification limits cannot be bypassed by entering a bank code manually.</p>
+                  {verifiedAccountName && <div className="rounded-xl border border-primary/30 bg-primary/5 p-3"><p className="text-xs text-muted-foreground">Paystack verified account name</p><p className="font-semibold">{verifiedAccountName}</p></div>}
+                  {!verifiedAccountName ? <Button variant="outline" className="w-full" disabled={bankBusy || !banks.length} onClick={() => void verifyBank()}>{bankBusy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Verify account</Button> :
+                    <Button className="w-full" disabled={bankBusy} onClick={() => void saveBank()}>{bankBusy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Confirm and save bank account</Button>}
+                  </>}
+                  {!showBankSetup && <Button variant="outline" className="w-full" onClick={() => setShowBankSetup(true)}>{bankAccounts.length ? "Add another bank account" : "Add bank account"}</Button>}
+                </CardContent>
+              </Card>
+
+              <Card id="rewards-history" className="referral-rewards rounded-2xl shadow-sm">
+                <CardContent className="space-y-2 p-3 sm:p-4">
+                  <div className="flex items-center justify-between"><h2 className="text-sm font-bold">Referral earnings history</h2><Badge variant="secondary">₦500 each</Badge></div>
+                  <div className="referral-history-list space-y-2 pr-1">
+                    {rewards.length === 0 ? <p className="py-3 text-center text-sm text-muted-foreground">Your successful referrals and rewards will appear here.</p> : rewards.map((reward) => (
+                      <div key={reward.id} className="flex flex-col gap-2 border-b pb-2 last:border-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between">
+                        <div className="min-w-0"><p className="text-sm font-semibold">Referral reward</p><p className="text-xs text-muted-foreground">{new Date(reward.reversed_at || reward.available_at || reward.created_at).toLocaleString("en-NG", { dateStyle: "medium", timeStyle: "short" })}</p><Badge className="mt-1" variant={reward.status === "available" ? "default" : reward.status === "reversed" ? "destructive" : "secondary"}>{reward.status}</Badge></div>
+                        <div className="flex items-center justify-between gap-2 sm:justify-end"><p className="text-sm font-bold">+{money(reward.amount)}</p><Button size="sm" variant="outline" className="h-8 rounded-xl text-xs" onClick={() => void shareReceipt({ type: "Referral earnings", amount: reward.amount, status: reward.status, date: reward.reversed_at || reward.available_at || reward.created_at, reference: reward.id, description: "ROCKCBT referral reward" })}><Share2 className="mr-1 h-3 w-3" />Share receipt</Button></div>
+                      </div>
+                    ))}
+                  </div>
+                </CardContent>
+              </Card>
+              </div>
+
+              <div className="referral-column referral-column-right">
               <ReferralSharePanel referralCode={profile?.referral_code || ""} shareUrl={referralShareUrl} />
 
             <Dialog open={!!withdrawalConfirmation} onOpenChange={(open) => { if (!open) setWithdrawalConfirmation(null); }}>
               <DialogContent className="max-h-[92dvh] w-[calc(100%-1.5rem)] max-w-lg overflow-y-auto rounded-3xl border-0 bg-transparent p-0 shadow-2xl [&>button]:right-4 [&>button]:top-4 [&>button]:z-20 [&>button]:rounded-full [&>button]:bg-white/10 [&>button]:p-2 [&>button]:text-white [&>button]:opacity-100 [&>button]:hover:bg-white/20 [&>button]:hover:text-white">
-                {withdrawalConfirmation && (
-                  <div className="overflow-hidden rounded-3xl bg-white text-slate-900 shadow-2xl">
-                    <div className={`relative overflow-hidden px-5 pb-7 pt-6 text-white sm:px-7 ${withdrawalConfirmation.status === "success" ? "bg-gradient-to-br from-emerald-950 via-emerald-900 to-slate-950" : withdrawalConfirmation.status === "failed" || withdrawalConfirmation.status === "reversed" ? "bg-gradient-to-br from-rose-950 to-slate-900" : "bg-gradient-to-br from-slate-950 via-slate-900 to-primary"}`}>
-                      <div className="pointer-events-none absolute -right-12 -top-16 h-48 w-48 rounded-full border-[28px] border-white/5" />
-                      <div className="relative flex items-center justify-between gap-3">
-                        <div className="flex items-center gap-2"><img src={logoImg} alt="ROCKCBT" className="h-9 w-auto rounded-md bg-white p-1" /><span className="text-xs font-semibold tracking-[0.16em] text-white/75">ROCKCBT WALLET</span></div>
-                        <Badge variant="secondary" className="border-white/15 bg-white/15 text-white">{withdrawalConfirmation.status === "success" ? "Successful" : withdrawalStatusLabel(withdrawalConfirmation.status)}</Badge>
-                      </div>
-                      <div className="relative pt-7 text-center">
-                        <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full border border-white/15 bg-white/10 text-white">
-                          {withdrawalConfirmation.status === "success" ? <CheckCircle2 className="h-8 w-8" /> : withdrawalConfirmation.status === "failed" || withdrawalConfirmation.status === "reversed" ? <span className="text-3xl font-bold">!</span> : <Loader2 className="h-7 w-7 animate-spin" />}
-                        </div>
-                        <h2 className="text-xl font-bold sm:text-2xl">{withdrawalConfirmation.status === "success" ? "Withdrawal successful!" : withdrawalConfirmation.status === "failed" ? "Withdrawal not completed" : withdrawalConfirmation.status === "reversed" ? "Transfer reversed" : "Withdrawal request received"}</h2>
-                        <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-white/70">{withdrawalConfirmation.status === "success" ? "Your referral earnings have reached your bank account. Congratulations, and thank you for growing with ROCKCBT." : withdrawalConfirmation.status === "failed" || withdrawalConfirmation.status === "reversed" ? "The transfer was not completed. Your available balance will be restored automatically." : "Your request has been received and is being processed securely. We'll update this status when the transfer is confirmed."}</p>
-                        <p className="mt-5 text-4xl font-extrabold tracking-tight sm:text-5xl">{money(withdrawalConfirmation.amount)}</p>
-                        <p className="mt-1 text-[10px] font-bold uppercase tracking-[0.22em] text-white/60">Referral wallet payout</p>
-                      </div>
-                    </div>
-                    <div className="space-y-4 p-5 sm:p-7">
-                      <div className="grid gap-4 rounded-2xl border border-slate-100 bg-slate-50 p-4 text-sm sm:grid-cols-2">
-                        <div className="min-w-0"><p className="text-xs font-medium text-slate-500">Account holder</p><p className="mt-1 break-words font-semibold text-slate-900">{withdrawalConfirmation.accountName}</p></div>
-                        <div className="min-w-0"><p className="text-xs font-medium text-slate-500">Destination bank</p><p className="mt-1 break-words font-semibold text-slate-900">{withdrawalConfirmation.bankName}</p><p className="text-xs text-slate-500">{withdrawalConfirmation.accountNumberMasked}</p></div>
-                        <div className="min-w-0"><p className="text-xs font-medium text-slate-500">Date & time</p><p className="mt-1 font-semibold text-slate-900">{new Date(withdrawalConfirmation.createdAt).toLocaleString("en-NG", { dateStyle: "medium", timeStyle: "short" })}</p></div>
-                        <div className="min-w-0"><p className="text-xs font-medium text-slate-500">Transaction reference</p><p className="mt-1 break-all font-mono text-xs font-semibold text-slate-900">{withdrawalConfirmation.reference || "Referral withdrawal"}</p></div>
-                      </div>
-                      {withdrawalConfirmation.testMode && <p className="rounded-xl bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">Paystack test mode: this is a simulated transfer. No real money was sent.</p>}
-                      <Button className="h-11 w-full rounded-xl" onClick={() => void shareReceipt({ type: "Referral earnings withdrawal", amount: withdrawalConfirmation.amount, status: withdrawalConfirmation.status, date: withdrawalConfirmation.createdAt, reference: withdrawalConfirmation.reference, description: "ROCKCBT referral wallet payout" })}><Share2 className="mr-2 h-4 w-4" />Share transaction receipt</Button>
-                      <p className="text-center text-xs text-slate-500">Your transaction details are available here whenever you view this receipt.</p>
-                      <Button variant="ghost" className="h-10 w-full rounded-xl text-slate-500" onClick={() => setWithdrawalConfirmation(null)}>Back to referral wallet</Button>
-                    </div>
-                  </div>
-                )}
-                <DialogHeader className="sr-only"><DialogTitle>Referral withdrawal details</DialogTitle></DialogHeader>
+                {withdrawalConfirmation && <Card className={"referral-state overflow-hidden rounded-3xl border-0 shadow-xl " + (withdrawalConfirmation.status === "success" ? "bg-gradient-to-br from-emerald-950 via-emerald-900 to-slate-950 text-white" : withdrawalConfirmation.status === "failed" || withdrawalConfirmation.status === "reversed" ? "border border-destructive/40 bg-destructive/5" : "border border-primary/20 bg-card")}>
+              <CardContent className="space-y-5 p-5 sm:p-7">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2"><img src={logoImg} alt="ROCKCBT" className="h-9 w-auto rounded-md bg-white p-1" /><span className="text-xs font-semibold tracking-wide opacity-80">REFERRAL WALLET</span></div>
+                  <Badge variant={withdrawalConfirmation.status === "failed" || withdrawalConfirmation.status === "reversed" ? "destructive" : "secondary"}>{withdrawalConfirmation.status === "success" ? "Successful" : withdrawalStatusLabel(withdrawalConfirmation.status)}</Badge>
+                </div>
+                <div className="py-3 text-center">
+                  <div className="mx-auto mb-3 flex h-16 w-16 items-center justify-center rounded-full bg-emerald-400/15 text-emerald-300">{withdrawalConfirmation.status === "success" ? <CheckCircle2 className="h-9 w-9" /> : withdrawalConfirmation.status === "failed" || withdrawalConfirmation.status === "reversed" ? <span className="text-3xl font-bold">!</span> : <Loader2 className="h-8 w-8 animate-spin" />}</div>
+                  <h2 className="text-xl font-bold sm:text-2xl">{withdrawalConfirmation.status === "success" ? "Your withdrawal was successful!" : withdrawalConfirmation.status === "failed" ? "Withdrawal not completed" : withdrawalConfirmation.status === "reversed" ? "Transfer reversed" : "Your money is on its way"}</h2>
+                  <p className={`mx-auto mt-2 max-w-md text-sm ${withdrawalConfirmation.status === "success" ? "text-white/70" : "text-muted-foreground"}`}>{withdrawalConfirmation.status === "success" ? "Well done! Your referral earnings have reached your bank. Keep practising, keep sharing, and keep earning." : withdrawalConfirmation.status === "failed" || withdrawalConfirmation.status === "reversed" ? "The transfer was not completed. Your available balance will be restored automatically." : "Your withdrawal request has been received and is being processed securely."}</p>
+                  <p className="mt-5 text-4xl font-extrabold tracking-tight sm:text-5xl">{money(withdrawalConfirmation.amount)}</p>
+                  <p className={`mt-1 text-xs font-semibold uppercase tracking-[0.2em] ${withdrawalConfirmation.status === "success" ? "text-emerald-200/80" : "text-muted-foreground"}`}>Referral earnings withdrawal</p>
+                </div>
+                <div className={`grid gap-3 rounded-2xl p-4 text-sm sm:grid-cols-2 ${withdrawalConfirmation.status === "success" ? "bg-white/10" : "bg-muted/60"}`}>
+                  <div><p className={`text-xs ${withdrawalConfirmation.status === "success" ? "text-white/60" : "text-muted-foreground"}`}>Sent to</p><p className="mt-1 font-semibold">{withdrawalConfirmation.accountName}</p></div>
+                  <div><p className={`text-xs ${withdrawalConfirmation.status === "success" ? "text-white/60" : "text-muted-foreground"}`}>Bank account</p><p className="mt-1 font-semibold">{withdrawalConfirmation.bankName} · {withdrawalConfirmation.accountNumberMasked}</p></div>
+                  <div><p className={`text-xs ${withdrawalConfirmation.status === "success" ? "text-white/60" : "text-muted-foreground"}`}>Date</p><p className="mt-1 font-semibold">{new Date(withdrawalConfirmation.createdAt).toLocaleString("en-NG", { dateStyle: "medium", timeStyle: "short" })}</p></div>
+                  <div><p className={`text-xs ${withdrawalConfirmation.status === "success" ? "text-white/60" : "text-muted-foreground"}`}>Reference</p><p className="mt-1 break-all font-mono text-xs">{withdrawalConfirmation.reference || "Referral withdrawal"}</p></div>
+                </div>
+                {withdrawalConfirmation.testMode && <p className="text-xs text-amber-200">Paystack test mode: no real money is sent.</p>}
+                <div className="space-y-3"><Button className="w-full rounded-xl bg-white text-emerald-950 hover:bg-emerald-50" onClick={() => void shareReceipt({ type: "Referral earnings withdrawal", amount: withdrawalConfirmation.amount, status: withdrawalConfirmation.status, date: withdrawalConfirmation.createdAt, reference: withdrawalConfirmation.reference, description: "ROCKCBT referral wallet payout" })}><Share2 className="mr-2 h-4 w-4" />Share transaction receipt</Button><p className={`text-center text-xs ${withdrawalConfirmation.status === "success" ? "text-white/65" : "text-muted-foreground"}`}>Practise for exams and still earn. Thank you for growing with us.</p></div>
+                <Button variant="ghost" className={`w-full ${withdrawalConfirmation.status === "success" ? "text-white/70 hover:bg-white/10 hover:text-white" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`} onClick={() => setWithdrawalConfirmation(null)}>Back to referral wallet</Button>
+              </CardContent>
+                </Card>}
+                <DialogHeader className="sr-only"><DialogTitle>Referral withdrawal receipt</DialogTitle></DialogHeader>
               </DialogContent>
             </Dialog>
-            {!withdrawalConfirmation && latestOpenWithdrawal && <Card className="referral-state rounded-2xl border-primary/20 bg-primary/[0.03]"><CardContent className="space-y-2 p-4"><div className="flex items-center gap-2">{latestOpenWithdrawal.status === "otp" ? <FileText className="h-5 w-5 text-primary" /> : <Loader2 className="h-5 w-5 animate-spin text-primary" />}<h2 className="font-bold">{latestOpenWithdrawal.status === "otp" ? "Withdrawal awaiting authorisation" : "Withdrawal processing"}</h2></div><p className="text-sm text-muted-foreground">Your request for <span className="font-semibold text-foreground">{money(latestOpenWithdrawal.amount)}</span> has been submitted.</p><p className="text-xs text-muted-foreground">{latestWithdrawalBank?.account_name || "Your saved account"} · {latestWithdrawalBank?.bank_name || "Bank transfer"} · {latestWithdrawalBank?.account_number_masked || ""}</p><p className="text-xs text-muted-foreground">{latestOpenWithdrawal.status === "otp" ? "Your request is awaiting secure platform authorisation. You do not need to enter the Paystack code. Once approved, Paystack will process the transfer." : "Your payout is being processed. The money will be delivered to the bank account above after Paystack confirms the transfer."}</p></CardContent></Card>}
-            <Card className="referral-bank rounded-2xl shadow-sm">
-              <CardContent className="space-y-3 p-3 sm:p-4">
-                <div className="flex items-center gap-2"><Landmark className="h-5 w-5 text-primary" /><div><h2 className="font-bold">Bank account</h2><p className="text-xs text-muted-foreground">Verify the account name before saving your payout account.</p></div></div>
-                {bankAccounts.map((account) => (
-                  <div key={account.id} className="flex items-center justify-between gap-3 rounded-xl border p-3">
-                    <div className="min-w-0"><p className="truncate text-sm font-semibold">{account.account_name}</p><p className="text-xs text-muted-foreground">{account.bank_name} · {account.account_number_masked}</p></div>
-                    <Badge variant="secondary">{account.paystack_recipient_code.startsWith("TEST:") ? "Test only" : "Verified"}</Badge>
-                  </div>
-                ))}
-                {showBankSetup && <>
-                <p className="text-xs text-muted-foreground">The verified bank account holder name must match your ROCKCBT signup name: <span className="font-semibold text-foreground">{user?.user_metadata?.full_name || "your registered full name"}</span>.</p>
-                {testModeEnabled && <div className="space-y-2 rounded-xl border border-amber-500/40 bg-amber-500/5 p-3">
-                  <p className="text-sm font-semibold">Paystack test mode</p>
-                  <p className="text-xs text-muted-foreground">Add a clearly marked test recipient to check the bank-setup screen without using your real account. No payout can be made to this test recipient.</p>
-                  <Button type="button" variant="outline" className="w-full" disabled={bankBusy} onClick={() => void saveTestBank()}>
-                    {bankBusy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Add Paystack test bank account
-                  </Button>
-                </div>}
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="space-y-1.5"><Label htmlFor="referral-bank">Bank</Label>
-                    <select id="referral-bank" value={bankCode} onChange={(event) => { const selected = banks.find((item) => item.code === event.target.value); setBankCode(event.target.value); setBankName(selected?.name || ""); setVerifiedAccountName(""); }} className="h-11 w-full rounded-md border border-input bg-background px-3 text-sm">
-                      <option value="">Select your bank</option>{banks.map((bank) => <option key={bank.code} value={bank.code}>{bank.name}</option>)}
-                    </select>
-                  </div>
-                  <div className="space-y-1.5"><Label htmlFor="referral-account-number">10-digit account number</Label><Input id="referral-account-number" inputMode="numeric" maxLength={10} value={accountNumber} onChange={(event) => { setAccountNumber(event.target.value.replace(/\D/g, "").slice(0, 10)); setVerifiedAccountName(""); }} placeholder="Enter account number" /></div>
-                </div>
-                <p className="text-xs text-muted-foreground">Choose a bank from the list. Paystack must verify the account before it can be saved; test-mode verification limits cannot be bypassed by entering a bank code manually.</p>
-                {verifiedAccountName && <div className="rounded-xl border border-primary/30 bg-primary/5 p-3"><p className="text-xs text-muted-foreground">Paystack verified account name</p><p className="font-semibold">{verifiedAccountName}</p></div>}
-                {!verifiedAccountName ? <Button variant="outline" className="w-full" disabled={bankBusy || !banks.length} onClick={() => void verifyBank()}>{bankBusy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Verify account</Button> :
-                  <Button className="w-full" disabled={bankBusy} onClick={() => void saveBank()}>{bankBusy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Confirm and save bank account</Button>}
-                </>}
-                {!showBankSetup && <Button variant="outline" className="w-full" onClick={() => setShowBankSetup(true)}>{bankAccounts.length ? "Add another bank account" : "Add bank account"}</Button>}
-              </CardContent>
-            </Card>
-
+            {!withdrawalConfirmation && latestOpenWithdrawal && <Card className="referral-state rounded-2xl border-primary/20 bg-primary/[0.03]"><CardContent className="space-y-2 p-4"><div className="flex items-center gap-2"><CheckCircle2 className="h-5 w-5 text-primary" /><h2 className="font-bold">Withdrawal request received</h2></div><p className="text-sm text-muted-foreground">Your request for <span className="font-semibold text-foreground">{money(latestOpenWithdrawal.amount)}</span> has been submitted.</p><p className="text-xs text-muted-foreground">{latestWithdrawalBank?.account_name || "Your saved account"} · {latestWithdrawalBank?.bank_name || "Bank transfer"} · {latestWithdrawalBank?.account_number_masked || ""}</p><p className="text-xs text-muted-foreground">{latestOpenWithdrawal.status === "otp" ? "Your request is awaiting secure platform authorisation. You do not need to enter the Paystack code. Once approved, Paystack will process the transfer." : "Your payout is being processed. The money will be delivered to the bank account above after Paystack confirms the transfer."}</p></CardContent></Card>}
             <Card className="referral-withdraw rounded-2xl shadow-sm">
               <CardContent className="space-y-2.5 p-3 sm:p-4">
                 <div className="flex items-center gap-2"><ArrowDownToLine className="h-5 w-5 text-primary" /><div><h2 className="font-bold">Withdraw referral earnings</h2><p className="text-xs text-muted-foreground">Minimum withdrawal is ₦1,000.</p></div></div>
@@ -479,7 +488,7 @@ const Referral = () => {
                     <div className="space-y-1.5"><Label htmlFor="withdraw-amount">Amount (₦)</Label><Input id="withdraw-amount" type="number" min="1000" step="1" value={withdrawAmount} onChange={(event) => setWithdrawAmount(event.target.value)} aria-invalid={Boolean(withdrawalAmountError)} />
                       {withdrawAmount.trim() !== "" && withdrawalAmountError && <p className="text-xs text-destructive">{withdrawalAmountError}</p>}</div>
                     <div className="space-y-1.5"><Label htmlFor="withdraw-bank">Send to</Label>
-                      <select id="withdraw-bank" value={withdrawBankId} onChange={(event) => setWithdrawBankId(event.target.value)} className="h-11 w-full rounded-md border border-input bg-background px-3 text-sm">
+                      <select id="withdraw-bank" value={withdrawBankId} onChange={(event) => setWithdrawBankId(event.target.value)} className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm">
                         <option value="">Select saved account</option>{bankAccounts.map((account) => <option key={account.id} value={account.id}>{account.bank_name} · {account.account_number_masked}</option>)}
                       </select>
                     </div>
@@ -509,29 +518,14 @@ const Referral = () => {
               </CardContent>
             </Card>
 
-            <Card id="rewards-history" className="referral-rewards rounded-2xl shadow-sm">
-              <CardContent className="space-y-2 p-3 sm:p-4">
-                <div className="flex items-center justify-between"><h2 className="text-sm font-bold">Referral earnings history</h2><Badge variant="secondary">₦500 each</Badge></div>
-                <div className="referral-history-list space-y-2 pr-1">
-                  {rewards.length === 0 ? <p className="py-3 text-center text-sm text-muted-foreground">Your successful referrals and rewards will appear here.</p> : rewards.map((reward) => (
-                    <div key={reward.id} className="flex flex-col gap-2 border-b pb-2 last:border-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between">
-                      <div className="min-w-0"><p className="text-sm font-semibold">Referral reward</p><p className="text-xs text-muted-foreground">{new Date(reward.reversed_at || reward.available_at || reward.created_at).toLocaleString("en-NG", { dateStyle: "medium", timeStyle: "short" })}</p><Badge className="mt-1" variant={reward.status === "available" ? "default" : reward.status === "reversed" ? "destructive" : "secondary"}>{reward.status}</Badge></div>
-                      <div className="flex items-center justify-between gap-2 sm:justify-end"><p className="text-sm font-bold">+{money(reward.amount)}</p><Button size="sm" variant="outline" className="h-11 rounded-xl text-xs" onClick={() => void shareReceipt({ type: "Referral earnings", amount: reward.amount, status: reward.status, date: reward.reversed_at || reward.available_at || reward.created_at, reference: reward.id, description: "ROCKCBT referral reward" })}><Share2 className="mr-1 h-3 w-3" />Share receipt</Button></div>
-                    </div>
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
-
             <Card id="withdrawal-history" className="referral-withdrawals rounded-2xl shadow-sm">
-              <CardContent className="space-y-2 p-3 sm:p-4">
+              <CardContent className="space-y-3 p-4">
                 <div><h2 className="font-bold">Withdrawal history</h2><p className="text-xs text-muted-foreground">Every withdrawal request and its latest status.</p></div>
-                <div className="referral-withdrawal-history-list space-y-3 pr-1">
-                  {withdrawals.length === 0 ? <p className="py-3 text-center text-sm text-muted-foreground">You have not made a withdrawal yet.</p> : withdrawals.map((item) => (
+                {withdrawals.length === 0 ? <p className="py-3 text-center text-sm text-muted-foreground">You have not made a withdrawal yet.</p> : withdrawals.map((item) => (
                   <div key={item.id} className="flex flex-col gap-3 border-b pb-3 last:border-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between">
-                    <div className="min-w-0"><p className="text-sm font-semibold">{money(item.amount)}</p><p className="text-xs text-muted-foreground">{new Date(item.completed_at || item.requested_at).toLocaleString("en-NG", { dateStyle: "medium", timeStyle: "short" })}</p><Badge className="mt-1" variant={item.status === "success" ? "default" : item.status === "failed" || item.status === "reversed" ? "destructive" : "secondary"}>{withdrawalStatusLabel(item.status)}</Badge></div>
-                    <div className="flex w-full gap-2 self-stretch sm:w-auto sm:self-auto">
-                      <Button size="sm" variant="outline" className="h-11 flex-1 whitespace-nowrap rounded-xl sm:flex-none" onClick={() => {
+                    <div className="min-w-0"><p className="text-sm font-semibold">{money(item.amount)}</p><p className="text-[11px] text-muted-foreground">{new Date(item.completed_at || item.requested_at).toLocaleString("en-NG", { dateStyle: "medium", timeStyle: "short" })}</p><Badge className="mt-1" variant={item.status === "success" ? "default" : item.status === "failed" || item.status === "reversed" ? "destructive" : "secondary"}>{withdrawalStatusLabel(item.status)}</Badge></div>
+                    <div className="flex flex-wrap gap-2 self-start sm:self-auto">
+                      <Button size="sm" variant="outline" className="h-9 rounded-xl" onClick={() => {
                         const account = bankAccounts.find((entry) => entry.id === item.bank_account_id);
                         setWithdrawalConfirmation({
                           amount: item.amount,
@@ -544,16 +538,16 @@ const Referral = () => {
                           createdAt: item.completed_at || item.requested_at,
                         });
                       }}><FileText className="mr-1.5 h-3.5 w-3.5" />View receipt</Button>
-                      <Button size="sm" variant="outline" className="h-11 flex-1 whitespace-nowrap rounded-xl sm:flex-none" onClick={() => void shareReceipt({ type: "Referral withdrawal", amount: item.amount, status: item.status, date: item.completed_at || item.requested_at, reference: item.reference || item.id, description: "ROCKCBT referral wallet payout" })}><Share2 className="mr-1.5 h-3.5 w-3.5" />Share receipt</Button>
+                      <Button size="sm" variant="outline" className="h-9 rounded-xl" onClick={() => void shareReceipt({ type: "Referral withdrawal", amount: item.amount, status: item.status, date: item.completed_at || item.requested_at, reference: item.reference || item.id, description: "ROCKCBT referral wallet payout" })}><Share2 className="mr-1.5 h-3.5 w-3.5" />Share receipt</Button>
                     </div>
                   </div>
                 ))}
-                </div>
               </CardContent>
             </Card>
+              </div>
           </>
         )}
-          <div className="referral-footer flex flex-wrap items-center justify-center gap-3 pb-2 text-center text-xs leading-relaxed">
+          <div className="referral-footer flex flex-wrap items-center justify-center gap-2 pb-1 text-center text-[10px]">
             <Link to="/notifications" className="font-semibold text-primary hover:underline">View complete account history</Link>
             <span className="text-muted-foreground">Rewards are credited after a successful subscription · Minimum withdrawal: ₦1,000</span>
           </div>
