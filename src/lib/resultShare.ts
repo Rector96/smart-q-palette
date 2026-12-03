@@ -1,4 +1,5 @@
 import { getFirstName } from "@/lib/referral";
+import logoImg from "@/assets/logo.png";
 
 export type ShareApp = "whatsapp" | "instagram" | "tiktok" | "share";
 
@@ -33,9 +34,9 @@ export function buildResultShareUrl(
   return url.toString();
 }
 
-export function drawResultShareCard(canvas: HTMLCanvasElement, data: ResultShareCardData): void {
+export async function drawResultShareCard(canvas: HTMLCanvasElement, data: ResultShareCardData): Promise<void> {
   if (data.layout === "landscape") {
-    drawLandscapeResultShareCard(canvas, data);
+    await drawLandscapeResultShareCard(canvas, data);
     return;
   }
 
@@ -64,9 +65,10 @@ export function drawResultShareCard(canvas: HTMLCanvasElement, data: ResultShare
   context.fill();
   context.globalAlpha = 1;
 
+  await drawBrandLogo(context, 84, 82, 54);
   context.fillStyle = "#ffffff";
   context.font = "700 62px system-ui, -apple-system, Segoe UI, sans-serif";
-  context.fillText("RockCBT", 84, 150);
+  context.fillText("RockCBT", 150, 150);
   context.fillStyle = "rgba(255,255,255,.76)";
   context.font = "700 27px system-ui, -apple-system, Segoe UI, sans-serif";
   context.fillText("QUIZ CHALLENGE", 86, 220);
@@ -147,7 +149,7 @@ export function drawResultShareCard(canvas: HTMLCanvasElement, data: ResultShare
   context.fillText("Share your score. Challenge your friends.", 88, 1840);
 }
 
-function drawLandscapeResultShareCard(canvas: HTMLCanvasElement, data: ResultShareCardData): void {
+async function drawLandscapeResultShareCard(canvas: HTMLCanvasElement, data: ResultShareCardData): Promise<void> {
   const width = 1200;
   const height = 675;
   canvas.width = width;
@@ -173,9 +175,10 @@ function drawLandscapeResultShareCard(canvas: HTMLCanvasElement, data: ResultSha
   context.fill();
   context.globalAlpha = 1;
 
+  await drawBrandLogo(context, 60, 35, 48);
   context.fillStyle = "#ffffff";
   context.font = "700 46px system-ui, -apple-system, Segoe UI, sans-serif";
-  context.fillText("RockCBT", 60, 92);
+  context.fillText("RockCBT", 118, 92);
 
   const fullDisplayName = data.displayName || getFirstName(data.firstName);
   const cardDisplayName = fullDisplayName.length > 30 ? `${fullDisplayName.slice(0, 27)}…` : fullDisplayName;
@@ -226,7 +229,7 @@ function drawLandscapeResultShareCard(canvas: HTMLCanvasElement, data: ResultSha
   context.textAlign = "start";
 }
 
-export function drawReferralShareCard(canvas: HTMLCanvasElement, referralCode: string, siteHost: string): void {
+export async function drawReferralShareCard(canvas: HTMLCanvasElement, referralCode: string, siteHost: string): Promise<void> {
   const width = 1200; const height = 675; canvas.width = width; canvas.height = height;
   const context = canvas.getContext('2d');
   if (!context) throw new Error('This browser cannot create a share card image.');
@@ -234,7 +237,8 @@ export function drawReferralShareCard(canvas: HTMLCanvasElement, referralCode: s
   background.addColorStop(0, '#102f82'); background.addColorStop(0.58, '#1754cf'); background.addColorStop(1, '#2877e8');
   context.fillStyle = background; context.fillRect(0, 0, width, height);
   context.globalAlpha = 0.11; context.fillStyle = '#ffffff'; context.beginPath(); context.arc(1080, 80, 220, 0, Math.PI * 2); context.fill(); context.beginPath(); context.arc(80, 650, 180, 0, Math.PI * 2); context.fill(); context.globalAlpha = 1;
-  context.fillStyle = '#ffffff'; context.font = '800 48px system-ui, -apple-system, Segoe UI, sans-serif'; context.fillText('ROCKCBT', 64, 92);
+  await drawBrandLogo(context, 64, 34, 50);
+  context.fillStyle = '#ffffff'; context.font = '800 48px system-ui, -apple-system, Segoe UI, sans-serif'; context.fillText('ROCKCBT', 124, 92);
   context.fillStyle = 'rgba(255,255,255,.78)'; context.font = '700 25px system-ui, -apple-system, Segoe UI, sans-serif'; context.fillText('REFER  •  PRACTISE  •  EARN', 68, 142);
   context.font = '800 86px system-ui, -apple-system, Segoe UI, sans-serif'; context.fillStyle = '#ffffff'; context.fillText('Invite friends. Earn', 64, 280);
   context.fillStyle = '#8ef0c2'; context.font = '900 142px system-ui, -apple-system, Segoe UI, sans-serif'; context.fillText('₦500', 60, 438);
@@ -243,6 +247,21 @@ export function drawReferralShareCard(canvas: HTMLCanvasElement, referralCode: s
   context.fillStyle = '#18345f'; context.font = '700 29px system-ui, -apple-system, Segoe UI, sans-serif'; context.textAlign = 'center';
   const codeLine = referralCode ? ('My referral code: ' + referralCode + '  •  ' + siteHost) : siteHost; context.fillText(codeLine, width / 2, 596); context.textAlign = 'start';
 }
+async function drawBrandLogo(context: CanvasRenderingContext2D, x: number, y: number, size: number): Promise<void> {
+  const image = new Image();
+  image.src = logoImg;
+  try {
+    if (typeof image.decode === "function") await image.decode();
+    else await new Promise<void>((resolve, reject) => {
+      image.onload = () => resolve();
+      image.onerror = () => reject(new Error("Logo could not be loaded."));
+    });
+    context.drawImage(image, x, y, size, size);
+  } catch {
+    // Keep the share card usable if the logo asset cannot be decoded.
+  }
+}
+
 function roundedRect(
   context: CanvasRenderingContext2D,
   x: number,
