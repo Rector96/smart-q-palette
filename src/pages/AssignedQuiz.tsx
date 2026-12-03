@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { SUBJECTS } from "@/lib/subjects";
@@ -13,6 +13,7 @@ import { ArrowLeft, BookOpenCheck, CalendarClock, Check, Copy, Loader2, Share2, 
 import { useToast } from "@/hooks/use-toast";
 
 type ExamBoard = "JAMB" | "WAEC" | "NECO";
+type QuizClass = { id: string; name: string; description?: string | null; invite_code: string; joined_at?: string };
 
 const localDateTime = (date: Date) => {
   const offset = date.getTimezoneOffset() * 60000;
@@ -32,7 +33,69 @@ const AssignedQuiz = () => {
   const [capacity, setCapacity] = useState("100");
   const [creating, setCreating] = useState(false);
   const [created, setCreated] = useState<{ code: string; deadline: string; count: number } | null>(null);
+  const [ownedClasses, setOwnedClasses] = useState<QuizClass[]>([]);
+  const [joinedClasses, setJoinedClasses] = useState<QuizClass[]>([]);
+  const [selectedClass, setSelectedClass] = useState("open");
+  const [className, setClassName] = useState("");
+  const [joinCode, setJoinCode] = useState("");
+  const [classBusy, setClassBusy] = useState(false);
+
+  const loadClasses = async () => {
+    const { data, error } = await supabase.functions.invoke("assigned-quiz", { body: { action: "class_list" } });
+    if (error) throw error;
+    if (data?.error) throw new Error(data.error);
+    setOwnedClasses(data.owned_classes ?? []);
+    setJoinedClasses(data.joined_classes ?? []);
+  };
+
+  useEffect(() => {
+    loadClasses().catch(error => toast({
+      title: "Could not load classes",
+      description: error instanceof Error ? error.message : "Please try again.",
+      variant: "destructive",
+    }));
+  }, []);
   const years = useMemo(() => Array.from({ length: new Date().getFullYear() - 1999 + 1 }, (_, i) => String(new Date().getFullYear() - i)), []);
+
+
+  const createClass = async () => {
+    if (!className.trim()) return;
+    setClassBusy(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("assigned-quiz", {
+        body: { action: "class_create", name: className.trim() },
+      });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+      setClassName("");
+      await loadClasses();
+      if (data?.class?.id) setSelectedClass(data.class.id);
+      toast({ title: "Class created", description: `Invite code: ${data.class.invite_code}` });
+    } catch (error) {
+      toast({ title: "Could not create class", description: error instanceof Error ? error.message : "Please try again.", variant: "destructive" });
+    } finally {
+      setClassBusy(false);
+    }
+  };
+
+  const joinClass = async () => {
+    if (!joinCode.trim()) return;
+    setClassBusy(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("assigned-quiz", {
+        body: { action: "class_join", invite_code: joinCode.trim() },
+      });
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+      setJoinCode("");
+      await loadClasses();
+      toast({ title: "You joined the class", description: data?.joined?.name });
+    } catch (error) {
+      toast({ title: "Could not join class", description: error instanceof Error ? error.message : "Please check the code.", variant: "destructive" });
+    } finally {
+      setClassBusy(false);
+    }
+  };
 
   const createAssignment = async () => {
     const count = Number(questionCount);
@@ -61,7 +124,8 @@ const AssignedQuiz = () => {
           duration_seconds: duration * 60,
           assignment_deadline: deadlineDate.toISOString(),
           max_participants: maxParticipants,
-          allow_late_join: true,
+          allow_late_join: selectedClass === "open",
+          class_id: selectedClass === "open" ? null : selectedClass,
           quiz_type: "examination",
           examination: board,
           exam_year: Number(year),
@@ -117,7 +181,43 @@ const AssignedQuiz = () => {
           <p className="max-w-xl text-sm text-muted-foreground">Set an exam students can take independently before your deadline. Each student gets their own timed attempt.</p>
         </div>
 
-        {created ? (
+
+        <Card className="rounded-2xl">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2"><Users className="h-5 w-5 text-primary" /> Classes</CardTitle>
+            <CardDescription>Create a class, share its invitation code, or join a teacher's class.</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
+              <Input value={className} onChange={e => setClassName(e.target.value)} maxLength={100} placeholder="New class name" className="h-11" />
+              <Button variant="outline" onClick={createClass} disabled={classBusy || !className.trim()}>{classBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : "Create class"}</Button>
+            </div>
+            <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
+              <Input value={joinCode} onChange={e => setJoinCode(e.target.value.toUpperCase().slice(0, 8))} maxLength={8} placeholder="Enter 8-character class code" className="h-11 uppercase" />
+              <Button variant="outline" onClick={joinClass} disabled={classBusy || joinCode.trim().length !== 8}>Join class</Button>
+            </div>
+            {ownedClasses.length > 0 && (
+              <div className="space-y-2">
+                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Classes you manage</p>
+                {ownedClasses.map(item => (
+                  <div key={item.id} className="flex items-center justify-between gap-3 rounded-xl border p-3">
+                    <div className="min-w-0"><p className="font-semibold">{item.name}</p><p className="text-xs text-muted-foreground">Invite code: <span className="font-mono font-bold">{item.invite_code}</span></p></div>
+                    <Button size="sm" variant="ghost" onClick={() => {
+                      void navigator.clipboard.writeText(item.invite_code).then(() => toast({ title: "Class code copied" })).catch(() => toast({ title: "Copy failed", variant: "destructive" }));
+                    }}>Copy code</Button>
+                  </div>
+                ))}
+              </div>
+            )}
+            {joinedClasses.length > 0 && (
+              <div className="space-y-2">
+                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Classes you joined</p>
+                {joinedClasses.map(item => <div key={item.id} className="rounded-xl border p-3 text-sm font-medium">{item.name}</div>)}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+\n        {created ? (
           <Card className="overflow-hidden rounded-2xl border-primary/30">
             <CardHeader>
               <div className="mb-2 flex h-11 w-11 items-center justify-center rounded-full bg-primary/10 text-primary"><Check className="h-6 w-6" /></div>
@@ -196,7 +296,17 @@ const AssignedQuiz = () => {
                 <Input id="assignment-deadline" type="datetime-local" min={localDateTime(new Date())} value={deadline} onChange={e => setDeadline(e.target.value)} className="h-11" />
                 <p className="text-xs text-muted-foreground">Students can start any time before this deadline. Their individual timer begins when they start.</p>
               </div>
-              <Alert><AlertDescription className="flex gap-2"><Users className="mt-0.5 h-4 w-4 shrink-0" /> Anyone with the link can join this assignment until its deadline. Class-restricted assignments are coming later.</AlertDescription></Alert>
+              <div className="space-y-2">
+                <Label>Who can take this assignment?</Label>
+                <Select value={selectedClass} onValueChange={setSelectedClass}>
+                  <SelectTrigger className="h-11"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="open">Anyone with the assignment link</SelectItem>
+                    {ownedClasses.map(item => <SelectItem key={item.id} value={item.id}>{item.name} (my class)</SelectItem>)}
+                  </SelectContent>
+                </Select>
+                <p className="text-xs text-muted-foreground">{selectedClass === "open" ? "Students with the link can join before the deadline." : "Only students enrolled in the selected class can start this exam."}</p>
+              </div>
               <Button className="h-12 w-full" onClick={createAssignment} disabled={creating}>
                 {creating ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Creating assignment...</> : <><CalendarClock className="mr-2 h-4 w-4" /> Create assignment</>}
               </Button>
