@@ -202,7 +202,7 @@ const Index = () => {
                     <f.icon className="h-5 w-5 text-primary" />
                   </div>
                   <h3 className="text-sm font-semibold mb-1">{f.title}</h3>
-                  <p className="text-xs text-muted-foreground leading-relaxed">{f.desc}</p>
+                  <p className="text-sm text-muted-foreground leading-relaxed">{f.desc}</p>
                 </CardContent>
               </Card>
             </motion.div>
@@ -260,7 +260,7 @@ const Index = () => {
                   </div>
                   <ul className="space-y-2 mb-6">
                     {["3 free exam sessions", "All subjects available", "Basic progress view", "AI Tutor preview"].map((f) => (
-                      <li key={f} className="flex items-center gap-2 text-xs">
+                      <li key={f} className="flex items-center gap-2 text-sm">
                         <CheckCircle2 className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
                         {f}
                       </li>
@@ -362,7 +362,7 @@ const Index = () => {
               <motion.div key={s.step} initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: i * 0.1 }} className="text-center">
                 <div className="text-3xl font-bold text-primary/20 mb-2">{s.step}</div>
                 <h3 className="text-sm font-semibold mb-1">{s.title}</h3>
-                <p className="text-xs text-muted-foreground">{s.desc}</p>
+                <p className="text-sm text-muted-foreground">{s.desc}</p>
               </motion.div>
             ))}
           </div>
@@ -386,7 +386,7 @@ const Index = () => {
                         <Star key={j} className="h-3 w-3 text-warning fill-warning" />
                       ))}
                     </div>
-                    <p className="text-xs text-muted-foreground leading-relaxed mb-4">"{t.text}"</p>
+                    <p className="text-sm text-muted-foreground leading-relaxed mb-4">"{t.text}"</p>
                     <div className="flex items-center justify-between">
                       <div>
                         <p className="text-xs font-semibold">{t.name}</p>
@@ -415,7 +415,7 @@ const Index = () => {
             {quickFaqs.map((faq, i) => (
               <AccordionItem key={i} value={`faq-${i}`} className="border border-border/50 rounded-lg px-4">
                 <AccordionTrigger className="text-sm font-medium hover:no-underline">{faq.q}</AccordionTrigger>
-                <AccordionContent className="text-xs text-muted-foreground leading-relaxed">{faq.a}</AccordionContent>
+                <AccordionContent className="text-sm text-muted-foreground leading-relaxed">{faq.a}</AccordionContent>
               </AccordionItem>
             ))}
           </Accordion>
