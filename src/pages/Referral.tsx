@@ -524,7 +524,7 @@ const Referral = () => {
             </Card>
 
             <Card id="withdrawal-history" className="referral-withdrawals rounded-2xl shadow-sm">
-              <CardContent className="space-y-3 p-4">
+              <CardContent className="space-y-2 p-3 sm:p-4">
                 <div><h2 className="font-bold">Withdrawal history</h2><p className="text-xs text-muted-foreground">Every withdrawal request and its latest status.</p></div>
                 <div className="referral-withdrawal-history-list space-y-3 pr-1">
                   {withdrawals.length === 0 ? <p className="py-3 text-center text-sm text-muted-foreground">You have not made a withdrawal yet.</p> : withdrawals.map((item) => (
