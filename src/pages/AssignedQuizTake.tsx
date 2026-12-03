@@ -49,6 +49,7 @@ const AssignedQuizTake = () => {
   const [attempt, setAttempt] = useState<AssignmentAttempt | null>(null);
   const [answers, setAnswers] = useState<Record<number, string>>({});
   const [questionIndex, setQuestionIndex] = useState(0);
+  const [positionSaving, setPositionSaving] = useState(false);
   const [loading, setLoading] = useState(true);
   const [starting, setStarting] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -73,6 +74,7 @@ const AssignedQuizTake = () => {
     if (data?.error) throw new Error(data.error);
     setRoom(data.room as AssignmentRoom);
     setAttempt(data.attempt as AssignmentAttempt | null);
+    setQuestionIndex(Math.max(0, Math.min(Number(data.attempt?.current_question_index ?? 0), Math.max(0, (data.room?.num_questions ?? 1) - 1))));
     const restored: Record<number, string> = {};
     for (const answer of data.answers ?? []) {
       if (answer.selected_option) restored[answer.question_index] = answer.selected_option;
@@ -197,6 +199,23 @@ const AssignedQuizTake = () => {
     }
   };
 
+  const goToQuestion = async (nextIndex: number) => {
+    if (!attempt || !room || positionSaving || saving || nextIndex < 0 || nextIndex >= room.questions.length) return;
+    setPositionSaving(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("assigned-quiz", {
+        body: { action: "position", attempt_id: attempt.id, question_index: nextIndex },
+      });
+      if (error) throw new Error(error.message);
+      if (data?.error) throw new Error(data.error);
+      setQuestionIndex(nextIndex);
+    } catch (error) {
+      toast({ title: "Could not save question position", description: error instanceof Error ? error.message : "Please try again.", variant: "destructive" });
+    } finally {
+      setPositionSaving(false);
+    }
+  };
+
   const question = room?.questions?.[questionIndex];
   const options = question ? [
     ["A", question.option_a], ["B", question.option_b], ["C", question.option_c],
@@ -235,7 +254,7 @@ const AssignedQuizTake = () => {
           <Card className="rounded-2xl">
             <CardHeader><CardTitle>Ready when you are</CardTitle><CardDescription>Your timer starts only after you press Start exam.</CardDescription></CardHeader>
             <CardContent className="space-y-4">
-              <Alert><AlertDescription>You have {Math.floor(room.duration_seconds / 60)} minutes for this attempt. You can start only once; refreshing the page will resume your existing timer.</AlertDescription></Alert>
+              <Alert><AlertDescription>You have {Math.floor(room.duration_seconds / 60)} minutes for this attempt. You can start only once. If you refresh, your timer, saved answers, and current question will be restored.</AlertDescription></Alert>
               <Button className="h-12 w-full" onClick={start} disabled={starting}>
                 {starting ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Starting...</> : "Start exam"}
               </Button>
@@ -267,9 +286,9 @@ const AssignedQuizTake = () => {
               </Card>
             )}
             <div className="grid grid-cols-2 gap-3">
-              <Button variant="outline" className="h-11" disabled={questionIndex === 0 || saving} onClick={() => setQuestionIndex(i => Math.max(0, i - 1))}>Previous</Button>
+              <Button variant="outline" className="h-11" disabled={questionIndex === 0 || saving || positionSaving} onClick={() => void goToQuestion(questionIndex - 1)}>Previous</Button>
               {questionIndex < room.questions.length - 1 ? (
-                <Button className="h-11" disabled={saving} onClick={() => setQuestionIndex(i => Math.min(room.questions.length - 1, i + 1))}>Next question</Button>
+                <Button className="h-11" disabled={saving || positionSaving} onClick={() => void goToQuestion(questionIndex + 1)}>Next question</Button>
               ) : (
                 <Button className="h-11" disabled={saving || finalizing} onClick={() => void finalize()}>{finalizing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />} Submit exam</Button>
               )}
