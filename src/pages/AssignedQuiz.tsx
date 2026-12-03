@@ -209,6 +209,10 @@ const AssignedQuiz = () => {
       toast({ title: "Add an assignment title and choose a subject.", variant: "destructive" });
       return;
     }
+    if (previewQuestions.length !== count) {
+      toast({ title: "Preview the complete question set before creating the assignment.", variant: "destructive" });
+      return;
+    }
     if (!Number.isInteger(count) || count < 1 || count > 100 ||
         !Number.isInteger(duration) || duration < 1 || duration > 1440 ||
         !Number.isInteger(maxParticipants) || maxParticipants < 2 || maxParticipants > 1000 ||
@@ -233,6 +237,8 @@ const AssignedQuiz = () => {
           quiz_type: "examination",
           examination: board,
           exam_year: Number(year),
+          question_source: questionSource,
+          questions: previewQuestions,
         },
       });
       if (error) {
