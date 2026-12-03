@@ -169,7 +169,7 @@ const Notifications = () => {
       <main className="mx-auto max-w-5xl space-y-4 px-3 py-5 pb-8 sm:px-5 lg:px-8 lg:py-8">
         <div className="flex items-center gap-3">
           <Button variant="ghost" size="icon" onClick={() => window.history.back()} aria-label="Go back"><ArrowLeft className="h-5 w-5" /></Button>
-          <div className="min-w-0 flex-1"><h1 className="text-xl font-bold">ROCKCBT activity</h1><p className="text-xs text-muted-foreground">Your payments, referral earnings and withdrawals in one place.</p><p className={`mt-1 text-[11px] font-medium ${realtimeConnected ? "text-emerald-600" : "text-muted-foreground"}`}>{realtimeConnected ? "● Live updates connected" : "○ Connecting to live updates…"}</p></div>
+          <div className="min-w-0 flex-1"><h1 className="text-xl font-bold">ROCKCBT activity</h1><p className="text-xs text-muted-foreground">Your payments, referral earnings and withdrawals in one place.</p><p className={`mt-1 text-xs font-medium ${realtimeConnected ? "text-emerald-600" : "text-muted-foreground"}`}>{realtimeConnected ? "● Live updates connected" : "○ Connecting to live updates…"}</p></div>
           <Button variant="outline" size="sm" onClick={() => void load()} disabled={loading}><RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />Refresh</Button>
         </div>
         <Card className="rounded-2xl"><CardContent className="flex flex-wrap items-center justify-between gap-3 p-4">
@@ -203,8 +203,8 @@ const Notifications = () => {
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <Link to={item.href} onClick={() => markRead(item.id)} className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline">Open {item.kind === "payment" ? "account" : "referral"} page <ExternalLink className="h-3.5 w-3.5" /></Link>
                     <Button variant="outline" size="sm" className="h-9 rounded-xl" onClick={() => void shareReceipt(item)}><Share2 className="mr-1.5 h-3.5 w-3.5" />Share receipt</Button>
-                    {!isUnread && <span className="text-[11px] text-muted-foreground">Read</span>}
-                    {isUnread && <Button variant="ghost" size="sm" className="h-8 text-xs" onClick={() => markRead(item.id)}>Mark as read</Button>}
+                    {!isUnread && <span className="text-xs text-muted-foreground">Read</span>}
+                    {isUnread && <Button variant="ghost" size="sm" className="h-9 text-sm" onClick={() => markRead(item.id)}>Mark as read</Button>}
                   </div>
                 </CardContent>
               </Card>;
