@@ -133,14 +133,24 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === "teacher_assignments") {
-      const { data: rooms, error: roomsError } = await admin.from("quiz_rooms")
-        .select("id,title,subject,room_code,num_questions,duration_seconds,assignment_deadline,status,created_at,class_id")
-        .eq("host_id", user.id)
-        .eq("session_mode", "assigned")
-        .order("created_at", { ascending: false })
-        .limit(100);
-      if (roomsError) throw roomsError;
-      const roomIds = (rooms ?? []).map(room => room.id);
+      const rooms: Array<{
+        id: string; title: string | null; subject: string; room_code: string;
+        num_questions: number; duration_seconds: number; assignment_deadline: string;
+        status: string; created_at: string; class_id: string | null;
+      }> = [];
+      for (let offset = 0; ; offset += 1000) {
+        const { data: page, error } = await admin.from("quiz_rooms")
+          .select("id,title,subject,room_code,num_questions,duration_seconds,assignment_deadline,status,created_at,class_id")
+          .eq("host_id", user.id)
+          .eq("session_mode", "assigned")
+          .order("created_at", { ascending: false })
+          .order("id", { ascending: true })
+          .range(offset, offset + 999);
+        if (error) throw error;
+        rooms.push(...(page ?? []));
+        if (!page || page.length < 1000) break;
+      }
+      const roomIds = rooms.map(room => room.id);
       if (roomIds.length === 0) return respond({ assignments: [] });
 
       // PostgREST may cap a response at 1,000 rows. Page both datasets so
@@ -184,7 +194,7 @@ Deno.serve(async (req: Request) => {
         `${person.room_id}:${person.user_id}`,
         person.display_name,
       ]));
-      const assignments = (rooms ?? []).map(room => {
+      const assignments = rooms.map(room => {
         const roomAttempts = attemptRows.filter(attempt => attempt.room_id === room.id);
         return {
           ...room,
