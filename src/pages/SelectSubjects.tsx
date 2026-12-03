@@ -44,7 +44,8 @@ const SelectSubjects = () => {
   const [customMinutes, setCustomMinutes] = useState("60");
   const [questionCounts, setQuestionCounts] = useState<Record<string, string>>({});
   const [adaptivePractice, setAdaptivePractice] = useState(false);
-  const bottomRef = useRef<HTMLDivElement>(null);
+  const subjectSectionRef = useRef<HTMLDivElement>(null);
+  const questionSectionRef = useRef<HTMLDivElement>(null);
 
   const isMock = mode === "mock";
   const maxSubjects = isMock ? 4 : 1;
@@ -140,7 +141,9 @@ const SelectSubjects = () => {
 
   useEffect(() => {
     if (selected.length > 0) {
-      const timer = window.setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" }), 150);
+      const timer = window.setTimeout(() => {
+        questionSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 180);
       return () => window.clearTimeout(timer);
     }
   }, [selected]);
@@ -154,6 +157,9 @@ const SelectSubjects = () => {
   const handleYearChange = (value: string) => {
     setSelectedYear(value);
     setSelected([]);
+    window.setTimeout(() => {
+      subjectSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 180);
   };
 
   const handleStart = () => {
@@ -287,7 +293,7 @@ const SelectSubjects = () => {
             )}
 
             {examination && selectedYear && (
-              <div>
+              <div ref={subjectSectionRef} className="scroll-mt-24">
                 <div className="flex items-center justify-between mb-3">
                   <div>
                     <h2 className="text-sm font-bold">Select {isMock ? "4 Subjects" : "Subjects"}</h2>
@@ -357,7 +363,7 @@ const SelectSubjects = () => {
               </Card>
             )}
 
-            <Card className="border-border/50 shadow-sm">
+            <Card ref={questionSectionRef} className="scroll-mt-24 border-border/50 shadow-sm">
               <CardContent className="p-4 space-y-4">
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex items-center gap-2"><Hash className="h-4 w-4 text-primary" /><Label className="text-sm font-semibold">{isMock ? "Questions per Subject" : "Number of Questions"}</Label></div>
@@ -398,13 +404,13 @@ const SelectSubjects = () => {
             )}
 
             <div className="flex justify-center">
-              <Button onClick={handleStart} disabled={!examination || !selectedYear || selected.length === 0 || (isMock && selected.length !== 4) || selected.some((subject) => !Number.isInteger(Number(questionCounts[subject])) || Number(questionCounts[subject]) < 1 || Number(questionCounts[subject]) > maxQuestionsPerSubject) || ((mode === "cbt" || mode === "mock") && (!Number.isInteger(Number(customMinutes)) || Number(customMinutes) < 1 || Number(customMinutes) > 1440))} className="h-10 px-8 text-sm shadow-md">
+              <Button onClick={handleStart} disabled={!examination || !selectedYear || selected.length === 0 || (isMock && selected.length !== 4) || selected.some((subject) => !Number.isInteger(Number(questionCounts[subject])) || Number(questionCounts[subject]) < 1 || Number(questionCounts[subject]) > maxQuestionsPerSubject) || ((mode === "cbt" || mode === "mock") && (!Number.isInteger(Number(customMinutes)) || Number(customMinutes) < 1 || Number(customMinutes) > 1440))} className="min-h-12 w-full px-6 text-sm font-semibold shadow-md transition-transform active:scale-[0.99] sm:w-auto sm:min-w-56">
                 Start {mode === "practice" ? "Practice" : mode === "cbt" ? "Exam" : mode === "mock" ? "Mock Exam" : "Revision"} — {totalQuestionCount} Questions
               </Button>
             </div>
           </motion.div>
         )}
-        <div ref={bottomRef} className="scroll-mb-[calc(5.25rem+env(safe-area-inset-bottom,0px))]" />
+
       </main>
     </div>
   );
