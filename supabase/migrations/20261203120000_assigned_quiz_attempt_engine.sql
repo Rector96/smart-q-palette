@@ -31,7 +31,7 @@ begin
 
   if not found then raise exception 'ROOM_NOT_FOUND'; end if;
   if v_room.session_mode <> 'assigned' then raise exception 'NOT_AN_ASSIGNED_QUIZ'; end if;
-  if v_room.status = 'ended' or v_room.is_locked then raise exception 'ASSIGNMENT_CLOSED'; end if;
+  if v_room.status not in ('waiting', 'live') or v_room.is_locked then raise exception 'ASSIGNMENT_CLOSED'; end if;
   if v_room.assignment_deadline is null or v_room.assignment_deadline <= v_now then
     raise exception 'ASSIGNMENT_DEADLINE_PASSED';
   end if;
