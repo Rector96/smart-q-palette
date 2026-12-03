@@ -18,6 +18,10 @@
   min-width: 0;
 }
 
+.referral-column {
+  display: contents;
+}
+
 .referral-hero {
   grid-area: hero;
 }
@@ -145,14 +149,26 @@
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     grid-template-areas:
       "hero hero"
-      "wallet share"
-      "status status"
-      "bank withdraw"
-      "rewards withdrawals"
+      "left right"
       "footer footer";
     align-items: start;
     column-gap: 18px;
     row-gap: 10px;
+  }
+
+  .referral-column {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .referral-column-left {
+    grid-area: left;
+  }
+
+  .referral-column-right {
+    grid-area: right;
   }
 
   .referral-history-list {
