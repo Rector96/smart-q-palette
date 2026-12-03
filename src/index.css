@@ -172,7 +172,7 @@
 /* Compact desktop layout: keep the existing mobile/tablet experience unchanged. */
 @media (min-width: 1024px) {
   html {
-    font-size: 14px;
+    font-size: 15px;
   }
 
   .container {
