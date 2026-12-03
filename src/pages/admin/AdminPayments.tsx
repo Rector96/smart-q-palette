@@ -114,7 +114,7 @@ const AdminPayments = () => {
         <div className="mx-auto flex max-w-[1280px] items-center gap-3 px-4 py-3 sm:px-6">
           <Link to="/admin" className="rounded-lg p-2 hover:bg-muted"><ArrowLeft className="h-4 w-4" /></Link>
           <div className="rounded-lg bg-primary/10 p-2 text-primary"><CreditCard className="h-4 w-4" /></div>
-          <div className="min-w-0"><h1 className="text-sm font-bold">Payments & access</h1><p className="text-[11px] text-muted-foreground">Verify transfers and manage customer access</p></div>
+          <div className="min-w-0"><h1 className="text-sm font-bold">Payments & access</h1><p className="text-xs text-muted-foreground">Verify transfers and manage customer access</p></div>
           <div className="ml-auto"><Button variant="outline" size="sm" onClick={() => void fetchPayments()} disabled={loading}><RefreshCw className={"mr-2 h-3.5 w-3.5 " + (loading ? "animate-spin" : "")} /> Refresh</Button></div>
         </div>
       </header>
@@ -128,7 +128,7 @@ const AdminPayments = () => {
 
         <Card className="overflow-hidden border-primary/20">
           <div className="border-b bg-primary/[0.04] px-4 py-4 sm:px-5">
-            <div className="flex items-start gap-3"><div className="rounded-xl bg-primary/10 p-2.5 text-primary"><CheckCircle2 className="h-5 w-5" /></div><div><h2 className="text-sm font-bold">Record a manual payment</h2><p className="mt-1 text-xs leading-5 text-muted-foreground">Use this after confirming a bank transfer or other offline payment. Paid access is activated after the record is saved.</p></div></div>
+            <div className="flex items-start gap-3"><div className="rounded-xl bg-primary/10 p-2.5 text-primary"><CheckCircle2 className="h-5 w-5" /></div><div><h2 className="text-sm font-bold">Record a manual payment</h2><p className="mt-1 text-sm leading-5 text-muted-foreground">Use this after confirming a bank transfer or other offline payment. Paid access is activated after the record is saved.</p></div></div>
           </div>
           <CardContent className="p-4 sm:p-5">
             <form onSubmit={submitManualPayment} className="space-y-4">
@@ -140,7 +140,7 @@ const AdminPayments = () => {
                   {customers.length > 0 && !selected && (
                     <div className="max-h-48 overflow-y-auto rounded-xl border bg-background">
                       {customers.map((customer) => <button type="button" key={customer.user_id} onClick={() => { setSelected(customer); setCustomerSearch(customer.email || customer.full_name || "Customer"); setCustomers([]); }} className="flex w-full items-center justify-between gap-3 border-b px-3 py-2.5 text-left last:border-0 hover:bg-muted/60">
-                        <span className="min-w-0"><span className="block truncate text-xs font-semibold">{customer.full_name || "Unnamed customer"}</span><span className="block truncate text-[11px] text-muted-foreground">{customer.email || customer.user_id}</span></span>
+                        <span className="min-w-0"><span className="block truncate text-xs font-semibold">{customer.full_name || "Unnamed customer"}</span><span className="block truncate text-xs text-muted-foreground">{customer.email || customer.user_id}</span></span>
                         <Badge variant={customer.is_subscribed ? "default" : "secondary"}>{customer.is_subscribed ? "Paid" : "Free"}</Badge>
                       </button>)}
                     </div>
@@ -156,7 +156,7 @@ const AdminPayments = () => {
                 </div>
               </div>
               <div className="flex flex-col justify-between gap-3 rounded-xl bg-muted/50 p-3 sm:flex-row sm:items-center">
-                <p className="max-w-2xl text-[11px] leading-5 text-muted-foreground">Only confirm after checking that the money has actually entered the business account. The system records the agent, time, reference and note in the audit log.</p>
+                <p className="max-w-2xl text-sm leading-5 text-muted-foreground">Only confirm after checking that the money has actually entered the business account. The system records the agent, time, reference and note in the audit log.</p>
                 <Button type="submit" disabled={saving || !selected} className="shrink-0">{saving ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Saving…</> : <><CheckCircle2 className="mr-2 h-4 w-4" /> Confirm payment & activate</>}</Button>
               </div>
             </form>
@@ -164,7 +164,7 @@ const AdminPayments = () => {
         </Card>
 
         <section className="space-y-3">
-          <div><h2 className="text-base font-bold">Payment history</h2><p className="text-xs text-muted-foreground">Latest 100 payment records.</p></div>
+          <div><h2 className="text-base font-bold">Payment history</h2><p className="text-sm text-muted-foreground">Latest 100 payment records.</p></div>
           <Card className="overflow-hidden">
             <CardContent className="p-0">
               <div className="overflow-x-auto">
@@ -172,14 +172,14 @@ const AdminPayments = () => {
                   <TableHeader><TableRow><TableHead>Customer</TableHead><TableHead>Reference</TableHead><TableHead>Amount</TableHead><TableHead>Method</TableHead><TableHead>Status</TableHead><TableHead>Date</TableHead></TableRow></TableHeader>
                   <TableBody>
                     {payments.map((p) => <TableRow key={p.id}>
-                      <TableCell className="min-w-[140px] text-xs font-medium">{customerLabels[p.user_id] || "Customer"}</TableCell>
+                      <TableCell className="min-w-[140px] text-sm font-medium">{customerLabels[p.user_id] || "Customer"}</TableCell>
                       <TableCell className="max-w-[180px] truncate font-mono text-[11px]">{p.reference || "—"}</TableCell>
                       <TableCell className="whitespace-nowrap text-xs font-semibold">₦{Number(p.amount).toLocaleString()}</TableCell>
                       <TableCell className="whitespace-nowrap text-xs">{p.payment_method === "manual_bank_transfer" ? "Manual transfer" : p.payment_method || "—"}</TableCell>
                       <TableCell><Badge variant={statusVariant(p.status)} className="text-[10px] capitalize">{p.status}</Badge></TableCell>
-                      <TableCell className="whitespace-nowrap text-xs text-muted-foreground">{new Date(p.created_at).toLocaleDateString()}</TableCell>
+                      <TableCell className="whitespace-nowrap text-sm text-muted-foreground">{new Date(p.created_at).toLocaleDateString()}</TableCell>
                     </TableRow>)}
-                    {!loading && payments.length === 0 && <TableRow><TableCell colSpan={6} className="py-10 text-center text-xs text-muted-foreground">No payment records yet.</TableCell></TableRow>}
+                    {!loading && payments.length === 0 && <TableRow><TableCell colSpan={6} className="py-10 text-center text-sm text-muted-foreground">No payment records yet.</TableCell></TableRow>}
                     {loading && <TableRow><TableCell colSpan={6} className="py-10 text-center text-xs text-muted-foreground">Loading payment history…</TableCell></TableRow>}
                   </TableBody>
                 </Table>
