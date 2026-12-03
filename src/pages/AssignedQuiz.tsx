@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { SUBJECTS } from "@/lib/subjects";
@@ -40,13 +40,13 @@ const AssignedQuiz = () => {
   const [joinCode, setJoinCode] = useState("");
   const [classBusy, setClassBusy] = useState(false);
 
-  const loadClasses = async () => {
+  const loadClasses = useCallback(async () => {
     const { data, error } = await supabase.functions.invoke("assigned-quiz", { body: { action: "class_list" } });
     if (error) throw error;
     if (data?.error) throw new Error(data.error);
     setOwnedClasses(data.owned_classes ?? []);
     setJoinedClasses(data.joined_classes ?? []);
-  };
+  }, []);
 
   useEffect(() => {
     loadClasses().catch(error => toast({
@@ -54,7 +54,7 @@ const AssignedQuiz = () => {
       description: error instanceof Error ? error.message : "Please try again.",
       variant: "destructive",
     }));
-  }, []);
+  }, [loadClasses, toast]);
   const years = useMemo(() => Array.from({ length: new Date().getFullYear() - 1999 + 1 }, (_, i) => String(new Date().getFullYear() - i)), []);
 
 
