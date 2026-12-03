@@ -59,6 +59,7 @@ const SubscriptionModal = ({ open, onOpenChange }: Props) => {
 
   const benefits = [
     "Unlimited practice exams",
+    "Unlimited AI Tutor answers and AI Quiz Builder generations",
     "Detailed performance analytics",
     "Expert explanations for every answer",
   ];
@@ -81,7 +82,7 @@ const SubscriptionModal = ({ open, onOpenChange }: Props) => {
               >
                 <Crown className="h-8 w-8 text-primary-foreground" />
               </motion.div>
-              <p className="text-primary-foreground font-bold text-sm">You've Used Your Free Trials</p>
+              <p className="text-primary-foreground font-bold text-sm">Unlock Lifetime PRO</p>
             </div>
           </div>
         </div>
@@ -112,12 +113,12 @@ const SubscriptionModal = ({ open, onOpenChange }: Props) => {
 
           {/* Pricing */}
           <div className="bg-gradient-to-br from-primary/5 to-[hsl(262,83%,58%)]/5 rounded-2xl p-4 mb-8 border border-primary/10">
-            <p className="text-muted-foreground text-[10px] font-medium tracking-wide uppercase mb-2">LIMITED TIME OFFER</p>
+            <p className="text-muted-foreground text-[10px] font-medium tracking-wide uppercase mb-2">ONE-TIME PAYMENT</p>
             <div className="flex items-baseline gap-2">
               <span className="text-4xl font-bold">₦2,500</span>
               <span className="text-muted-foreground text-sm font-medium">/lifetime</span>
             </div>
-            <p className="text-muted-foreground text-xs mt-2">Cancel anytime. No hidden charges.</p>
+            <p className="text-muted-foreground text-xs mt-2">Pay once. Lifetime access. No recurring charges.</p>
           </div>
 
           {/* CTA */}
@@ -127,7 +128,7 @@ const SubscriptionModal = ({ open, onOpenChange }: Props) => {
             disabled={loading || paymentPending}
           >
             {loading ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : <CreditCard className="h-4 w-4 mr-2" />}
-            {paymentPending ? "Payment Check Pending" : "Subscribe Now"}
+            {paymentPending ? "Payment Check Pending" : "Unlock Lifetime PRO"}
           </Button>
           <Button
             variant="ghost"

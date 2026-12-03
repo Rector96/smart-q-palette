@@ -156,13 +156,13 @@ const Library = () => {
                     </span>
                   </button>
                   <CardContent className="flex flex-1 flex-col p-2.5 sm:p-3">
-                    <h3 className="font-bold text-xs mb-0.5 line-clamp-2">{book.title}</h3>
-                    {book.author && <p className="text-[10px] text-primary mb-1 line-clamp-1">By {book.author}</p>}
-                    <div className="mb-1 flex flex-wrap gap-1"><span className="rounded-full bg-secondary px-1.5 py-0.5 text-[9px] font-medium">{book.category || "General"}</span>{book.target_level && <span className="rounded-full bg-secondary px-1.5 py-0.5 text-[9px]">{book.target_level}</span>}</div>
-                    {book.description && <p className="text-[10px] text-muted-foreground mb-2 line-clamp-2 flex-1">{book.description}</p>}
+                    <h3 className="font-bold text-[13px] mb-0.5 line-clamp-2">{book.title}</h3>
+                    {book.author && <p className="text-[11px] text-primary mb-1 line-clamp-1">By {book.author}</p>}
+                    <div className="mb-1 flex flex-wrap gap-1"><span className="rounded-full bg-secondary px-1.5 py-0.5 text-[10px] font-medium">{book.category || "General"}</span>{book.target_level && <span className="rounded-full bg-secondary px-1.5 py-0.5 text-[10px]">{book.target_level}</span>}</div>
+                    {book.description && <p className="text-[11px] text-muted-foreground mb-2 line-clamp-2 flex-1">{book.description}</p>}
                     <div className="flex flex-col gap-1.5 mt-auto">
                       {book.full_file_url && (
-                        <Button size="sm" className="min-h-9 h-auto w-full gap-1 whitespace-normal px-2 py-2 text-[10px] leading-tight" onClick={() => handleRead(book)}>
+                        <Button size="sm" className="min-h-9 h-auto w-full gap-1 whitespace-normal px-2 py-2 text-[11px] leading-tight" onClick={() => handleRead(book)}>
                           <BookOpen className="h-3 w-3" /> Read full book {(!book.is_free && !isPro) && <Lock className="ml-1 h-3 w-3" />}
                         </Button>
                       )}
@@ -170,19 +170,19 @@ const Library = () => {
                       {book.summary && (
                         <Button
                           size="sm"
-                          className="min-h-9 h-auto w-full gap-1 whitespace-normal px-2 py-2 text-[10px] leading-tight"
+                          className="min-h-9 h-auto w-full gap-1 whitespace-normal px-2 py-2 text-[11px] leading-tight"
                           onClick={() => handleSummary(book)}
                         >
                           {book.is_free || isPro ? (
                             <><FileText className="h-3 w-3" /> Summary</>
                           ) : (
-                            <><Lock className="h-3 w-3" /> Summary <span className="text-[8px] ml-1 bg-primary-foreground/20 px-1 rounded">PRO</span></>
+                            <><Lock className="h-3 w-3" /> Summary <span className="text-[9px] ml-1 bg-primary-foreground/20 px-1 rounded">PRO</span></>
                           )}
                         </Button>
                       )}
                       {/* Preview: available to everyone */}
                       {book.preview_file_url && (
-                        <Button variant="outline" size="sm" className="min-h-9 h-auto w-full gap-1 whitespace-normal px-2 py-2 text-[10px] leading-tight" onClick={() => handlePreview(book)}>
+                        <Button variant="outline" size="sm" className="min-h-9 h-auto w-full gap-1 whitespace-normal px-2 py-2 text-[11px] leading-tight" onClick={() => handlePreview(book)}>
                           <Eye className="h-3 w-3" /> Preview
                         </Button>
                       )}

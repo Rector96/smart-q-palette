@@ -175,7 +175,7 @@ const LiveQuiz = () => {
           examination,
           exam_year: Number(examYear),
           questions,
-          host_participates: true,
+          host_participates: false,
         },
       });
 
@@ -232,9 +232,9 @@ const LiveQuiz = () => {
   return (
     <div className="min-h-screen bg-background">
       <DesktopHeader profileName={profile.full_name} isPro={profile.is_subscribed} />
-      <header className="border-b border-border bg-card/80 backdrop-blur-sm sticky top-0 z-10 lg:hidden">
+      <header className="live-quiz-mobile-header border-b border-border bg-card/80 backdrop-blur-sm sticky top-0 z-10 lg:hidden">
         <div className="max-w-3xl mx-auto px-4 py-3 flex items-center gap-3">
-          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => view === "menu" ? navigate("/dashboard") : setView("menu")}>
+          <Button variant="ghost" size="icon" className="h-11 w-11 shrink-0 rounded-full" onClick={() => view === "menu" ? navigate("/dashboard") : setView("menu")}>
             <ArrowLeft className="h-4 w-4" />
           </Button>
           <h1 className="font-bold text-sm">Live Quiz</h1>
@@ -260,6 +260,18 @@ const LiveQuiz = () => {
                 <div className="flex-1">
                   <p className="font-bold text-base">Create a quiz</p>
                   <p className="text-sm text-muted-foreground">Choose a subject and invite your friends to play.</p>
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card className="cursor-pointer border-primary/20 hover:border-primary/40 transition-all shadow-sm hover:shadow-md rounded-2xl active:scale-[0.99]" onClick={() => navigate("/assigned-quiz")}>
+              <CardContent className="p-4 flex items-center gap-4">
+                <div className="h-11 w-11 rounded-xl bg-primary/10 flex items-center justify-center shrink-0">
+                  <CheckCircle2 className="h-5 w-5 text-primary" />
+                </div>
+                <div className="flex-1">
+                  <p className="font-bold text-base">Create an assigned exam</p>
+                  <p className="text-sm text-muted-foreground">Set a deadline and let each student take the exam on their own schedule.</p>
                 </div>
               </CardContent>
             </Card>
@@ -332,7 +344,7 @@ const LiveQuiz = () => {
                   </SelectContent>
                 </Select>
                 {questionSource === "bank" && availableSubjects !== null && availableSubjects.length === 0 && (
-                  <p className="text-xs text-destructive">No published questions are available for this examination, year and subject. Choose AI generation instead.</p>
+                  <p className="text-sm text-destructive">No published questions are available for this examination, year and subject. Choose AI generation instead.</p>
                 )}
               </div>
 
@@ -345,7 +357,7 @@ const LiveQuiz = () => {
                 {questionSource === "ai" && <div className="space-y-2">
                   <Label htmlFor="quiz-ai-topic">What topic should the questions cover?</Label>
                   <Textarea id="quiz-ai-topic" value={aiTopic} onChange={e => { setAiTopic(e.target.value); setGeneratedQuestions(null); }} placeholder="e.g. Cell structure, photosynthesis and transport in plants" rows={3} className="rounded-xl resize-y" />
-                  <p className="text-xs text-muted-foreground">AI will create questions specifically about this topic for your selected examination and subject.</p>
+                  <p className="text-sm text-muted-foreground">AI will create questions specifically about this topic for your selected examination and subject.</p>
                 </div>}
               </div>
 
@@ -357,17 +369,17 @@ const LiveQuiz = () => {
                 <div className="space-y-2">
                   <Label>Total quiz duration (minutes)</Label>
                   <Input type="number" min={1} max={180} step={1} inputMode="numeric" placeholder="e.g. 30" value={durationMinutes} onChange={e => setDurationMinutes(e.target.value)} className="h-12 rounded-xl" />
-                  <p className="text-xs text-muted-foreground">One shared countdown for the entire quiz (1–180 minutes).</p>
+                  <p className="text-sm text-muted-foreground">One shared countdown for the entire quiz (1–180 minutes).</p>
                 </div>
               </div>
 
               {generatedQuestions && questionSource === "ai" && <div className="space-y-3 rounded-xl border bg-muted/30 p-3 sm:p-4">
-                <div className="flex items-center justify-between gap-2"><p className="font-semibold">Question preview</p><span className="text-xs text-muted-foreground">{generatedQuestions.length} questions</span></div>
+                <div className="flex items-center justify-between gap-2"><p className="font-semibold">Question preview</p><span className="text-sm text-muted-foreground">{generatedQuestions.length} questions</span></div>
                 <div className="max-h-[420px] space-y-3 overflow-y-auto pr-1">
                   {generatedQuestions.map((question, index) => <div key={index} className="rounded-lg border bg-card p-3 space-y-2">
                     <p className="text-sm font-semibold">{index + 1}. {question.question_text}</p>
                     {(["a", "b", "c", "d", "e"] as const).map(option => { const value = question[`option_${option}` as keyof LiveQuizQuestionInput]; return value ? <p key={option} className="text-sm text-muted-foreground">{option.toUpperCase()}. {value}</p> : null; })}
-                    <p className="text-xs text-primary">Answer: {question.correct_answer}</p>
+                    <p className="text-sm text-primary">Answer: {question.correct_answer}</p>
                   </div>)}
                 </div>
                 <Button type="button" variant="outline" className="w-full rounded-xl" onClick={() => setGeneratedQuestions(null)}>Regenerate questions</Button>

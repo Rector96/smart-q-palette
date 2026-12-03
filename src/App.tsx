@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect } from "react";
+import { lazy, Suspense, useEffect, type ReactNode } from "react";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -21,7 +21,9 @@ const PastQuestions = lazy(() => import("./pages/PastQuestions"));
 const Exam = lazy(() => import("./pages/Exam"));
 const Results = lazy(() => import("./pages/Results"));
 const AITutor = lazy(() => import("./pages/AITutor"));
+const SavedTutorLessons = lazy(() => import("./pages/SavedTutorLessons"));
 const Profile = lazy(() => import("./pages/Profile"));
+const AccountSettings = lazy(() => import("./pages/AccountSettings"));
 const FAQ = lazy(() => import("./pages/FAQ"));
 const Privacy = lazy(() => import("./pages/Privacy"));
 const Terms = lazy(() => import("./pages/Terms"));
@@ -34,6 +36,8 @@ const Library = lazy(() => import("./pages/Library"));
 const Reader = lazy(() => import("./pages/Reader"));
 const TakeExam = lazy(() => import("./pages/TakeExam"));
 const LiveQuiz = lazy(() => import("./pages/LiveQuiz"));
+const AssignedQuiz = lazy(() => import("./pages/AssignedQuiz"));
+const AssignedQuizTake = lazy(() => import("./pages/AssignedQuizTake"));
 const QuizRoom = lazy(() => import("./pages/QuizRoom"));
 const QuizRedirect = lazy(() => import("./pages/QuizRedirect"));
 
@@ -47,6 +51,23 @@ const AdminLibrary = lazy(() => import("./pages/admin/AdminLibrary"));
 const AdminEmail = lazy(() => import("./pages/admin/AdminEmail"));
 const AdminReferrals = lazy(() => import("./pages/admin/AdminReferrals"));
 const AdminAuditLog = lazy(() => import("./pages/admin/AdminAuditLog"));
+
+const RouteTransition = ({ children }: { children: ReactNode }) => {
+  const location = useLocation();
+  const isFocusRoute =
+    location.pathname === "/exam" ||
+    location.pathname.startsWith("/exam/") ||
+    location.pathname.startsWith("/quiz-room/");
+
+  return (
+    <div
+      key={location.pathname}
+      className={isFocusRoute ? undefined : "route-page-enter"}
+    >
+      {children}
+    </div>
+  );
+};
 
 const queryClient = new QueryClient();
 
@@ -92,7 +113,8 @@ const App = () => (
                   <RouteIndexing /><AuthProvider>
           <ScrollToTop />
           <Suspense fallback={<PageLoader />}>
-            <Routes>
+            <RouteTransition>
+              <Routes>
               {/* Public pages - no bottom nav */}
               <Route path="/" element={<Index />} />
               <Route path="/auth" element={<Auth />} />
@@ -111,7 +133,9 @@ const App = () => (
               <Route path="/referrals" element={<ProtectedRoute><AppLayout><Referral /></AppLayout></ProtectedRoute>} />
               <Route path="/notifications" element={<ProtectedRoute><AppLayout><Notifications /></AppLayout></ProtectedRoute>} />
               <Route path="/ai-tutor" element={<ProtectedRoute><AppLayout><AITutor /></AppLayout></ProtectedRoute>} />
+              <Route path="/saved-lessons" element={<ProtectedRoute><AppLayout><SavedTutorLessons /></AppLayout></ProtectedRoute>} />
               <Route path="/profile" element={<ProtectedRoute><AppLayout><Profile /></AppLayout></ProtectedRoute>} />
+              <Route path="/account" element={<ProtectedRoute><AppLayout><AccountSettings /></AppLayout></ProtectedRoute>} />
               <Route path="/select-subjects" element={<ProtectedRoute><AppLayout><SelectSubjects /></AppLayout></ProtectedRoute>} />
               <Route path="/past-questions" element={<ProtectedRoute><PastQuestions /></ProtectedRoute>} />
               <Route path="/past-questions/*" element={<ProtectedRoute><Navigate to="/select-subjects?mode=practice" replace /></ProtectedRoute>} />
@@ -120,6 +144,8 @@ const App = () => (
               <Route path="/reader/:id" element={<ProtectedRoute><Reader /></ProtectedRoute>} />
               
               <Route path="/live-quiz" element={<ProtectedRoute><AppLayout><LiveQuiz /></AppLayout></ProtectedRoute>} />
+              <Route path="/assigned-quiz" element={<ProtectedRoute><AssignedQuiz /></ProtectedRoute>} />
+              <Route path="/assigned-quiz/:roomCode" element={<ProtectedRoute><AssignedQuizTake /></ProtectedRoute>} />
               <Route path="/quiz-room/:roomCode" element={<ProtectedRoute><QuizRoom /></ProtectedRoute>} />
 
 
@@ -137,7 +163,8 @@ const App = () => (
               <Route path="/admin/referrals" element={<AdminRoute><AdminReferrals /></AdminRoute>} />
               <Route path="/admin/audit" element={<AdminRoute><AdminAuditLog /></AdminRoute>} />
               <Route path="*" element={<NotFound />} />
-            </Routes>
+              </Routes>
+            </RouteTransition>
           </Suspense>
         </AuthProvider>
       </BrowserRouter>

@@ -42,3 +42,32 @@
     padding-right: 0.25rem;
   }
 }
+
+
+@media (max-width: 639px) {
+  .live-quiz-mobile-header {
+    padding-top: max(0.75rem, env(safe-area-inset-top));
+  }
+
+  .live-quiz-mobile-header > div {
+    min-width: 0;
+    min-height: 44px;
+  }
+
+  .live-quiz-mobile-header h1 {
+    line-height: 1.25;
+  }
+
+  .live-quiz-create,
+  .live-quiz-create > *,
+  .live-quiz-preview-column > * {
+    min-width: 0;
+  }
+
+  .live-quiz-setup input,
+  .live-quiz-setup textarea,
+  .live-quiz-setup button,
+  .live-quiz-setup [role="combobox"] {
+    max-width: 100%;
+  }
+}

@@ -59,7 +59,7 @@ const Contact = () => {
       <main className="max-w-lg mx-auto px-4 py-8 space-y-6">
         <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="text-center">
           <h1 className="text-xl font-bold" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>Get In Touch</h1>
-          <p className="text-xs text-muted-foreground mt-1">We're here to help you ace your exams</p>
+          <p className="text-sm text-muted-foreground mt-1">We're here to help you ace your exams</p>
         </motion.div>
 
         <div className="space-y-3">
@@ -76,7 +76,7 @@ const Contact = () => {
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-bold">{c.title}</p>
                     <p className="text-xs text-muted-foreground">{c.value}</p>
-                    <p className="text-[10px] text-muted-foreground/70 mt-0.5">{c.sub}</p>
+                    <p className="text-xs text-muted-foreground/70 mt-0.5">{c.sub}</p>
                   </div>
                   <ArrowLeft className="h-4 w-4 text-muted-foreground rotate-180 shrink-0" />
                 </CardContent>

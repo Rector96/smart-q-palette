@@ -1,10 +1,10 @@
 .dashboard-overview {
   display: grid;
-  gap: 1rem;
+  gap: 0.875rem;
 }
 
 .dashboard-welcome {
-  min-height: 220px;
+  min-height: 200px;
 }
 
 .dashboard-performance {
@@ -64,12 +64,12 @@
 @media (min-width: 1200px) {
   .dashboard-overview {
     grid-template-columns: minmax(0, 1.4fr) minmax(330px, 0.95fr);
-    align-items: stretch;
-    gap: 1.25rem;
+    align-items: start;
+    gap: 1rem;
   }
 
   .dashboard-welcome {
-    min-height: 220px;
+    min-height: 200px;
   }
 
   .dashboard-performance {
@@ -94,7 +94,11 @@
     grid-template-areas: "primary quicklinks";
     grid-template-columns: minmax(0, 1fr) minmax(270px, 300px);
     align-items: start;
-    gap: 1.5rem;
+    gap: 1rem;
+  }
+
+  .dashboard-primary > section + section {
+    margin-top: 1rem;
   }
 
   .dashboard-quick-links {
@@ -132,7 +136,7 @@
   }
 
   .dashboard-subject-name {
-    font-size: 0.6875rem;
+    font-size: 0.75rem;
   }
 }
 

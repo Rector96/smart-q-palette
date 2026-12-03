@@ -73,7 +73,7 @@ const BottomNav = () => {
                 />
               )}
               <item.icon className={cn("relative z-10 h-5 w-5", active && "stroke-[2.5]")} />
-              <span className={cn("relative z-10 text-[9px] leading-none", active ? "font-bold" : "font-medium")}>
+              <span className={cn("relative z-10 text-[11px] leading-tight", active ? "font-bold" : "font-medium")}>
                 {item.label}
               </span>
             </button>

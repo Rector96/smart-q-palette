@@ -210,7 +210,7 @@ const Auth = () => {
                       aria-describedby="referral-code-hint"
                       className="auth-input"
                     />
-                    <p id="referral-code-hint" className="text-[11px] leading-4 text-[#8794a7]">
+                    <p id="referral-code-hint" className="text-xs leading-4 text-[#8794a7]">
                       Friends who join with your code can earn you ₦500 after their ₦2,500 subscription.
                     </p>
                   </div>

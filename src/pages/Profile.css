@@ -51,3 +51,30 @@
     align-items: start;
   }
 }
+
+
+/* Mobile profile comfort and safe-area handling */
+@media (max-width: 767px) {
+  .profile-grid {
+    gap: 16px;
+  }
+
+  .profile-grid-profile > *,
+  .profile-grid-stats,
+  .profile-grid-performance > *,
+  .profile-grid-goals > *,
+  .profile-grid-settings > * {
+    min-width: 0;
+  }
+
+  .profile-grid-signout {
+    min-height: 48px;
+    margin-bottom: 4px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .profile-grid * {
+    scroll-behavior: auto;
+  }
+}

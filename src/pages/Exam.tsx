@@ -23,6 +23,9 @@ import ExamSubmitOverlay from "@/components/ExamSubmitOverlay";
 import { useOnlinePresence } from "@/hooks/useOnlinePresence";
 import "./Exam.css";
 
+const normalizeSubjectKey = (value?: string | null) =>
+  (value || "").trim().toLowerCase().replace(/[^a-z0-9]/g, "");
+
 const cleanQuestionExplanation = (value?: string | null) =>
   (value || "")
     .replace(/^\s*(?:(?:matches\s+pdf\s+answer\s+key|independently\s+verified)[^:]*):\s*/i, "")
@@ -85,6 +88,7 @@ const Exam = () => {
   const [showConfirmSubmit, setShowConfirmSubmit] = useState(false);
   const [trialBlocked, setTrialBlocked] = useState(false);
   const [activeSubject, setActiveSubject] = useState(subjects[0] || "");
+  const [subjectQuestionIndexes, setSubjectQuestionIndexes] = useState<Record<string, number>>({});
   const [profileName, setProfileName] = useState("");
   const timerRef = useRef<ReturnType<typeof window.setInterval> | null>(null);
   const deadlineRef = useRef<number | null>(null);
@@ -112,11 +116,15 @@ const Exam = () => {
   // Group questions by subject
   const questionsBySubject = useMemo(() => {
     const grouped: Record<string, QuestionWithShuffledOptions[]> = {};
-    subjects.forEach(s => { grouped[s] = []; });
-    questions.forEach(q => {
-      const subj = q.subject || subjects[0];
-      if (grouped[subj]) grouped[subj].push(q);
-      else if (subjects[0]) grouped[subjects[0]].push(q);
+    const subjectByKey = new Map<string, string>();
+    subjects.forEach((subject) => {
+      grouped[subject] = [];
+      subjectByKey.set(normalizeSubjectKey(subject), subject);
+    });
+    questions.forEach((question) => {
+      const matchedSubject = subjectByKey.get(normalizeSubjectKey(question.subject));
+      const targetSubject = matchedSubject || subjects[0];
+      if (targetSubject) grouped[targetSubject].push(question);
     });
     return grouped;
   }, [questions, subjects]);
@@ -219,7 +227,7 @@ const Exam = () => {
             exam_hint: null,
           }))
         : responseData.questions as QuestionWithShuffledOptions[];
-      let restoredDraft: { sessionId?: string; answers?: Record<string, string>; flagged?: string[]; currentIndex?: number; activeSubject?: string; questionTimeSpent?: Record<string, number>; deadline?: number } | null = null;
+      let restoredDraft: { sessionId?: string; answers?: Record<string, string>; flagged?: string[]; currentIndex?: number; activeSubject?: string; subjectQuestionIndexes?: Record<string, number>; questionTimeSpent?: Record<string, number>; deadline?: number } | null = null;
       try {
         const rawDraft = localStorage.getItem(draftStorageKey);
         const parsed = rawDraft ? JSON.parse(rawDraft) : null;
@@ -240,6 +248,18 @@ const Exam = () => {
         setFlagged(new Set((restoredDraft.flagged || []).filter((id) => validIds.has(id))));
         setCurrentIndex(Number.isInteger(restoredDraft.currentIndex) ? Math.max(0, Math.min(Number(restoredDraft.currentIndex), preparedQuestions.length - 1)) : 0);
         if (restoredDraft.activeSubject && subjects.includes(restoredDraft.activeSubject)) setActiveSubject(restoredDraft.activeSubject);
+        const restoredIndexes = Object.fromEntries(
+          Object.entries(restoredDraft.subjectQuestionIndexes || {})
+            .filter(([subject, index]) => subjects.includes(subject) && Number.isInteger(index) && Number(index) >= 0)
+            .map(([subject, index]) => {
+              const subjectQuestionCount = preparedQuestions.filter(
+                (question) => normalizeSubjectKey(question.subject || subjects[0]) === normalizeSubjectKey(subject),
+              ).length;
+              return [subject, Math.min(Number(index), Math.max(0, subjectQuestionCount - 1))];
+            }),
+        );
+        if (restoredDraft.activeSubject && !Number.isInteger(restoredIndexes[restoredDraft.activeSubject])) restoredIndexes[restoredDraft.activeSubject] = Number.isInteger(restoredDraft.currentIndex) ? Math.max(0, Number(restoredDraft.currentIndex)) : 0;
+        setSubjectQuestionIndexes(restoredIndexes);
         draftRestoredSessionRef.current = startedSessionId;
       } else {
         setAnswers({});
@@ -247,6 +267,7 @@ const Exam = () => {
         setFlagged(new Set());
         setCurrentIndex(0);
         setActiveSubject(subjects[0] || "");
+        setSubjectQuestionIndexes({});
         draftRestoredSessionRef.current = startedSessionId;
       }
       setSessionId(startedSessionId);
@@ -403,6 +424,7 @@ const Exam = () => {
       flagged: [...flagged],
       currentIndex,
       activeSubject,
+      subjectQuestionIndexes: { ...subjectQuestionIndexes, [activeSubject]: currentIndex },
       questionTimeSpent: savedQuestionTimes,
       deadline: deadlineRef.current,
       savedAt: now,
@@ -412,7 +434,7 @@ const Exam = () => {
     } catch (error) {
       console.warn("Could not save the exam recovery draft:", error);
     }
-  }, [sessionId, answers, flagged, currentIndex, activeSubject, currentQuestion?.id, submissionComplete]);
+  }, [sessionId, answers, flagged, currentIndex, activeSubject, subjectQuestionIndexes, currentQuestion?.id, submissionComplete]);
   const navigatorQuestions = hasMultipleSubjects ? displayedQuestions : questions;
   const totalQuestions = navigatorQuestions.length;
   const answeredCount = navigatorQuestions.filter((question) => answers[question.id]).length;
@@ -490,7 +512,18 @@ const Exam = () => {
 
   const goToQuestion = (index: number) => {
     questionStartRef[1](Date.now());
+    if (hasMultipleSubjects) setSubjectQuestionIndexes((previous) => ({ ...previous, [activeSubject]: index }));
     setCurrentIndex(index);
+    setShowResult(false);
+    setShowNav(false);
+  };
+
+  const switchSubject = (subject: string) => {
+    if (subject === activeSubject) return;
+    setSubjectQuestionIndexes((previous) => ({ ...previous, [activeSubject]: currentIndex }));
+    setActiveSubject(subject);
+    setCurrentIndex(subjectQuestionIndexes[subject] ?? 0);
+    questionStartRef[1](Date.now());
     setShowResult(false);
     setShowNav(false);
   };
@@ -511,8 +544,9 @@ const Exam = () => {
     if (!adjacentSubject || !adjacentQuestions.length) return;
 
     questionStartRef[1](Date.now());
+    setSubjectQuestionIndexes((previous) => ({ ...previous, [activeSubject]: currentIndex }));
     setActiveSubject(adjacentSubject);
-    setCurrentIndex(direction === 1 ? 0 : adjacentQuestions.length - 1);
+    setCurrentIndex(direction === 1 ? (subjectQuestionIndexes[adjacentSubject] ?? 0) : (subjectQuestionIndexes[adjacentSubject] ?? adjacentQuestions.length - 1));
     setShowResult(false);
     setShowNav(false);
   };
@@ -673,10 +707,10 @@ const Exam = () => {
 
   if (!instructionsAccepted && !sessionId && !trialBlocked && !startImmediately) {
     return (
-      <div className="min-h-[100dvh] bg-background flex items-center justify-center px-4 py-8">
-        <Card className="w-full max-w-xl overflow-hidden border-border/60 shadow-xl">
-          <CardContent className="p-6 sm:p-8 space-y-5">
-            <div className="text-center space-y-2">
+      <div className="min-h-[calc(100svh+5rem)] sm:min-h-[100dvh] bg-background flex items-start sm:items-center justify-center overflow-y-auto px-3 py-4 sm:px-4 sm:py-8">
+        <Card className="my-auto min-h-[calc(100svh+5rem)] sm:min-h-0 w-full max-w-3xl overflow-hidden border-border/60 shadow-xl">
+          <CardContent className="grid grid-cols-1 gap-4 p-4 sm:gap-5 sm:p-8 [@media(orientation:landscape)_and_(max-width:767px)]:grid-cols-2 [@media(orientation:landscape)_and_(max-width:767px)]:content-start">
+            <div className="col-span-full text-center space-y-2">
               <Logo size="lg" showText />
               <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-primary">Official Computer-Based Examination</p>
               <h1 className="text-xl sm:text-2xl font-bold">Welcome to your ROCKCBT {mode === "practice" ? "Practice" : mode === "mock" ? "Mock Examination" : "CBT Examination"}</h1>
@@ -684,7 +718,7 @@ const Exam = () => {
             </div>
             <div className="rounded-2xl border border-border/60 bg-card p-4 space-y-3">
               <h2 className="text-sm font-semibold">Before you proceed</h2>
-              <ol className="list-decimal pl-5 space-y-2 text-sm text-muted-foreground">
+              <ol className="list-decimal pl-5 space-y-2 text-sm leading-relaxed text-muted-foreground">
                 <li>Read every question carefully and select the best answer.</li>
                 <li>Use the question navigator to move between questions.</li>
                 {hasMultipleSubjects && <li>Use the subject tabs to switch between your selected subjects.</li>}
@@ -692,14 +726,16 @@ const Exam = () => {
                 <li>Review your answers before submitting your examination.</li>
               </ol>
             </div>
-            <div className="rounded-2xl bg-primary/5 border border-primary/15 p-4 text-center">
+            <div className="rounded-2xl bg-primary/5 border border-primary/15 p-4 text-center flex flex-col justify-center">
               <p className="text-sm font-semibold text-primary">Your preparation starts here.</p>
               <p className="mt-1 text-sm font-medium">If you can beat it here, you can beat it on examination day.</p>
             </div>
-            <Button className="h-12 w-full text-sm font-semibold" disabled={loading} onClick={() => { setInstructionsAccepted(true); void loadQuestions(); }}>
-              Proceed to Examination
-            </Button>
-            <Button variant="ghost" className="w-full" onClick={() => navigate("/dashboard")}>Return to Dashboard</Button>
+            <div className="col-span-full space-y-2 pt-1">
+              <Button className="h-12 w-full text-sm font-semibold touch-manipulation" disabled={loading} onClick={() => { setInstructionsAccepted(true); void loadQuestions(); }}>
+                Proceed to Examination
+              </Button>
+              <Button variant="ghost" className="h-11 w-full touch-manipulation" onClick={() => navigate("/dashboard")}>Return to Dashboard</Button>
+            </div>
           </CardContent>
         </Card>
       </div>
@@ -879,9 +915,9 @@ const Exam = () => {
                 return (
                   <button
                     key={subj}
-                    onClick={() => { setActiveSubject(subj); setCurrentIndex(0); setShowResult(false); }}
+                    onClick={() => switchSubject(subj)}
                     className={cn(
-                      "flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition-all",
+                      "flex min-h-11 items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition-all",
                       activeSubject === subj
                         ? "bg-primary text-primary-foreground shadow-md"
                         : "bg-secondary text-secondary-foreground hover:bg-secondary/80"
@@ -889,6 +925,7 @@ const Exam = () => {
                   >
                     <SubjIcon className="h-3.5 w-3.5" />
                     {getSubjectName(subj)}
+                    <span className="text-[10px] opacity-80">{(questionsBySubject[subj] || []).filter((question) => Boolean(answers[question.id])).length}/{(questionsBySubject[subj] || []).length}</span>
                   </button>
                 );
               })}
@@ -940,10 +977,11 @@ const Exam = () => {
                 <button
                   key={subj}
                   type="button"
-                  onClick={() => { setActiveSubject(subj); setCurrentIndex(0); setShowResult(false); }}
-                  className={cn("flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors", activeSubject === subj ? "bg-primary text-primary-foreground" : "bg-slate-100 text-slate-600 hover:bg-slate-200")}
+                  onClick={() => switchSubject(subj)}
+                  className={cn("flex min-h-10 shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors", activeSubject === subj ? "bg-primary text-primary-foreground" : "bg-slate-100 text-slate-600 hover:bg-slate-200")}
                 >
                   <SubjIcon className="h-3.5 w-3.5" />{getSubjectName(subj)}
+                    <span className="text-[10px] opacity-80">{(questionsBySubject[subj] || []).filter((question) => Boolean(answers[question.id])).length}/{(questionsBySubject[subj] || []).length}</span>
                 </button>
               );
             })}
@@ -985,7 +1023,7 @@ const Exam = () => {
                 <Card className="exam-comprehension-panel mb-3 border-border/50">
                   <CardContent className="p-4 sm:p-5 max-h-[55vh] sm:max-h-[60vh] lg:max-h-[calc(100dvh-15rem)] overflow-y-auto overscroll-contain">
                     <div className="mb-3 flex items-center justify-between gap-3">
-                      <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">📖 Comprehension Passage</p>
+                      <p className="text-xs uppercase tracking-wider text-muted-foreground font-semibold">📖 Comprehension Passage</p>
                       <div className="flex shrink-0 items-center gap-1" aria-label="Passage text size controls">
                         <button type="button" onClick={() => setPassageFontSize((size) => Math.max(14, size - 1))} disabled={passageFontSize <= 14} aria-label="Decrease passage text size" className="h-8 min-w-8 rounded-lg border border-border px-2 text-xs font-semibold disabled:opacity-40">A−</button>
                         <button type="button" onClick={() => setPassageFontSize((size) => Math.min(22, size + 1))} disabled={passageFontSize >= 22} aria-label="Increase passage text size" className="h-8 min-w-8 rounded-lg border border-border px-2 text-xs font-semibold disabled:opacity-40">A+</button>
@@ -1008,7 +1046,7 @@ const Exam = () => {
               )}
               <div className="mb-5 rounded-2xl border border-border/60 bg-card p-4 sm:mb-4 sm:border-0 sm:bg-transparent sm:p-0">
                 <div className="flex items-start justify-between gap-2 mb-1">
-                  <span className="text-[10px] text-muted-foreground">Q{currentIndex + 1} · {currentQuestion.topic} · {currentQuestion.difficulty}</span>
+                  <span className="text-xs text-muted-foreground">Q{currentIndex + 1} · {currentQuestion.topic} · {currentQuestion.difficulty}</span>
                   <button type="button" aria-label={flagged.has(currentQuestion.id) ? "Remove question flag" : "Flag question for review"} onClick={toggleFlag} className="shrink-0 rounded-lg p-2 hover:bg-secondary">
                     <Flag className={cn("h-3.5 w-3.5", flagged.has(currentQuestion.id) ? "text-warning fill-warning" : "text-muted-foreground")} />
                   </button>
@@ -1022,8 +1060,8 @@ const Exam = () => {
                   const showFeedback = isPractice && showResult;
                   return (
                     <div key={option.label}>
-                      <motion.button whileTap={{ scale: 0.99 }} onClick={() => selectAnswer(currentQuestion.id, option.label)}
-                        className={cn("exam-answer-option w-full min-h-[58px] text-left p-3.5 sm:p-4 rounded-2xl border-2 transition-all text-sm leading-relaxed flex items-center gap-3 active:scale-[0.995]",
+                      <motion.button aria-pressed={isSelected} whileTap={{ scale: 0.99 }} onClick={() => selectAnswer(currentQuestion.id, option.label)}
+                        className={cn("exam-answer-option w-full min-h-[58px] text-left p-3.5 sm:p-4 rounded-2xl border-2 transition-all text-base leading-relaxed flex items-center gap-3 active:scale-[0.995]",
                           showFeedback && isCorrect ? "border-[hsl(var(--success))] bg-[hsl(var(--success))]/10" : showFeedback && isSelected && !isCorrect ? "border-destructive bg-destructive/10" : isSelected ? "border-primary bg-primary/5" : "border-border/50 hover:border-primary/30")}>
                         <span className={cn("shrink-0 h-8 w-8 rounded-full flex items-center justify-center text-xs font-bold", isSelected ? "bg-primary text-primary-foreground" : "bg-secondary text-secondary-foreground")}>{option.label}</span>
                         <span className="flex-1">{option.text}</span>
@@ -1034,7 +1072,7 @@ const Exam = () => {
                         {showFeedback && isSelected && !isCorrect && <XCircle className="h-4 w-4 text-destructive shrink-0" />}
                       </motion.button>
                       {showFeedback && (
-                        <motion.p ref={feedbackRef} initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} className={cn("text-[10px] mt-1 ml-9 leading-relaxed scroll-mt-24", isCorrect ? "text-[hsl(var(--success))]" : "text-muted-foreground")}>
+                        <motion.p ref={feedbackRef} initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} className={cn("text-xs mt-1 ml-9 leading-relaxed scroll-mt-24", isCorrect ? "text-[hsl(var(--success))]" : "text-muted-foreground")}>
                           {isCorrect
                             ? `✅ Correct! ${currentQuestion.exam_hint || "Well done!"}`
                             : `❌ Not quite. ${currentQuestion.exam_hint || "Review this concept."}`}
@@ -1046,15 +1084,15 @@ const Exam = () => {
               </div>
               {isPractice && showResult && (
                 <motion.div ref={explanationRef} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="mt-3 p-3 bg-secondary/50 rounded-lg scroll-mt-24">
-                  <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold mb-1">Explanation</p>
-                  <p className="text-xs leading-relaxed">{cleanQuestionExplanation(currentQuestion.explanation) || "An explanation is not available for this question yet."}</p>
+                  <p className="text-xs uppercase tracking-wider text-muted-foreground font-semibold mb-1">Explanation</p>
+                  <p className="text-sm leading-relaxed">{cleanQuestionExplanation(currentQuestion.explanation) || "An explanation is not available for this question yet."}</p>
                 </motion.div>
               )}
               {isPractice && showResult && (
                 <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }} className="mt-2">
-                  <p className="text-[11px] font-medium text-primary">{getMotivationalMessage()}</p>
+                  <p className="text-xs font-medium text-primary">{getMotivationalMessage()}</p>
                   {shouldShowTip() && (
-                    <p className="text-[10px] text-muted-foreground mt-1 italic">{getLearningTip()}</p>
+                    <p className="text-xs text-muted-foreground mt-1 italic">{getLearningTip()}</p>
                   )}
                 </motion.div>
               )}

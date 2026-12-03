@@ -188,7 +188,7 @@ const AdminReferrals = () => {
         <div className="mx-auto flex max-w-5xl items-center gap-3 px-4 py-3 sm:px-6">
           <Link to="/admin" className="rounded-lg p-2 hover:bg-muted"><ArrowLeft className="h-4 w-4" /></Link>
           <div className="rounded-lg bg-primary/10 p-2 text-primary"><Banknote className="h-4 w-4" /></div>
-          <div className="min-w-0"><h1 className="text-sm font-bold">Referral payouts</h1><p className="text-[11px] text-muted-foreground">Review and authorise Paystack withdrawals</p></div>
+          <div className="min-w-0"><h1 className="text-sm font-bold">Referral payouts</h1><p className="text-xs text-muted-foreground">Review and authorise Paystack withdrawals</p></div>
           <Button variant="outline" size="sm" className="ml-auto" onClick={() => { void loadWithdrawals(); void loadOverview(); }} disabled={loading || overviewLoading}><RefreshCw className={"mr-2 h-3.5 w-3.5 " + (loading ? "animate-spin" : "")} />Refresh</Button>
         </div>
       </header>

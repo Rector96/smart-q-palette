@@ -143,7 +143,7 @@ const SdashApiExam = () => {
             <p className="truncate text-sm font-bold">
               {storedState.examination || "Past Questions"} · {storedState.subject || "Exam"}
             </p>
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               {storedState.year || ""} · Question {currentIndex + 1} of {questions.length}
             </p>
           </div>
@@ -233,7 +233,7 @@ const SdashApiExam = () => {
           <CardContent className="space-y-3 p-4">
             <div className="flex items-center justify-between">
               <p className="text-xs font-semibold">Question Navigator</p>
-              <p className="text-[10px] text-muted-foreground">Tap a number to move</p>
+              <p className="text-xs text-muted-foreground">Tap a number to move</p>
             </div>
             <div className="grid grid-cols-5 gap-2 sm:grid-cols-10">
               {questions.map((question, index) => {

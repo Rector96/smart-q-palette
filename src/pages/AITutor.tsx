@@ -1,19 +1,18 @@
 import { useState, useRef, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { Send, Bot, User, Loader2, Sparkles, Lock, GraduationCap } from "lucide-react";
+import { Send, Bot, User, Loader2, Sparkles, Lock, GraduationCap, BookMarked, Crown, Target } from "lucide-react";
 import { motion } from "framer-motion";
 import { useToast } from "@/hooks/use-toast";
 import SubscriptionModal from "@/components/SubscriptionModal";
 import { TutorMessage, type TutorStructured } from "@/components/tutor/TutorMessage";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
-type Message = { role: "user" | "assistant"; content: string; structured?: TutorStructured };
+type Message = { role: "user" | "assistant"; content: string; structured?: TutorStructured; retryPrompt?: string };
 const CHAT_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/ai-tutor`;
-const MAX_FREE_USES = 2;
+const MAX_FREE_USES = 5;
 
 type JsonRecord = Record<string, unknown>;
 type TutorCardRecord = JsonRecord & { heading: string; explanation: string; formula?: string | null };
@@ -77,6 +76,7 @@ function parseTutorResponse(raw: string): TutorStructured {
 const AITutor = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const { toast } = useToast();
   const studentName = String(user?.user_metadata?.full_name || user?.user_metadata?.name || user?.email?.split("@")[0] || "").trim();
   const firstName = studentName.split(/\s+/)[0] || "there";
@@ -85,39 +85,46 @@ const AITutor = () => {
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [showSub, setShowSub] = useState(false);
-  const [showTutorWelcome, setShowTutorWelcome] = useState(false);
   const [blocked, setBlocked] = useState(false);
   const [isPro, setIsPro] = useState(false);
   const [usageCount, setUsageCount] = useState(0);
+  const [isCheckingUsage, setIsCheckingUsage] = useState(true);
+  const [usageCheckError, setUsageCheckError] = useState<string | null>(null);
+  const [usageCheckAttempt, setUsageCheckAttempt] = useState(0);
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
-    if (!user?.id) return;
-    const welcomeKey = "rockcbt-tutor-welcomed-" + user.id;
-    const hasSeenWelcome = window.localStorage.getItem(welcomeKey) === "true";
-    setShowTutorWelcome(!hasSeenWelcome);
-    if (!hasSeenWelcome) window.localStorage.setItem(welcomeKey, "true");
     setMessages([{ role: "assistant", content: welcomeMessage, structured: { type: "chat", message: welcomeMessage } }]);
-  }, [user?.id, welcomeMessage]);
-
-  const proceedToTutor = () => {
-    setShowTutorWelcome(false);
-  };
+  }, [welcomeMessage]);
 
   useEffect(() => {
     if (!user) return;
     let active = true;
     const checkUsage = async () => {
-      const { data } = await supabase.from("profiles").select("ai_tutor_usage, is_subscribed").eq("user_id", user.id).single();
-      if (!active || !data) return;
-      setIsPro(Boolean(data.is_subscribed));
-      setUsageCount(data.ai_tutor_usage || 0);
-      setBlocked(!data.is_subscribed && (data.ai_tutor_usage || 0) >= MAX_FREE_USES);
+      setIsCheckingUsage(true);
+      setUsageCheckError(null);
+      try {
+        const { data, error } = await supabase.from("profiles").select("ai_tutor_usage, is_subscribed").eq("user_id", user.id).single();
+        if (error) throw error;
+        if (!data) throw new Error("Your tutor usage details were not returned.");
+        if (!active) return;
+        const subscribed = Boolean(data.is_subscribed);
+        const count = typeof data.ai_tutor_usage === "number" ? data.ai_tutor_usage : 0;
+        setIsPro(subscribed);
+        setUsageCount(count);
+        setBlocked(!subscribed && count >= MAX_FREE_USES);
+      } catch (error) {
+        if (!active) return;
+        console.error("Could not check AI Tutor usage:", error);
+        setUsageCheckError("We couldn't check your free AI Tutor sessions. Check your connection and try again.");
+      } finally {
+        if (active) setIsCheckingUsage(false);
+      }
     };
     void checkUsage();
     return () => { active = false; };
-  }, [user?.id]);
+  }, [user?.id, usageCheckAttempt]);
 
   useEffect(() => {
     const viewport = scrollRef.current;
@@ -134,6 +141,10 @@ const AITutor = () => {
   const sendMessage = async (messageText = input) => {
     const trimmed = messageText.trim();
     if (!trimmed || isLoading) return;
+    if (isCheckingUsage || usageCheckError) {
+      toast({ title: "Usage check needed", description: usageCheckError || "Please wait while we check your AI Tutor access." });
+      return;
+    }
     if (!isPro && usageCount >= MAX_FREE_USES) {
       setBlocked(true);
       setShowSub(true);
@@ -171,7 +182,12 @@ const AITutor = () => {
 
       if (!resp.ok) {
         const errData = await resp.json().catch(() => ({}));
-        throw new Error(errData.error || `Error ${resp.status}`);
+        if (resp.status === 403 && errData.error === "FREE_TUTOR_LIMIT_REACHED") {
+          setBlocked(true);
+          setShowSub(true);
+          throw new Error(errData.message || "You've used all 5 free AI Tutor answers. Unlock Lifetime PRO to continue.");
+        }
+        throw new Error(errData.message || errData.error || `Error ${resp.status}`);
       }
       if (!resp.body) throw new Error("No response body");
 
@@ -216,20 +232,28 @@ const AITutor = () => {
       setMessages(prev => [...prev, {
         role: "assistant",
         content: "I couldn't complete that explanation just now. Your question is still here — please tap send again and I'll try once more.",
-        structured: { type: "chat", message: "I couldn't complete that explanation just now. Your question is still here — please tap send again and I'll try once more." },
+        structured: { type: "chat", message: "The explanation could not be completed. Use the retry button below to try again." },
+        retryPrompt: trimmed,
       }]);
     } finally {
       setIsLoading(false);
       inputRef.current?.focus();
       if (user && !isPro && responseSucceeded) {
+        // The Edge Function records usage securely; update only the local display here.
         const newCount = usageCount + 1;
         setUsageCount(newCount);
-        const { error } = await supabase.from("profiles").update({ ai_tutor_usage: newCount }).eq("user_id", user.id);
-        if (error) console.error("Could not update AI tutor usage:", error.message);
-        if (newCount >= MAX_FREE_USES) setBlocked(true);
+        // Keep the fifth answer visible; the next request opens the PRO offer.
       }
     }
   };
+
+  useEffect(() => {
+    const revisionPrompt = (location.state as { revisionPrompt?: unknown } | null)?.revisionPrompt;
+    if (typeof revisionPrompt !== "string" || !revisionPrompt.trim()) return;
+    setInput(revisionPrompt);
+    navigate(location.pathname, { replace: true, state: null });
+    window.requestAnimationFrame(() => inputRef.current?.focus());
+  }, [location.key]);
 
   const quickPrompts = [
     "Explain quadratic equations step by step",
@@ -244,8 +268,8 @@ const AITutor = () => {
         <motion.div initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="max-w-sm w-full space-y-4 text-center">
           <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-primary/10"><Lock className="h-8 w-8 text-primary" /></div>
           <h2 className="text-lg font-bold">AI Tutor Limit Reached</h2>
-          <p className="text-sm text-muted-foreground">You've used your {MAX_FREE_USES} free AI Tutor sessions. Subscribe for just <span className="font-bold text-foreground">₦2,500</span> to get unlimited access!</p>
-          <Button className="h-11 w-full" onClick={() => setShowSub(true)}>Subscribe Now — ₦2,500</Button>
+          <p className="text-sm text-muted-foreground">You've used all {MAX_FREE_USES} free AI Tutor answers. Unlock Lifetime PRO for just <span className="font-bold text-foreground">₦2,500</span> and keep learning without limits!</p>
+          <Button className="h-11 w-full" onClick={() => setShowSub(true)}>Unlock Lifetime PRO — ₦2,500</Button>
           <Button variant="ghost" className="w-full" onClick={() => navigate("/dashboard")}>Back to Dashboard</Button>
         </motion.div>
         <SubscriptionModal open={showSub} onOpenChange={setShowSub} />
@@ -255,26 +279,27 @@ const AITutor = () => {
 
   return (
     <section className="flex h-[calc(100dvh_-_5.25rem_-_env(safe-area-inset-bottom,0px))] min-h-0 w-full min-w-0 flex-col overflow-hidden bg-background lg:h-dvh">
-      <header className="z-10 shrink-0 bg-gradient-to-br from-[#1E40AF] via-[#1D4ED8] to-[#2563EB] text-white shadow-md shadow-blue-950/10">
-        <div className="mx-auto flex w-full max-w-4xl items-center gap-2 px-3 py-3 sm:gap-3 sm:px-5 sm:py-4 safe-area-top">
+      <header className="z-10 shrink-0 bg-gradient-to-br from-[#17133F] via-[#39218A] to-[#6D28D9] text-white shadow-md shadow-blue-950/10">
+        <div className="mx-auto flex w-full max-w-7xl items-center gap-2 px-3 py-2.5 sm:gap-3 sm:px-5 sm:py-4 safe-area-top">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-white/15 shadow-md"><Sparkles className="h-5 w-5 text-white" /></div>
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-bold text-white sm:text-base">ROCKCBT AI Tutor</p>
-            <p className="truncate text-[11px] text-blue-100 sm:text-xs">Your personal Nigerian exam study coach</p>
+            <p className="truncate text-xs text-blue-100 sm:text-xs">Ask · Understand · Practise · Improve</p>
           </div>
-          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-2.5 py-1.5 text-[10px] font-semibold text-white sm:text-xs"><span className="h-1.5 w-1.5 rounded-full bg-emerald-400" /> Ready to learn</span>
+          <Button type="button" variant="ghost" size="sm" onClick={() => navigate("/saved-lessons")} className="h-9 shrink-0 gap-1.5 rounded-xl border border-white/20 bg-white/10 px-2.5 text-[11px] font-semibold text-white hover:bg-white/20 hover:text-white sm:px-3 sm:text-xs"><BookMarked className="h-4 w-4" /><span className="hidden sm:inline">Saved</span><span className="sr-only">Open saved lessons</span></Button>
+          <span className="hidden shrink-0 items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-2.5 py-1.5 text-[11px] font-semibold text-white sm:inline-flex sm:text-xs"><span className="h-1.5 w-1.5 rounded-full bg-emerald-400" /> Ready to learn</span>
         </div>
       </header>
 
       <div ref={scrollRef} role="log" aria-live="polite" aria-label="Tutor conversation" className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain scroll-smooth [scrollbar-gutter:stable]">
-        <div className="mx-auto w-full max-w-4xl space-y-5 px-3 py-5 sm:space-y-6 sm:px-5 sm:py-7">
+        <div className="mx-auto grid w-full max-w-7xl grid-cols-1 items-start gap-4 px-3 py-3 sm:gap-6 sm:px-5 sm:py-7 lg:grid-cols-[minmax(0,1fr)_270px]"><div className="min-w-0 space-y-4 sm:space-y-6">
           {messages.map((msg, i) => (
             <motion.div key={i} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className={`flex w-full min-w-0 gap-2 sm:gap-3 ${msg.role === "user" ? "justify-end" : "justify-start"}`}>
               {msg.role === "assistant" && <div className="mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary sm:h-9 sm:w-9"><Bot className="h-4 w-4 sm:h-[18px] sm:w-[18px]" /></div>}
               <div className={`min-w-0 rounded-2xl px-3.5 py-3 text-[14px] leading-7 shadow-sm [overflow-wrap:anywhere] sm:px-5 sm:py-4 sm:text-[15px] ${msg.role === "user" ? "max-w-[calc(100%-2.5rem)] rounded-br-md bg-primary text-primary-foreground sm:max-w-[88%]" : msg.structured?.type === "lesson" ? "w-full max-w-full rounded-bl-md border border-border/70 bg-card text-card-foreground sm:max-w-[min(100%,48rem)]" : "max-w-[calc(100%-2.5rem)] rounded-bl-md border border-border/70 bg-card text-card-foreground sm:max-w-[88%]"}`}>
                 {msg.role === "assistant"
                   ? msg.structured
-                    ? <TutorMessage response={msg.structured} onPracticeAnswer={(answer) => sendMessage(`My answer to the practice question is: ${answer}. Please check my answer, explain gently if I made a mistake, and help me try again if needed.`)} />
+                    ? <div className="space-y-3"><TutorMessage response={msg.structured} onPracticeAnswer={(answer) => sendMessage(`My answer to the practice question is: ${answer}. Please check my answer, explain gently if I made a mistake, and help me try again if needed.`)} onFollowUp={(prompt) => sendMessage(prompt)} onRetry={() => { const previousQuestion = messages.slice(0, i).reverse().find(item => item.role === "user"); if (previousQuestion) void sendMessage(previousQuestion.content); }} />{msg.retryPrompt && <Button type="button" size="sm" variant="outline" className="h-9 rounded-xl" onClick={() => void sendMessage(msg.retryPrompt!)} disabled={isLoading}><Sparkles className="mr-2 h-3.5 w-3.5" /> Try again</Button>}</div>
                     : <p>{msg.content}</p>
                   : <p className="whitespace-pre-wrap break-words">{msg.content}</p>}
               </div>
@@ -290,42 +315,62 @@ const AITutor = () => {
           )}
 
           {messages.length === 1 && !isLoading && (
-            <div className="ml-10 space-y-3 sm:ml-12">
-              <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground"><GraduationCap className="h-4 w-4 text-primary" /> Start with one of these</div>
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                {quickPrompts.map(prompt => <button key={prompt} type="button" onClick={() => sendMessage(prompt)} className="min-h-12 rounded-xl border border-border/70 bg-card px-3.5 py-3 text-left text-xs leading-relaxed text-muted-foreground transition-all hover:border-primary/40 hover:bg-primary/5 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:scale-[0.99] sm:text-sm">{prompt}</button>)}
+            <div className="space-y-3 rounded-2xl border border-violet-100 bg-violet-50/60 p-3 dark:border-violet-900 dark:bg-violet-950/15 sm:p-4">
+              <div>
+                <div className="flex items-center gap-2 text-sm font-bold text-foreground"><GraduationCap className="h-4 w-4 text-violet-600" /> What shall we learn today?</div>
+                <p className="mt-1 text-xs text-muted-foreground">Choose a topic or type your own question below.</p>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                {quickPrompts.map((prompt, index) => <button key={prompt} type="button" onClick={() => sendMessage(prompt)} className="flex min-h-[76px] min-w-0 items-center rounded-xl border border-border/70 bg-card px-3 py-3 text-left text-xs font-semibold leading-5 text-foreground shadow-sm transition-colors hover:border-violet-300 hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:scale-[0.99] sm:min-h-20 sm:px-4 sm:text-sm"><span className="line-clamp-3">{["Maths · Equations","English · Comprehension","Physics · Newton's laws","Biology · Quick quiz"][index]}</span></button>)}
               </div>
             </div>
           )}
         </div>
+        <aside className="hidden space-y-4 lg:sticky lg:top-5 lg:block" aria-label="Your learning dashboard">
+          <section className="rounded-2xl border border-violet-200 bg-white p-4 shadow-sm dark:border-violet-900 dark:bg-card">
+            <div className="flex items-center gap-2 text-sm font-bold text-foreground"><Target className="h-4 w-4 text-violet-600" /> Your learning progress</div>
+            <p className="mt-4 text-xs font-semibold text-muted-foreground">AI Tutor access</p>
+            <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-muted">
+              <div className="h-full rounded-full bg-gradient-to-r from-violet-600 to-fuchsia-500 transition-all" style={{ width: `${isPro ? 100 : Math.min(100, (usageCount / MAX_FREE_USES) * 100)}%` }} />
+            </div>
+            <p className="mt-2 text-xs text-muted-foreground">{isPro ? "Lifetime PRO · Unlimited answers" : `${Math.max(0, MAX_FREE_USES - usageCount)} of ${MAX_FREE_USES} free answers remaining`}</p>
+          </section>
+          {!isPro && (
+            <section className="overflow-hidden rounded-2xl border border-amber-200 bg-gradient-to-br from-amber-50 via-white to-violet-50 p-4 shadow-sm dark:border-amber-900 dark:from-amber-950/30 dark:via-card dark:to-violet-950/20">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300"><Crown className="h-5 w-5" /></div>
+              <h3 className="mt-3 text-sm font-extrabold text-foreground">Keep learning without limits</h3>
+              <p className="mt-2 text-xs leading-5 text-muted-foreground">Lifetime PRO includes unlimited AI Tutor answers and AI Quiz Builder generations.</p>
+              <p className="mt-3 text-xl font-black text-violet-700 dark:text-violet-300">₦2,500 <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">once</span></p>
+              <Button type="button" onClick={() => setShowSub(true)} className="mt-3 h-10 w-full rounded-xl bg-violet-700 text-white hover:bg-violet-800">Explore Lifetime PRO</Button>
+              <p className="mt-2 text-center text-[10px] text-muted-foreground">Optional · No recurring charges</p>
+            </section>
+          )}
+          <section className="rounded-2xl border border-violet-100 bg-violet-50/70 p-4 dark:border-violet-900 dark:bg-violet-950/20">
+            <div className="flex items-center gap-2 text-sm font-bold text-foreground"><GraduationCap className="h-4 w-4 text-violet-600" /> Study tip</div>
+            <p className="mt-2 text-xs leading-5 text-muted-foreground">Ask follow-up questions whenever a step is unclear. Understanding why an answer works is better than memorising it.</p>
+          </section>
+        </aside>
+        </div>
       </div>
 
       <footer className="z-10 shrink-0 border-t border-border/80 bg-card/95 backdrop-blur-xl">
-        <div className="mx-auto w-full max-w-4xl px-3 pb-2 pt-3 sm:px-5 sm:pb-3 safe-area-bottom">
+        <div className="mx-auto w-full max-w-7xl px-3 pb-2 pt-2 sm:px-5 sm:pb-3 sm:pt-3 safe-area-bottom">
+          {usageCheckError && (
+            <div role="alert" className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-xs text-muted-foreground">
+              <span>{usageCheckError}</span>
+              <Button type="button" size="sm" variant="outline" className="h-8 shrink-0 rounded-lg" onClick={() => setUsageCheckAttempt(value => value + 1)}>Try again</Button>
+            </div>
+          )}
+          {isCheckingUsage && <p role="status" className="mb-2 text-center text-xs text-muted-foreground">Checking your AI Tutor access…</p>}
+          {!isPro && !isCheckingUsage && !usageCheckError && <p className="mb-2 text-center text-[11px] text-muted-foreground">{Math.max(0, MAX_FREE_USES - usageCount)} of {MAX_FREE_USES} free AI Tutor answers remaining · Lifetime PRO is optional and gives unlimited AI learning for a one-time ₦2,500</p>}
           <form onSubmit={e => { e.preventDefault(); void sendMessage(); }} className="flex items-end gap-2 rounded-2xl border border-border bg-background p-2 shadow-sm transition-colors focus-within:border-primary/50 focus-within:ring-2 focus-within:ring-primary/10">
-            <Textarea ref={inputRef} value={input} onChange={e => setInput(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void sendMessage(); } }} placeholder="Ask a question or paste an exam question…" aria-label="Write your message to ROCKCBT AI" rows={1} className="max-h-32 min-h-10 min-w-0 flex-1 resize-none overflow-y-auto border-0 bg-transparent px-2 py-2 text-base shadow-none focus-visible:ring-0" disabled={isLoading} />
-            <Button type="submit" size="icon" aria-label="Send message" className="mb-0.5 h-10 w-10 shrink-0 rounded-xl shadow-sm" disabled={isLoading || !input.trim()}>{isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}</Button>
+            <Textarea ref={inputRef} value={input} onChange={e => setInput(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void sendMessage(); } }} placeholder="Ask a question or paste an exam question…" aria-label="Write your message to ROCKCBT AI" rows={1} className="max-h-32 min-h-10 min-w-0 flex-1 resize-none overflow-y-auto border-0 bg-transparent px-2 py-2 text-base shadow-none focus-visible:ring-0" disabled={isLoading || isCheckingUsage || Boolean(usageCheckError)} />
+            <Button type="submit" size="icon" aria-label="Send message" className="mb-0.5 h-10 w-10 shrink-0 rounded-xl shadow-sm" disabled={isLoading || isCheckingUsage || Boolean(usageCheckError) || !input.trim()}>{isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}</Button>
           </form>
-          <p className="mt-2 text-center text-[10px] leading-4 text-muted-foreground sm:text-[11px]">Enter to send · Shift + Enter for a new line · Learn at your own pace.</p>
+          <p className="mt-2 text-center text-xs leading-4 text-muted-foreground sm:text-xs">Enter to send · Shift + Enter for a new line · Learn at your own pace.</p>
         </div>
       </footer>
       <SubscriptionModal open={showSub} onOpenChange={setShowSub} />
-      <Dialog open={showTutorWelcome} onOpenChange={setShowTutorWelcome}>
-        <DialogContent className="max-w-xs rounded-2xl p-5">
-          <DialogHeader className="items-center text-center">
-            <div className="mb-1 flex h-11 w-11 items-center justify-center rounded-2xl bg-primary/10 text-primary">
-              <Sparkles className="h-5 w-5" />
-            </div>
-            <DialogTitle className="text-lg">Welcome{firstName === "there" ? "" : `, ${firstName}`}!</DialogTitle>
-            <DialogDescription className="text-sm leading-relaxed">
-              Ask ROCKCBT AI a question and get clear, step-by-step help with your studies.
-            </DialogDescription>
-          </DialogHeader>
-          <Button onClick={proceedToTutor} className="h-10 w-full rounded-xl">
-            Start learning <Send className="ml-2 h-4 w-4" />
-          </Button>
-        </DialogContent>
-      </Dialog>
     </section>
   );
 };

@@ -734,11 +734,11 @@
 
   .cbt-results-answer-card h3,
   .cbt-results-question-text {
-    font-size: 12px;
+    font-size: 14px;
   }
 
   .cbt-results-answer-choice {
-    font-size: 11px;
+    font-size: 13px;
     padding: 9px;
   }
 
@@ -746,9 +746,12 @@
     padding: 10px;
   }
 
-  .cbt-results-explanation h4,
+  .cbt-results-explanation h4 {
+    font-size: 12px;
+  }
+
   .cbt-results-explanation p {
-    font-size: 11px;
+    font-size: 13px;
   }
 }
 
@@ -939,5 +942,195 @@
   }
   .cbt-result-share-preview canvas {
     max-height: none;
+  }
+}
+
+
+/* Mobile results navigation and platform theme alignment */
+.cbt-results-page {
+  background: hsl(var(--background));
+  color: hsl(var(--foreground));
+}
+.cbt-results-header,
+.cbt-results-topic-panel,
+.cbt-results-review-panel,
+.cbt-results-stat,
+.cbt-result-share-panel {
+  border-color: hsl(var(--border));
+  background: hsl(var(--card));
+  color: hsl(var(--card-foreground));
+}
+.cbt-results-heading h1,
+.cbt-results-panel-heading h2,
+.cbt-results-review-heading h2,
+.cbt-results-stat span {
+  color: hsl(var(--foreground));
+}
+.cbt-results-heading h1 svg {
+  color: hsl(var(--primary));
+}
+.cbt-results-actions .cbt-results-retry {
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
+}
+.cbt-results-actions .cbt-results-share {
+  border-color: hsl(var(--primary) / 0.28);
+  background: hsl(var(--primary) / 0.08);
+  color: hsl(var(--primary));
+  box-shadow: none;
+}
+.cbt-results-back {
+  display: none;
+}
+.cbt-results-back svg {
+  width: 17px;
+  height: 17px;
+}
+@media (max-width: 959px) {
+  .cbt-results-page {
+    background: hsl(var(--background));
+    padding-top: 0;
+  }
+  .cbt-results-header {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 10px;
+    margin: 0;
+    padding: 10px 14px;
+    border-width: 0 0 1px;
+    border-radius: 0;
+    background: hsl(var(--background) / 0.96);
+    box-shadow: 0 4px 14px hsl(var(--foreground) / 0.06);
+    backdrop-filter: blur(14px);
+  }
+  .cbt-results-back {
+    display: inline-flex;
+    min-height: 40px;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 5px;
+    padding: 0 9px;
+    border-radius: 10px;
+    color: hsl(var(--primary));
+    font-size: 13px;
+    font-weight: 650;
+  }
+  .cbt-results-heading {
+    flex: 1 1 180px;
+    min-width: 0;
+  }
+  .cbt-results-heading h1 {
+    font-size: 15px;
+    line-height: 1.3;
+  }
+  .cbt-results-heading h1 svg {
+    width: 17px;
+    height: 17px;
+  }
+  .cbt-results-heading > p:not(.cbt-results-scoreline) {
+    display: none;
+  }
+  .cbt-results-heading > .cbt-results-scoreline {
+    margin-top: 3px;
+    font-size: 11px;
+  }
+  .cbt-results-actions {
+    width: 100%;
+    justify-content: stretch;
+    gap: 6px;
+  }
+  .cbt-results-actions > button,
+  .cbt-results-actions [data-radix-dropdown-menu-trigger] {
+    min-height: 40px;
+    flex: 1 1 0;
+    justify-content: center;
+    padding-inline: 8px;
+    font-size: 11px;
+  }
+  .cbt-results-topic-panel,
+  .cbt-results-review-panel {
+    background: hsl(var(--card));
+  }
+  .cbt-result-share-preview {
+    border-color: hsl(var(--border));
+    background: hsl(var(--muted) / 0.45);
+  }
+}
+@media (max-width: 520px) {
+  .cbt-results-header {
+    padding: 8px 10px;
+  }
+  .cbt-results-back {
+    min-height: 38px;
+    padding-inline: 7px;
+  }
+  .cbt-results-heading {
+    flex-basis: 150px;
+  }
+  .cbt-results-heading h1 {
+    font-size: 14px;
+  }
+  .cbt-results-actions > button {
+    min-height: 44px;
+    padding-inline: 5px;
+    font-size: 12px;
+  }
+}
+
+/* Visible keyboard focus for result navigation and sharing controls */
+.cbt-results-back:focus-visible,
+.cbt-results-actions > button:focus-visible,
+.cbt-results-actions [data-radix-dropdown-menu-trigger]:focus-visible,
+.cbt-results-filter:focus-visible,
+.cbt-result-share-content button:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 3px;
+}
+
+.cbt-results-answer-card section[aria-label="English comprehension passage"] button:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}
+
+
+/* Small-screen answer review refinements */
+@media (max-width: 520px) {
+  .cbt-results-filter {
+    min-height: 44px;
+    padding-inline: 14px;
+  }
+
+  .cbt-results-answer-card {
+    scroll-margin-top: 112px;
+  }
+
+  .cbt-results-answer-choice {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 6px 8px;
+    line-height: 1.5;
+  }
+
+  .cbt-results-answer-choice span {
+    overflow-wrap: anywhere;
+  }
+
+  .cbt-results-answer-choice strong {
+    margin-left: auto;
+    white-space: nowrap;
+  }
+
+  .cbt-results-answer-card section[aria-label="English comprehension passage"] button {
+    min-width: 40px;
+    min-height: 40px;
+    touch-action: manipulation;
+  }
+
+  .cbt-results-explanation p {
+    line-height: 1.6;
   }
 }

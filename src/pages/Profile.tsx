@@ -182,7 +182,7 @@ const Profile = () => {
   };
 
   const settingsItems = [
-    { icon: User, label: "Account Settings", action: () => { setEditName(profile?.full_name || ""); setShowEditProfile(true); } },
+    { icon: User, label: "Account Settings", action: () => navigate("/account") },
     { icon: Bell, label: "Notification Preferences", action: () => toast({ title: "Coming soon", description: "Notification settings will be available soon." }) },
     { icon: Clock, label: "Replay Dashboard Tour (Mobile)", action: () => { localStorage.removeItem("weblines_tour_completed"); navigate("/dashboard"); toast({ title: "Tour reset!", description: "The onboarding tour will play on your next mobile dashboard visit." }); } },
     { icon: HelpCircle, label: "Help & Support", action: () => navigate("/contact") },
@@ -235,7 +235,7 @@ const Profile = () => {
                       aria-label="Upload profile photo"
                       disabled={avatarBusy}
                       onClick={() => avatarInputRef.current?.click()}
-                      className="absolute bottom-0 right-0 flex h-8 w-8 items-center justify-center rounded-full border-2 border-white bg-[#7435df] text-white shadow-md disabled:opacity-60"
+                      className="absolute -bottom-1 -right-1 flex h-10 w-10 items-center justify-center rounded-full border-2 border-white bg-[#7435df] text-white shadow-md disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7435df] focus-visible:ring-offset-2"
                     >
                       {avatarBusy
                         ? <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white border-t-transparent" />
@@ -265,7 +265,7 @@ const Profile = () => {
                   <div key={stat.label} className="flex min-w-0 flex-col items-center justify-center px-2 py-2 text-center">
                     <stat.icon aria-hidden="true" className={`mb-1 h-5 w-5 ${stat.color}`} />
                     <p className="text-xl font-bold leading-6 text-[#171b2d]">{stat.value}</p>
-                    <p className="mt-0.5 text-[11px] leading-4 text-[#687386]">{stat.label}</p>
+                    <p className="mt-0.5 text-sm leading-5 text-[#687386]">{stat.label}</p>
                   </div>
                 ))}
                 <div className="col-span-2 flex min-w-0 items-center justify-center gap-3 px-3 py-3 text-left sm:col-span-4 lg:col-span-1 lg:justify-start lg:pl-4">
@@ -273,7 +273,7 @@ const Profile = () => {
                     {bestSubject ? "A+" : "—"}
                   </div>
                   <div className="min-w-0">
-                    <p className="text-[11px] leading-4 text-[#687386]">Best Subject</p>
+                    <p className="text-sm leading-5 text-[#687386]">Best Subject</p>
                     <p className="truncate text-sm font-bold text-[#171b2d]">{bestSubject ? capitalize(bestSubject) : "Keep practicing"}</p>
                   </div>
                 </div>
@@ -306,7 +306,7 @@ const Profile = () => {
               </CardContent>
             </Card>
             {weakSubject && (
-              <p className="mt-2 text-xs text-[#687386]">
+              <p className="mt-2 text-sm text-[#687386]">
                 Focus area: <span className="font-semibold text-[#171b2d]">{capitalize(weakSubject)}</span>
               </p>
             )}
@@ -321,14 +321,14 @@ const Profile = () => {
                     <Award className="h-4 w-4 text-emerald-600" />
                   </div>
                   <span className="min-w-0 flex-1 text-sm font-medium text-[#252b3a]">Complete 3 practice tests this week</span>
-                  {stats.sessions >= 3 ? <Check className="h-5 w-5 shrink-0 text-emerald-600" /> : <span className="text-xs font-medium text-[#7b8494]">{stats.sessions}/3</span>}
+                  {stats.sessions >= 3 ? <Check className="h-5 w-5 shrink-0 text-emerald-600" /> : <span className="text-sm font-medium text-[#7b8494]">{stats.sessions}/3</span>}
                 </div>
                 <div className="flex min-h-[62px] items-center gap-3 px-4 py-3">
                   <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-amber-50">
                     <Flame className="h-4 w-4 text-amber-500" />
                   </div>
                   <span className="min-w-0 flex-1 text-sm font-medium text-[#252b3a]">Study for 5 hours this weekend</span>
-                  <span className="text-xs text-[#7b8494]">In progress</span>
+                  <span className="text-sm text-[#7b8494]">In progress</span>
                 </div>
               </CardContent>
             </Card>
@@ -343,7 +343,7 @@ const Profile = () => {
                     key={item.label}
                     type="button"
                     onClick={item.action}
-                    className="flex min-h-[54px] w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-[#f8f7fb]"
+                    className="flex min-h-[60px] w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-[#f8f7fb] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#7435df]"
                   >
                     <item.icon aria-hidden="true" className="h-[18px] w-[18px] shrink-0 text-[#8a919e]" />
                     <span className="flex-1 text-sm font-medium text-[#252b3a]">{item.label}</span>
@@ -366,8 +366,8 @@ const Profile = () => {
 
       {/* Edit Profile Dialog */}
       {showEditProfile && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
-          <motion.div role="dialog" aria-modal="true" aria-labelledby="edit-profile-title" initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="w-full max-w-sm rounded-2xl border border-border bg-card p-6 shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-black/50 p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] backdrop-blur-sm sm:items-center sm:p-4">
+          <motion.div role="dialog" aria-modal="true" aria-labelledby="edit-profile-title" initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="my-auto max-h-[min(90dvh,36rem)] w-full max-w-sm overflow-y-auto rounded-2xl border border-border bg-card p-5 shadow-2xl sm:p-6">
             <h3 id="edit-profile-title" className="mb-4 text-base font-bold">Edit Profile</h3>
             <div className="space-y-3">
               <div className="space-y-1.5">
@@ -377,19 +377,19 @@ const Profile = () => {
                   value={editName}
                   onChange={(e) => setEditName(e.target.value)}
                   placeholder="Enter your name"
-                  className="h-10 text-sm"
+                  className="h-11 text-sm"
                 />
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="edit-profile-email" className="text-xs">Email</Label>
-                <Input id="edit-profile-email" value={user.email || ""} disabled className="h-10 bg-secondary text-sm" />
+                <Input id="edit-profile-email" value={user.email || ""} disabled className="h-11 bg-secondary text-sm" />
               </div>
             </div>
-            <div className="flex gap-3 mt-4">
-              <Button variant="outline" className="flex-1 h-10 text-sm rounded-xl" onClick={() => setShowEditProfile(false)}>
+            <div className="mt-5 flex gap-3">
+              <Button variant="outline" className="h-11 flex-1 rounded-xl text-sm" onClick={() => setShowEditProfile(false)}>
                 Cancel
               </Button>
-              <Button className="flex-1 h-10 text-sm rounded-xl" onClick={handleSaveProfile} disabled={saving || !editName.trim()}>
+              <Button className="h-11 flex-1 rounded-xl text-sm" onClick={handleSaveProfile} disabled={saving || !editName.trim()}>
                 {saving ? "Saving..." : "Save"}
               </Button>
             </div>

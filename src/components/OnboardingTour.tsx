@@ -209,11 +209,11 @@ const OnboardingTour = ({ active, onDismiss, steps = DASHBOARD_STEPS, onStepChan
                       <Icon className="h-5 w-5" />
                     </div>
                     <div className="min-w-0">
-                      <p className="mb-0.5 text-[9px] font-bold uppercase tracking-[0.18em] text-primary">ROCKCBT QUICK TOUR</p>
+                      <p className="mb-0.5 text-[10px] font-bold uppercase tracking-[0.18em] text-primary">ROCKCBT QUICK TOUR</p>
                       <h3 id="tour-step-title" className="text-sm font-bold leading-tight">{currentStep.title}</h3>
                     </div>
                 </div>
-                  <span className="shrink-0 rounded-full bg-secondary px-2 py-1 text-[10px] font-bold tabular-nums text-muted-foreground">{String(step + 1).padStart(2, "0")} / {String(total).padStart(2, "0")}</span>
+                  <span className="shrink-0 rounded-full bg-secondary px-2 py-1 text-[11px] font-bold tabular-nums text-muted-foreground">{String(step + 1).padStart(2, "0")} / {String(total).padStart(2, "0")}</span>
               </div>
 
                 <p className="mb-4 text-sm leading-relaxed text-muted-foreground">{currentStep.message}</p>

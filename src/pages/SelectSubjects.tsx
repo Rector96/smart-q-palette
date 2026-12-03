@@ -44,7 +44,8 @@ const SelectSubjects = () => {
   const [customMinutes, setCustomMinutes] = useState("60");
   const [questionCounts, setQuestionCounts] = useState<Record<string, string>>({});
   const [adaptivePractice, setAdaptivePractice] = useState(false);
-  const bottomRef = useRef<HTMLDivElement>(null);
+  const subjectSectionRef = useRef<HTMLDivElement>(null);
+  const questionSectionRef = useRef<HTMLDivElement>(null);
 
   const isMock = mode === "mock";
   const maxSubjects = isMock ? 4 : 1;
@@ -140,7 +141,9 @@ const SelectSubjects = () => {
 
   useEffect(() => {
     if (selected.length > 0) {
-      const timer = window.setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" }), 150);
+      const timer = window.setTimeout(() => {
+        questionSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 180);
       return () => window.clearTimeout(timer);
     }
   }, [selected]);
@@ -154,6 +157,9 @@ const SelectSubjects = () => {
   const handleYearChange = (value: string) => {
     setSelectedYear(value);
     setSelected([]);
+    window.setTimeout(() => {
+      subjectSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 180);
   };
 
   const handleStart = () => {
@@ -194,7 +200,7 @@ const SelectSubjects = () => {
     <div className="min-h-screen bg-background">
       <header className="border-b border-border bg-card/80 backdrop-blur-sm sticky top-0 z-10">
         <div className="max-w-3xl mx-auto px-4 py-3 flex items-center gap-3">
-          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => navigate("/dashboard")}>
+          <Button variant="ghost" size="icon" className="h-10 w-10" onClick={() => navigate("/dashboard")}>
             <ArrowLeft className="h-4 w-4" />
           </Button>
           <Logo size="sm" showText={false} />
@@ -202,8 +208,8 @@ const SelectSubjects = () => {
         </div>
       </header>
 
-      <main className="max-w-3xl mx-auto px-4 py-6">
-        <p className="text-xs text-muted-foreground mb-4">
+      <main className="max-w-3xl mx-auto px-4 pt-6 pb-28 sm:pb-8">
+        <p className="text-sm text-muted-foreground mb-4">
           {mode === "revision"
             ? "Choose a subject to review. Questions you have practised and are due to repeat will appear first."
             : isMock
@@ -231,10 +237,10 @@ const SelectSubjects = () => {
                       className={cn("h-full border-2 transition-all cursor-pointer shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2", isSelected ? "border-primary bg-primary/5 shadow-md" : "border-border/50 hover:border-primary/30", !hasContent && "opacity-60")}
                       onClick={() => handleExamChange(exam)}
                     >
-                      <CardContent className="p-4 text-center">
+                      <CardContent className="min-h-[88px] p-4 text-center flex flex-col items-center justify-center">
                         <GraduationCap className="h-6 w-6 mx-auto mb-2 text-primary" />
-                        <p className="text-xs font-medium">{exam}</p>
-                        <p className="text-[10px] text-muted-foreground mt-1">{hasContent ? (catalogProvider === "sdashapi" ? "SdashAPI catalog" : "ROCKCBT bank ready") : "No questions yet"}</p>
+                        <p className="text-sm font-semibold">{exam}</p>
+                        <p className="text-[11px] text-muted-foreground mt-1">{hasContent ? (catalogProvider === "sdashapi" ? "SdashAPI catalog" : "ROCKCBT bank ready") : "No questions yet"}</p>
                       </CardContent>
                     </Card>
                   </motion.div>
@@ -287,7 +293,7 @@ const SelectSubjects = () => {
             )}
 
             {examination && selectedYear && (
-              <div>
+              <div ref={subjectSectionRef} className="scroll-mt-24">
                 <div className="flex items-center justify-between mb-3">
                   <div>
                     <h2 className="text-sm font-bold">Select {isMock ? "4 Subjects" : "Subjects"}</h2>
@@ -319,7 +325,7 @@ const SelectSubjects = () => {
                             <CardContent className="p-4 text-center relative">
                               {isSelected && <div className="absolute top-2 right-2 h-5 w-5 rounded-full bg-primary flex items-center justify-center"><Check className="h-3 w-3 text-primary-foreground" /></div>}
                               <Icon className="h-6 w-6 mx-auto mb-2 text-primary" />
-                              <p className="text-xs font-medium">{getSubjectLabel(name)}</p>
+                              <p className="text-sm font-medium">{getSubjectLabel(name)}</p>
                             </CardContent>
                           </Card>
                         </motion.div>
@@ -357,7 +363,7 @@ const SelectSubjects = () => {
               </Card>
             )}
 
-            <Card className="border-border/50 shadow-sm">
+            <Card ref={questionSectionRef} className="scroll-mt-24 border-border/50 shadow-sm">
               <CardContent className="p-4 space-y-4">
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex items-center gap-2"><Hash className="h-4 w-4 text-primary" /><Label className="text-sm font-semibold">{isMock ? "Questions per Subject" : "Number of Questions"}</Label></div>
@@ -368,9 +374,9 @@ const SelectSubjects = () => {
                     <Label htmlFor={`question-count-${subject}`} className="text-sm font-medium">{getSubjectLabel(subject)}</Label>
                     <div className="flex flex-wrap items-center justify-end gap-2">
                       {[10, 20, 40, maxQuestionsPerSubject].map((preset) => (
-                        <Button key={preset} type="button" size="sm" variant={Number(questionCounts[subject]) === preset ? "default" : "outline"} className="h-8 px-2 text-xs" onClick={() => setQuestionCounts((current) => ({ ...current, [subject]: String(preset) }))}>{preset}</Button>
+                        <Button key={preset} type="button" size="sm" variant={Number(questionCounts[subject]) === preset ? "default" : "outline"} className="h-11 min-w-11 px-3 text-xs" onClick={() => setQuestionCounts((current) => ({ ...current, [subject]: String(preset) }))}>{preset}</Button>
                       ))}
-                      <Input id={`question-count-${subject}`} type="text" inputMode="numeric" value={questionCounts[subject] ?? ""} onChange={(event) => setQuestionCounts((current) => ({ ...current, [subject]: event.target.value.replace(/\D/g, "").slice(0, 2) }))} className="h-9 w-16 text-sm" placeholder="10" />
+                      <Input id={`question-count-${subject}`} type="text" inputMode="numeric" value={questionCounts[subject] ?? ""} onChange={(event) => setQuestionCounts((current) => ({ ...current, [subject]: event.target.value.replace(/\D/g, "").slice(0, 2) }))} className="h-11 w-20 text-sm" placeholder="10" />
                     </div>
                   </div>
                 ))}
@@ -384,13 +390,13 @@ const SelectSubjects = () => {
                 <div className="flex items-center gap-2 mb-3"><Clock className="h-4 w-4 text-primary" /><Label className="text-sm font-semibold">Set Exam Duration</Label></div>
                 <div className="flex flex-wrap gap-2 mb-3">
                   {[30, 45, 60, 90, 120].map((minutes) => (
-                    <Button key={minutes} type="button" size="sm" variant={Number(customMinutes) === minutes ? "default" : "outline"} className="h-8 text-xs" onClick={() => setCustomMinutes(String(minutes))}>
+                    <Button key={minutes} type="button" size="sm" variant={Number(customMinutes) === minutes ? "default" : "outline"} className="h-11 text-xs" onClick={() => setCustomMinutes(String(minutes))}>
                       {minutes} min
                     </Button>
                   ))}
                 </div>
-                <div className="flex items-center gap-3">
-                  <Input type="text" inputMode="numeric" value={customMinutes} onChange={(e) => setCustomMinutes(e.target.value.replace(/\D/g, "").slice(0, 4))} className="h-9 w-28 text-sm" placeholder="60" />
+                <div className="flex flex-wrap items-center gap-3">
+                  <Input type="text" inputMode="numeric" value={customMinutes} onChange={(e) => setCustomMinutes(e.target.value.replace(/\D/g, "").slice(0, 4))} className="h-11 w-28 text-sm" placeholder="60" />
                   <span className="text-xs text-muted-foreground">minutes — choose a preset or enter any duration</span>
                 </div>
               </CardContent>
@@ -398,13 +404,13 @@ const SelectSubjects = () => {
             )}
 
             <div className="flex justify-center">
-              <Button onClick={handleStart} disabled={!examination || !selectedYear || selected.length === 0 || (isMock && selected.length !== 4) || selected.some((subject) => !Number.isInteger(Number(questionCounts[subject])) || Number(questionCounts[subject]) < 1 || Number(questionCounts[subject]) > maxQuestionsPerSubject) || ((mode === "cbt" || mode === "mock") && (!Number.isInteger(Number(customMinutes)) || Number(customMinutes) < 1 || Number(customMinutes) > 1440))} className="h-10 px-8 text-sm shadow-md">
+              <Button onClick={handleStart} disabled={!examination || !selectedYear || selected.length === 0 || (isMock && selected.length !== 4) || selected.some((subject) => !Number.isInteger(Number(questionCounts[subject])) || Number(questionCounts[subject]) < 1 || Number(questionCounts[subject]) > maxQuestionsPerSubject) || ((mode === "cbt" || mode === "mock") && (!Number.isInteger(Number(customMinutes)) || Number(customMinutes) < 1 || Number(customMinutes) > 1440))} className="min-h-12 w-full px-6 text-sm font-semibold shadow-md transition-transform active:scale-[0.99] sm:w-auto sm:min-w-56">
                 Start {mode === "practice" ? "Practice" : mode === "cbt" ? "Exam" : mode === "mock" ? "Mock Exam" : "Revision"} — {totalQuestionCount} Questions
               </Button>
             </div>
           </motion.div>
         )}
-        <div ref={bottomRef} className="scroll-mb-[calc(5.25rem+env(safe-area-inset-bottom,0px))]" />
+
       </main>
     </div>
   );

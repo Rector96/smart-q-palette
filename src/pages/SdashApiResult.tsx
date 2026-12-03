@@ -113,7 +113,7 @@ const SdashApiResult = () => {
           </Button>
           <div>
             <p className="text-sm font-bold">Past Questions Result</p>
-            <p className="text-[10px] text-muted-foreground">
+            <p className="text-sm text-muted-foreground">
               {[result.examination, result.subject, result.examYear ?? result.exam_year].filter(Boolean).join(" · ")}
             </p>
           </div>
@@ -134,15 +134,15 @@ const SdashApiResult = () => {
             <div className="grid grid-cols-3 gap-3 pt-2">
               <div>
                 <p className="text-2xl font-bold">{correct}</p>
-                <p className="text-[10px] text-muted-foreground">Correct</p>
+                <p className="text-sm text-muted-foreground">Correct</p>
               </div>
               <div>
                 <p className="text-2xl font-bold">{Math.max(0, total - correct)}</p>
-                <p className="text-[10px] text-muted-foreground">Incorrect / Blank</p>
+                <p className="text-sm text-muted-foreground">Incorrect / Blank</p>
               </div>
               <div>
                 <p className="text-2xl font-bold">{total}</p>
-                <p className="text-[10px] text-muted-foreground">Total</p>
+                <p className="text-sm text-muted-foreground">Total</p>
               </div>
             </div>
           </CardContent>
@@ -150,7 +150,7 @@ const SdashApiResult = () => {
 
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-bold">Answer Review</h2>
-          <span className="text-xs text-muted-foreground">{questions.length} questions</span>
+          <span className="text-sm text-muted-foreground">{questions.length} questions</span>
         </div>
 
         {questions.map((question, index) => {
@@ -183,7 +183,7 @@ const SdashApiResult = () => {
                     return (
                       <div
                         key={letter}
-                        className={`flex items-start gap-2 rounded-lg border p-2.5 text-xs ${
+                        className={`flex items-start gap-2 rounded-lg border p-2.5 text-sm ${
                           isAnswer
                             ? "border-emerald-500/40 bg-emerald-500/5"
                             : isSelected
@@ -200,12 +200,12 @@ const SdashApiResult = () => {
                   })}
                 </div>
 
-                {!selected && <p className="text-xs text-muted-foreground">You did not answer this question.</p>}
+                {!selected && <p className="text-sm text-muted-foreground">You did not answer this question.</p>}
 
                 {question.solution && (
                   <div className="rounded-lg bg-muted/60 p-3">
-                    <p className="mb-1 text-xs font-semibold">Explanation</p>
-                    <p className="whitespace-pre-wrap text-xs leading-5 text-muted-foreground">{question.solution}</p>
+                    <p className="mb-1 text-sm font-semibold">Explanation</p>
+                    <p className="whitespace-pre-wrap text-sm leading-6 text-muted-foreground">{question.solution}</p>
                   </div>
                 )}
               </CardContent>

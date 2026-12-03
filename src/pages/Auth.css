@@ -82,7 +82,11 @@
 
 @media (max-width: 767px) {
   .auth-shell {
-    grid-template-rows: 92px minmax(0, 1fr);
+    height: auto;
+    min-height: 100dvh;
+    overflow-x: hidden;
+    overflow-y: auto;
+    grid-template-rows: 92px minmax(calc(100dvh - 92px), auto);
   }
 
   .auth-brand {
@@ -127,7 +131,10 @@
   }
 
   .auth-panel {
-    padding: 4px 16px;
+    height: auto;
+    min-height: calc(100dvh - 92px);
+    overflow: visible;
+    padding: 20px 16px;
   }
 
   .auth-title {
@@ -150,8 +157,8 @@
   }
 
   .auth-label {
-    font-size: 11px;
-    line-height: 13px;
+    font-size: 12px;
+    line-height: 15px;
   }
 
   .auth-input {
@@ -172,8 +179,8 @@
 
   .auth-terms {
     margin-top: 5px;
-    font-size: 10px;
-    line-height: 13px;
+    font-size: 11px;
+    line-height: 14px;
   }
 }
 
