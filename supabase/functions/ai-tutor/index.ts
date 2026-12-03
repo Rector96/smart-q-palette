@@ -1,4 +1,5 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { createClient } from "npm:@supabase/supabase-js@2";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -80,6 +81,38 @@ function validateTutorJson(raw: string): string | null {
 }
 
 serve(async (req) => {
+  let quotaUserId: string | null = null;
+  let quotaReserved = false;
+  let serviceClient: ReturnType<typeof createClient> | null = null;
+
+  const releaseQuota = async () => {
+    if (!quotaReserved || !quotaUserId || !serviceClient) return;
+    try {
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const { data: profile, error } = await serviceClient
+          .from("profiles")
+          .select("ai_tutor_usage")
+          .eq("user_id", quotaUserId)
+          .maybeSingle();
+        if (error || !profile) break;
+        const currentCount = Math.max(0, Number(profile.ai_tutor_usage) || 0);
+        if (currentCount === 0) break;
+        const { data: updated } = await serviceClient
+          .from("profiles")
+          .update({ ai_tutor_usage: currentCount - 1 })
+          .eq("user_id", quotaUserId)
+          .eq("ai_tutor_usage", currentCount)
+          .select("ai_tutor_usage")
+          .maybeSingle();
+        if (updated) break;
+      }
+    } catch (error) {
+      console.error("Could not release failed AI Tutor usage reservation:", error);
+    } finally {
+      quotaReserved = false;
+    }
+  };
+
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
   if (req.method !== "POST") return jsonError("Method not allowed.", 405);
 
@@ -95,6 +128,82 @@ serve(async (req) => {
       }
       return { role: message.role, content: message.content.slice(0, 12000) };
     });
+
+    // Enforce the five-answer free allowance on the server. A conditional update
+    // reserves a use atomically, so parallel requests cannot exceed the limit.
+    const authorization = req.headers.get("Authorization") ?? "";
+    const token = authorization.replace(/^Bearer\\s+/i, "");
+    if (!token || token === authorization) {
+      return jsonError("Please sign in to use ROCKCBT AI Tutor.", 401);
+    }
+    const supabaseUrl = Deno.env.get("SUPABASE_URL");
+    const secretKeysRaw = Deno.env.get("SUPABASE_SECRET_KEYS");
+    const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    let secretKey = serviceRoleKey;
+    if (!secretKey && secretKeysRaw) {
+      try {
+        secretKey = JSON.parse(secretKeysRaw).default;
+      } catch {
+        console.error("SUPABASE_SECRET_KEYS is not valid JSON.");
+      }
+    }
+    if (!supabaseUrl || !secretKey) {
+      return jsonError("AI Tutor access could not be verified. Please try again later.", 503);
+    }
+    serviceClient = createClient(supabaseUrl, secretKey, {
+      auth: { autoRefreshToken: false, persistSession: false },
+    });
+    const { data: authData, error: authError } = await serviceClient.auth.getUser(token);
+    if (authError || !authData.user) {
+      return jsonError("Your session is invalid. Please sign in again.", 401);
+    }
+    quotaUserId = authData.user.id;
+
+    let quotaChecked = false;
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const { data: profile, error: profileError } = await serviceClient
+        .from("profiles")
+        .select("ai_tutor_usage,is_subscribed")
+        .eq("user_id", quotaUserId)
+        .maybeSingle();
+      if (profileError || !profile) {
+        console.error("Could not read AI Tutor quota:", profileError?.message);
+        return jsonError("Your AI Tutor access could not be checked. Please try again.", 503);
+      }
+      if (profile.is_subscribed === true) {
+        quotaChecked = true;
+        break;
+      }
+      const currentCount = Math.max(0, Number(profile.ai_tutor_usage) || 0);
+      if (currentCount >= 5) {
+        return new Response(JSON.stringify({
+          error: "FREE_TUTOR_LIMIT_REACHED",
+          message: "You've used all 5 free AI Tutor answers. Unlock Lifetime PRO for ₦2,500 to keep learning without limits.",
+          limit: 5,
+        }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }
+      const { data: updated, error: updateError } = await serviceClient
+        .from("profiles")
+        .update({ ai_tutor_usage: currentCount + 1 })
+        .eq("user_id", quotaUserId)
+        .eq("ai_tutor_usage", currentCount)
+        .eq("is_subscribed", false)
+        .select("ai_tutor_usage")
+        .maybeSingle();
+      if (updateError) {
+        console.error("Could not reserve AI Tutor usage:", updateError.message);
+        return jsonError("Your AI Tutor access could not be updated. Please try again.", 503);
+      }
+      if (updated) {
+        quotaReserved = true;
+        quotaChecked = true;
+        break;
+      }
+      // The profile changed during this request; re-read and retry safely.
+    }
+    if (!quotaChecked) {
+      return jsonError("Your AI Tutor access is busy. Please try again.", 503);
+    }
 
     const safeStudentName = typeof studentName === "string"
       ? studentName.trim().replace(/[^\p{L}\p{M}\s'-]/gu, "").slice(0, 60)
@@ -181,6 +290,7 @@ Your goal is to help each learner understand, remember and solve the next questi
     const geminiKey = Deno.env.get("GEMINI_API_KEY");
     if (!groqKey && !geminiKey) {
       console.error("Neither GROQ_API_KEY nor GEMINI_API_KEY is configured.");
+      await releaseQuota();
       return jsonError("AI service is not configured yet. Please try again later.", 503);
     }
 
@@ -256,6 +366,7 @@ Your goal is to help each learner understand, remember and solve the next questi
     }
 
     if (!assistantContent) {
+      await releaseQuota();
       return jsonError(
         lastStatus === 429
           ? "The AI services are currently busy. Please try again shortly."
@@ -263,6 +374,8 @@ Your goal is to help each learner understand, remember and solve the next questi
         lastStatus === 429 ? 429 : 503,
       );
     }
+
+    // The reservation is now a completed free answer. Paid users were not charged.
 
     if (shouldStream) {
       const encoder = new TextEncoder();
@@ -290,6 +403,7 @@ Your goal is to help each learner understand, remember and solve the next questi
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (error) {
+    await releaseQuota();
     console.error("ai-tutor error:", error);
     return jsonError(error instanceof Error ? error.message : "Unable to process this request.", 500);
   }
