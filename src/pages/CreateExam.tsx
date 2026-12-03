@@ -87,14 +87,8 @@ const CreateExam = () => {
     if (!isPro && aiUsage >= MAX_FREE_AI) { setShowSub(true); return; }
     setGenerating(true);
     try {
-      const resp = await supabase.functions.invoke("ai-tutor", {
-        body: {
-          stream: false,
-          messages: [{
-            role: "user",
-            content: `Generate exactly ${aiCount} multiple choice questions about "${aiTopic}" for a JAMB-style exam. Where appropriate, group related English comprehension questions around a shared reading passage and include that passage in a "passage" field; otherwise set passage to an empty string. Return ONLY a valid JSON array (no markdown, no code blocks) where each object has: passage, question_text, option_a, option_b, option_c, option_d, correct_answer (A/B/C/D). Ensure questions are diverse and well-structured.`
-          }]
-        }
+      const resp = await supabase.functions.invoke("ai-builder", {
+        body: { topic: aiTopic, count: aiCount }
       });
 
       if (resp.error) throw new Error(resp.error.message);
@@ -116,8 +110,7 @@ const CreateExam = () => {
         if (user && !isPro) {
           const newUsage = aiUsage + 1;
           setAiUsage(newUsage);
-          const { error } = await supabase.from("profiles").update({ ai_builder_usage: newUsage }).eq("user_id", user.id);
-          if (error) console.error("Could not update AI builder usage:", error.message);
+          // The AI Builder Edge Function records usage securely.
         }
       } else {
         throw new Error("Could not parse AI response");
