@@ -13,7 +13,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 
 type Message = { role: "user" | "assistant"; content: string; structured?: TutorStructured; retryPrompt?: string };
 const CHAT_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/ai-tutor`;
-const MAX_FREE_USES = 2;
+const MAX_FREE_USES = 5;
 
 type JsonRecord = Record<string, unknown>;
 type TutorCardRecord = JsonRecord & { heading: string; explanation: string; formula?: string | null };
@@ -199,7 +199,12 @@ const AITutor = () => {
 
       if (!resp.ok) {
         const errData = await resp.json().catch(() => ({}));
-        throw new Error(errData.error || `Error ${resp.status}`);
+        if (resp.status === 403 && errData.error === "FREE_TUTOR_LIMIT_REACHED") {
+          setBlocked(true);
+          setShowSub(true);
+          throw new Error(errData.message || "You've used all 5 free AI Tutor answers. Unlock Lifetime PRO to continue.");
+        }
+        throw new Error(errData.message || errData.error || `Error ${resp.status}`);
       }
       if (!resp.body) throw new Error("No response body");
 
@@ -251,11 +256,13 @@ const AITutor = () => {
       setIsLoading(false);
       inputRef.current?.focus();
       if (user && !isPro && responseSucceeded) {
+        // The Edge Function records usage securely; update only the local display here.
         const newCount = usageCount + 1;
         setUsageCount(newCount);
-        const { error } = await supabase.from("profiles").update({ ai_tutor_usage: newCount }).eq("user_id", user.id);
-        if (error) console.error("Could not update AI tutor usage:", error.message);
-        if (newCount >= MAX_FREE_USES) setBlocked(true);
+        if (newCount >= MAX_FREE_USES) {
+          setBlocked(true);
+          setShowSub(true);
+        }
       }
     }
   };
@@ -281,8 +288,8 @@ const AITutor = () => {
         <motion.div initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="max-w-sm w-full space-y-4 text-center">
           <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-primary/10"><Lock className="h-8 w-8 text-primary" /></div>
           <h2 className="text-lg font-bold">AI Tutor Limit Reached</h2>
-          <p className="text-sm text-muted-foreground">You've used your {MAX_FREE_USES} free AI Tutor sessions. Subscribe for just <span className="font-bold text-foreground">₦2,500</span> to get unlimited access!</p>
-          <Button className="h-11 w-full" onClick={() => setShowSub(true)}>Subscribe Now — ₦2,500</Button>
+          <p className="text-sm text-muted-foreground">You've used all {MAX_FREE_USES} free AI Tutor answers. Unlock Lifetime PRO for just <span className="font-bold text-foreground">₦2,500</span> and keep learning without limits!</p>
+          <Button className="h-11 w-full" onClick={() => setShowSub(true)}>Unlock Lifetime PRO — ₦2,500</Button>
           <Button variant="ghost" className="w-full" onClick={() => navigate("/dashboard")}>Back to Dashboard</Button>
         </motion.div>
         <SubscriptionModal open={showSub} onOpenChange={setShowSub} />
