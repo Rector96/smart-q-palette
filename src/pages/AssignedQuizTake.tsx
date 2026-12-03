@@ -159,6 +159,7 @@ const AssignedQuizTake = () => {
 
   const choose = async (option: string) => {
     if (!attempt || !room || saving || result || secondsLeft <= 0) return;
+    const previousAnswer = answers[questionIndex];
     setAnswers(current => ({ ...current, [questionIndex]: option }));
     setSaving(true);
     try {
@@ -183,6 +184,12 @@ const AssignedQuizTake = () => {
       if (responseStatus === 409) {
         void finalize(true);
       } else {
+        setAnswers(current => {
+          const next = { ...current };
+          if (previousAnswer) next[questionIndex] = previousAnswer;
+          else delete next[questionIndex];
+          return next;
+        });
         toast({ title: "Answer could not be saved", description: error instanceof Error ? error.message : "Try again.", variant: "destructive" });
       }
     } finally {
