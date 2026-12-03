@@ -129,7 +129,6 @@ serve(async (req) => {
       return { role: message.role, content: message.content.slice(0, 12000) };
     });
 
-    if (useStructured) {
     // Enforce the five-answer free allowance on the server. A conditional update
     // reserves a use atomically, so parallel requests cannot exceed the limit.
     const authorization = req.headers.get("Authorization") ?? "";
@@ -206,7 +205,6 @@ serve(async (req) => {
       return jsonError("Your AI Tutor access is busy. Please try again.", 503);
     }
 
-    }
 
     const safeStudentName = typeof studentName === "string"
       ? studentName.trim().replace(/[^\p{L}\p{M}\s'-]/gu, "").slice(0, 60)
