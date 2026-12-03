@@ -106,6 +106,16 @@ export function TutorMessage({
   const [isSaved, setIsSaved] = useState(false);
   const { toast } = useToast();
 
+  useEffect(() => {
+    if (response.type !== "lesson") { setIsSaved(false); return; }
+    const content = [response.title, response.summary, ...response.cards.map((card, index) => (index + 1) + ". " + card.heading + "\n" + card.explanation + (card.formula ? "\nFormula: " + card.formula : "")), (response.callout?.label || "Exam tip") + ": " + (response.callout?.text || ""), response.practice ? "Practice: " + response.practice.question + "\nHint: " + response.practice.hint : ""].filter(Boolean).join("\n\n");
+    const sync = () => { try { const stored = JSON.parse(window.localStorage.getItem("rockcbt-saved-tutor-lessons") || "[]"); setIsSaved(Array.isArray(stored) && stored.some((item: { content?: string } | null) => item?.content === content)); } catch { setIsSaved(false); } };
+    sync();
+    window.addEventListener("rockcbt:saved-lessons-updated", sync);
+    window.addEventListener("storage", sync);
+    return () => { window.removeEventListener("rockcbt:saved-lessons-updated", sync); window.removeEventListener("storage", sync); };
+  }, [response]);
+
   if (response.type === "chat") {
     return (
       <div className="flex items-start gap-3">
@@ -117,13 +127,7 @@ export function TutorMessage({
     );
   }
 
-  const lessonText = [
-    response.title,
-    response.summary,
-    ...response.cards.map((card, index) => (index + 1) + ". " + card.heading + "\n" + card.explanation + (card.formula ? "\nFormula: " + card.formula : "")),
-    (response.callout?.label || "Exam tip") + ": " + (response.callout?.text || ""),
-    response.practice ? "Practice: " + response.practice.question + "\nHint: " + response.practice.hint : "",
-  ].filter(Boolean).join("\n\n");
+  const lessonText = [response.title, response.summary, ...response.cards.map((card, index) => (index + 1) + ". " + card.heading + "\n" + card.explanation + (card.formula ? "\nFormula: " + card.formula : "")), (response.callout?.label || "Exam tip") + ": " + (response.callout?.text || ""), response.practice ? "Practice: " + response.practice.question + "\nHint: " + response.practice.hint : ""].filter(Boolean).join("\n\n");
 
   const copyLesson = async () => {
     try {
