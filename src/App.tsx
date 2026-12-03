@@ -21,6 +21,7 @@ const PastQuestions = lazy(() => import("./pages/PastQuestions"));
 const Exam = lazy(() => import("./pages/Exam"));
 const Results = lazy(() => import("./pages/Results"));
 const AITutor = lazy(() => import("./pages/AITutor"));
+const SavedTutorLessons = lazy(() => import("./pages/SavedTutorLessons"));
 const Profile = lazy(() => import("./pages/Profile"));
 const FAQ = lazy(() => import("./pages/FAQ"));
 const Privacy = lazy(() => import("./pages/Privacy"));
@@ -129,6 +130,7 @@ const App = () => (
               <Route path="/referrals" element={<ProtectedRoute><AppLayout><Referral /></AppLayout></ProtectedRoute>} />
               <Route path="/notifications" element={<ProtectedRoute><AppLayout><Notifications /></AppLayout></ProtectedRoute>} />
               <Route path="/ai-tutor" element={<ProtectedRoute><AppLayout><AITutor /></AppLayout></ProtectedRoute>} />
+              <Route path="/saved-lessons" element={<ProtectedRoute><AppLayout><SavedTutorLessons /></AppLayout></ProtectedRoute>} />
               <Route path="/profile" element={<ProtectedRoute><AppLayout><Profile /></AppLayout></ProtectedRoute>} />
               <Route path="/select-subjects" element={<ProtectedRoute><AppLayout><SelectSubjects /></AppLayout></ProtectedRoute>} />
               <Route path="/past-questions" element={<ProtectedRoute><PastQuestions /></ProtectedRoute>} />
