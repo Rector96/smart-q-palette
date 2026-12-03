@@ -111,6 +111,49 @@ Deno.serve(async (req: Request) => {
       return respond({ joined: { id: target.id, name: target.name } });
     }
 
+    if (action === "teacher_assignments") {
+      const { data: rooms, error: roomsError } = await admin.from("quiz_rooms")
+        .select("id,title,subject,room_code,num_questions,duration_seconds,assignment_deadline,status,created_at,class_id")
+        .eq("host_id", user.id)
+        .eq("session_mode", "assigned")
+        .order("created_at", { ascending: false })
+        .limit(100);
+      if (roomsError) throw roomsError;
+      const roomIds = (rooms ?? []).map(room => room.id);
+      if (roomIds.length === 0) return respond({ assignments: [] });
+
+      const [{ data: attempts, error: attemptsError }, { data: participants, error: participantsError }] = await Promise.all([
+        admin.from("quiz_attempts")
+          .select("room_id,user_id,status,score,total_questions,started_at,deadline_at,submitted_at")
+          .in("room_id", roomIds)
+          .order("created_at", { ascending: false }),
+        admin.from("quiz_participants")
+          .select("room_id,user_id,display_name")
+          .in("room_id", roomIds),
+      ]);
+      if (attemptsError) throw attemptsError;
+      if (participantsError) throw participantsError;
+
+      const participantNames = new Map((participants ?? []).map(person => [
+        `${person.room_id}:${person.user_id}`,
+        person.display_name,
+      ]));
+      const attemptRows = attempts ?? [];
+      const assignments = (rooms ?? []).map(room => {
+        const roomAttempts = attemptRows.filter(attempt => attempt.room_id === room.id);
+        return {
+          ...room,
+          attempt_count: roomAttempts.length,
+          submitted_count: roomAttempts.filter(attempt => attempt.status === "submitted" || attempt.status === "expired").length,
+          attempts: roomAttempts.map(attempt => ({
+            ...attempt,
+            display_name: participantNames.get(`${attempt.room_id}:${attempt.user_id}`) ?? "Student",
+          })),
+        };
+      });
+      return respond({ assignments });
+    }
+
     if (action === "class_roster") {
       const classId = typeof body.class_id === "string" ? body.class_id : "";
       if (!classId) return respond({ error: "Class ID is required." }, 400);
