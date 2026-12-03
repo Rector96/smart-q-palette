@@ -259,10 +259,7 @@ const AITutor = () => {
         // The Edge Function records usage securely; update only the local display here.
         const newCount = usageCount + 1;
         setUsageCount(newCount);
-        if (newCount >= MAX_FREE_USES) {
-          setBlocked(true);
-          setShowSub(true);
-        }
+        // Keep the fifth answer visible; the next request opens the PRO offer.
       }
     }
   };
@@ -354,6 +351,7 @@ const AITutor = () => {
             </div>
           )}
           {isCheckingUsage && <p role="status" className="mb-2 text-center text-xs text-muted-foreground">Checking your AI Tutor access…</p>}
+          {!isPro && !isCheckingUsage && !usageCheckError && <p className="mb-2 text-center text-[11px] text-muted-foreground">{usageCount} of {MAX_FREE_USES} free AI Tutor answers used · Lifetime PRO unlocks unlimited learning</p>}
           <form onSubmit={e => { e.preventDefault(); void sendMessage(); }} className="flex items-end gap-2 rounded-2xl border border-border bg-background p-2 shadow-sm transition-colors focus-within:border-primary/50 focus-within:ring-2 focus-within:ring-primary/10">
             <Textarea ref={inputRef} value={input} onChange={e => setInput(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void sendMessage(); } }} placeholder="Ask a question or paste an exam question…" aria-label="Write your message to ROCKCBT AI" rows={1} className="max-h-32 min-h-10 min-w-0 flex-1 resize-none overflow-y-auto border-0 bg-transparent px-2 py-2 text-base shadow-none focus-visible:ring-0" disabled={isLoading || isCheckingUsage || Boolean(usageCheckError)} />
             <Button type="submit" size="icon" aria-label="Send message" className="mb-0.5 h-10 w-10 shrink-0 rounded-xl shadow-sm" disabled={isLoading || isCheckingUsage || Boolean(usageCheckError) || !input.trim()}>{isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}</Button>
