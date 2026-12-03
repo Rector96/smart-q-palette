@@ -122,7 +122,7 @@ const AdminUsers = () => {
         <div className="mx-auto flex max-w-[1280px] items-center gap-3 px-4 py-3 sm:px-6">
           <Link to="/admin" className="rounded-lg p-2 hover:bg-muted"><ArrowLeft className="h-4 w-4" /></Link>
           <div className="rounded-lg bg-primary/10 p-2 text-primary"><UserCheck className="h-4 w-4" /></div>
-          <div className="min-w-0"><h1 className="text-sm font-bold">Customer accounts</h1><p className="text-[11px] text-muted-foreground">Search customers and review account access</p></div>
+          <div className="min-w-0"><h1 className="text-sm font-bold">Customer accounts</h1><p className="text-xs text-muted-foreground">Search customers and review account access</p></div>
           <Badge variant="secondary" className="ml-auto hidden sm:inline-flex">{users.length} shown</Badge>
         </div>
       </header>
@@ -130,15 +130,15 @@ const AdminUsers = () => {
       <main className="mx-auto max-w-[1280px] space-y-4 px-4 py-5 sm:px-6 sm:py-7">
         <Card><CardContent className="p-4 sm:p-5">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div><h2 className="text-sm font-semibold">Find a customer</h2><p className="mt-1 text-xs text-muted-foreground">Search using their registered email address or full name.</p></div>
+            <div><h2 className="text-sm font-semibold">Find a customer</h2><p className="mt-1 text-sm text-muted-foreground">Search using their registered email address or full name.</p></div>
             <div className="relative w-full sm:max-w-sm"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" /><Input placeholder="Name or email address" value={search} onChange={(e) => setSearch(e.target.value)} className="pl-9" /></div>
           </div>
         </CardContent></Card>
 
-        {loadError && <p className="text-xs text-destructive" role="alert">{loadError}</p>}
-        {isSupportAgent && !isAdmin && <div className="rounded-xl border border-primary/20 bg-primary/[0.04] p-3 text-xs text-muted-foreground">Customer-care access is active. To verify a bank transfer and activate paid access, open <Link to="/admin/payments" className="font-semibold text-primary underline">Payments & access</Link>.</div>}
+        {loadError && <p className="text-sm text-destructive" role="alert">{loadError}</p>}
+        {isSupportAgent && !isAdmin && <div className="rounded-xl border border-primary/20 bg-primary/[0.04] p-3 text-sm text-muted-foreground">Customer-care access is active. To verify a bank transfer and activate paid access, open <Link to="/admin/payments" className="font-semibold text-primary underline">Payments & access</Link>.</div>}
         <div className="space-y-3">
-          {loading && <div className="flex items-center justify-center gap-2 py-10 text-xs text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Loading customers…</div>}
+          {loading && <div className="flex items-center justify-center gap-2 py-10 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Loading customers…</div>}
           {!loading && users.map((u) => {
             const isSupport = supportIds.includes(u.user_id);
             const isAdminAccount = adminIds.includes(u.user_id);
@@ -147,8 +147,8 @@ const AdminUsers = () => {
               <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2"><p className="truncate text-sm font-semibold">{u.full_name || "Unnamed customer"}</p><Badge variant={u.is_subscribed ? "default" : "secondary"}>{u.is_subscribed ? "Paid access" : "Free account"}</Badge>{isAdminAccount && <Badge variant="outline" className="border-primary/30 text-primary">Administrator</Badge>}{isSupport && <Badge variant="outline" className="border-primary/30 text-primary"><Headset className="mr-1 h-3 w-3" /> Customer care</Badge>}</div>
-                  <p className="mt-1 break-all text-xs text-muted-foreground">{u.email || "No email on profile"}</p>
-                  <p className="mt-1 text-[11px] text-muted-foreground">Joined {new Date(u.created_at).toLocaleDateString()} · Trial uses: {u.trial_count}/2</p>
+                  <p className="mt-1 break-all text-sm text-muted-foreground">{u.email || "No email on profile"}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">Joined {new Date(u.created_at).toLocaleDateString()} · Trial uses: {u.trial_count}/2</p>
                 </div>
                 {isAdmin && <div className="flex flex-wrap gap-2">
                   <Button variant={u.is_subscribed ? "outline" : "default"} size="sm" onClick={() => void toggleSubscription(u.user_id, u.is_subscribed)} disabled={busyId === u.user_id}>
@@ -164,7 +164,7 @@ const AdminUsers = () => {
               </CardContent>
             </Card>;
           })}
-          {!loading && users.length === 0 && <Card><CardContent className="py-12 text-center text-xs text-muted-foreground">No matching customers found.</CardContent></Card>}
+          {!loading && users.length === 0 && <Card><CardContent className="py-12 text-center text-sm text-muted-foreground">No matching customers found.</CardContent></Card>}
         </div>
       </main>
     </div>
