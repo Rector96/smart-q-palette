@@ -15,10 +15,11 @@ function respond(body: unknown, status = 200) {
 
 function statusFor(message: string): number {
   if (message.includes("ROOM_NOT_FOUND") || message.includes("ATTEMPT_NOT_FOUND")) return 404;
-  if (message.includes("NOT_ASSIGNED") || message.includes("NOT_AN_ASSIGNED_QUIZ")) return 403;
+  if (message.includes("NOT_ASSIGNED") || message.includes("NOT_AN_ASSIGNED_QUIZ") ||
+      message.includes("CLASS_NOT_OWNED")) return 403;
   if (message.includes("DEADLINE") || message.includes("CLOSED") ||
-      message.includes("EXPIRED") || message.includes("NOT_ACTIVE")) return 409;
-  if (message.includes("FULL") || message.includes("TOO_LATE")) return 409;
+      message.includes("EXPIRED") || message.includes("NOT_ACTIVE") ||
+      message.includes("FULL") || message.includes("TOO_LATE")) return 409;
   if (message.includes("INVALID") || message.includes("ANSWER_KEY_NOT_FOUND")) return 400;
   return 500;
 }
@@ -242,6 +243,8 @@ Deno.serve(async (req: Request) => {
         : message.includes("ASSIGNMENT_CLOSED") ? "This assignment is closed."
         : message.includes("ATTEMPT_NOT_ACTIVE") ? "This attempt is no longer active."
         : message.includes("ATTEMPT_NOT_FOUND") ? "Your attempt could not be found."
+        : message.includes("CLASS_NOT_OWNED") ? "You can only assign quizzes to a class you manage."
+        : message.includes("INVALID_ASSIGNMENT") || message.includes("INVALID_QUESTION") || message.includes("INVALID_EXAMINATION") ? "The assignment details are invalid. Check your settings and questions."
         : message.includes("ROOM_NOT_FOUND") ? "Assignment not found."
         : "The assignment request could not be completed. Please try again.",
       code: message.slice(0, 160),
