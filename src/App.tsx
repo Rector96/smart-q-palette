@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect } from "react";
+import { lazy, Suspense, useEffect, type ReactNode } from "react";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -48,6 +48,23 @@ const AdminEmail = lazy(() => import("./pages/admin/AdminEmail"));
 const AdminReferrals = lazy(() => import("./pages/admin/AdminReferrals"));
 const AdminAuditLog = lazy(() => import("./pages/admin/AdminAuditLog"));
 
+const RouteTransition = ({ children }: { children: ReactNode }) => {
+  const location = useLocation();
+  const isFocusRoute =
+    location.pathname === "/exam" ||
+    location.pathname.startsWith("/exam/") ||
+    location.pathname.startsWith("/quiz-room/");
+
+  return (
+    <div
+      key={location.pathname}
+      className={isFocusRoute ? undefined : "route-page-enter"}
+    >
+      {children}
+    </div>
+  );
+};
+
 const queryClient = new QueryClient();
 
 const RouteIndexing = () => {
@@ -91,8 +108,9 @@ const App = () => (
       <BrowserRouter>
                   <RouteIndexing /><AuthProvider>
           <ScrollToTop />
-          <Suspense fallback={<PageLoader />}>
-            <Routes>
+          <RouteTransition>
+            <Suspense fallback={<PageLoader />}>
+              <Routes>
               {/* Public pages - no bottom nav */}
               <Route path="/" element={<Index />} />
               <Route path="/auth" element={<Auth />} />
@@ -137,8 +155,9 @@ const App = () => (
               <Route path="/admin/referrals" element={<AdminRoute><AdminReferrals /></AdminRoute>} />
               <Route path="/admin/audit" element={<AdminRoute><AdminAuditLog /></AdminRoute>} />
               <Route path="*" element={<NotFound />} />
-            </Routes>
-          </Suspense>
+              </Routes>
+            </Suspense>
+          </RouteTransition>
         </AuthProvider>
       </BrowserRouter>
     </TooltipProvider>
