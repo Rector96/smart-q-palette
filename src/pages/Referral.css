@@ -225,3 +225,50 @@
     min-height: 0;
   }
 }
+
+
+/* Mobile touch comfort and safe-area spacing for the referral wallet. */
+@media (max-width: 639px) {
+  .referral-layout {
+    gap: 12px;
+    padding-bottom: calc(12px + env(safe-area-inset-bottom));
+  }
+
+  .referral-hero {
+    padding: 18px;
+  }
+
+  .referral-steps {
+    width: 100%;
+    justify-content: space-around;
+    padding: 10px 6px;
+  }
+
+  .referral-steps div {
+    min-width: 0;
+    flex: 1 1 0;
+  }
+
+  .referral-steps i {
+    flex: 0 0 14px;
+  }
+
+  .referral-stat {
+    min-width: 0;
+    padding: 10px 8px;
+  }
+
+  .referral-stat strong {
+    overflow-wrap: anywhere;
+  }
+
+  .referral-history-list,
+  .referral-withdrawal-history-list {
+    overflow: visible;
+  }
+
+  .referral-bank select,
+  .referral-withdraw select {
+    min-height: 44px;
+  }
+}
