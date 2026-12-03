@@ -35,7 +35,7 @@ export default defineConfig(({ mode }) => ({
         name: "ROCKCBT",
         short_name: "ROCKCBT",
         description: "Practise for exams and still earn with ROCKCBT.",
-        start_url: "/dashboard",
+        start_url: "/",
         display: "standalone",
         background_color: "#f8f9fc",
         theme_color: "#3b82f6",
