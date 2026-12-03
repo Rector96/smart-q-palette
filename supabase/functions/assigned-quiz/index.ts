@@ -160,7 +160,18 @@ Deno.serve(async (req: Request) => {
           code: "INSUFFICIENT_QUESTIONS",
         }, 422);
       }
-      return respond({ questions });
+      return respond({ questions: questions.map(q => ({
+        question_text: q.question_text,
+        passage: q.passage,
+        option_a: q.option_a,
+        option_b: q.option_b,
+        option_c: q.option_c,
+        option_d: q.option_d,
+        option_e: q.option_e,
+        diagram_url: q.diagram_url,
+        topic: q.topic,
+        provider_id: q.provider_id,
+      })) });
     }
 
     if (action === "class_create") {
