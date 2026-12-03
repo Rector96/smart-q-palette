@@ -57,6 +57,93 @@ Deno.serve(async (req: Request) => {
     if (profileError) throw profileError;
     const displayName = String(profile?.full_name ?? "").trim().split(/\\s+/)[0] || "Student";
 
+
+    if (action === "create") {
+      const title = typeof body.title === "string" ? body.title.trim().slice(0, 120) : "";
+      const subject = typeof body.subject === "string" ? body.subject.trim() : "";
+      const questionCount = Number(body.num_questions);
+      const durationSeconds = Number(body.duration_seconds);
+      const deadline = typeof body.assignment_deadline === "string" ? new Date(body.assignment_deadline) : null;
+      const quizType = body.quiz_type === "examination" ? "examination" : "general";
+      const examination = typeof body.examination === "string" ? body.examination.trim().toUpperCase() : "";
+      const examYear = Number(body.exam_year);
+      const classId = typeof body.class_id === "string" && body.class_id ? body.class_id : null;
+      const maxParticipants = body.max_participants === undefined ? 100 : Number(body.max_participants);
+      const allowLateJoin = body.allow_late_join === true;
+
+      if (!title || !subject || !Number.isInteger(questionCount) || questionCount < 1 || questionCount > 100 ||
+          !Number.isInteger(durationSeconds) || durationSeconds < 60 || durationSeconds > 86400 ||
+          !deadline || Number.isNaN(deadline.getTime()) || deadline.getTime() <= Date.now() ||
+          !Number.isInteger(maxParticipants) || maxParticipants < 2 || maxParticipants > 1000) {
+        return respond({ error: "Enter a title, subject, valid question count, duration, future deadline and participant limit." }, 400);
+      }
+      if (quizType === "examination" &&
+          (!["JAMB", "WAEC", "NECO"].includes(examination) ||
+           !Number.isInteger(examYear) || examYear < 1980 || examYear > new Date().getFullYear())) {
+        return respond({ error: "Choose a valid examination board and year." }, 400);
+      }
+
+      let bankQuery = admin.from("questions")
+        .select("id,question_text,passage,option_a,option_b,option_c,option_d,option_e,diagram_url:diagram_file,topic,correct_answer,explanation,exam_hint")
+        .ilike("subject", subject)
+        .eq("is_published", true);
+      if (quizType === "examination") {
+        bankQuery = bankQuery.eq("examination", examination).eq("year", examYear);
+      }
+      const { data: bank, error: bankError } = await bankQuery.limit(1000);
+      if (bankError) throw bankError;
+      const candidates = [...(bank ?? [])];
+      for (let i = candidates.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [candidates[i], candidates[j]] = [candidates[j], candidates[i]];
+      }
+      const selected = candidates.slice(0, questionCount);
+      if (selected.length !== questionCount) {
+        return respond({ error: `Only ${selected.length} published questions are available for this selection.` }, 422);
+      }
+      if (selected.some(q =>
+        !q.question_text || !q.option_a || !q.option_b || !q.option_c || !q.option_d ||
+        !["A", "B", "C", "D", "E"].includes(String(q.correct_answer).toUpperCase()) ||
+        (String(q.correct_answer).toUpperCase() === "E" && !q.option_e)
+      )) return respond({ error: "Some selected questions have incomplete options or invalid answer keys." }, 422);
+
+      const questions = selected.map(q => ({
+        id: q.id,
+        question_text: q.question_text,
+        passage: typeof q.passage === "string" ? q.passage : null,
+        option_a: q.option_a,
+        option_b: q.option_b,
+        option_c: q.option_c,
+        option_d: q.option_d,
+        option_e: q.option_e || null,
+        diagram_url: q.diagram_url || null,
+        topic: q.topic || null,
+      }));
+      const answerKeys = selected.map((q, index) => ({
+        question_index: index,
+        correct_answer: String(q.correct_answer).toUpperCase(),
+        explanation: q.explanation ?? null,
+        exam_hint: q.exam_hint ?? null,
+      }));
+      const { data, error } = await admin.rpc("quiz_assigned_create_internal", {
+        p_user_id: user.id,
+        p_title: title,
+        p_subject: subject,
+        p_questions: questions,
+        p_answer_keys: answerKeys,
+        p_duration_seconds: durationSeconds,
+        p_assignment_deadline: deadline.toISOString(),
+        p_class_id: classId,
+        p_max_participants: maxParticipants,
+        p_allow_late_join: allowLateJoin,
+        p_quiz_type: quizType,
+        p_examination: quizType === "examination" ? examination : null,
+        p_exam_year: quizType === "examination" ? examYear : null,
+      });
+      if (error) throw error;
+      return respond({ assignment: data });
+    }
+
     if (action === "start" || action === "get") {
       const roomId = typeof body.room_id === "string" ? body.room_id : "";
       const roomCode = typeof body.room_code === "string" ? body.room_code.trim().toUpperCase() : "";
