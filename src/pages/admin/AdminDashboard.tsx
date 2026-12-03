@@ -135,7 +135,7 @@ const AdminDashboard = () => {
 
         {statsError && (
           <div role="alert" className="flex flex-col gap-3 rounded-xl border border-destructive/30 bg-destructive/5 p-4 sm:flex-row sm:items-center sm:justify-between">
-            <div><p className="text-sm font-semibold text-destructive">Monitoring data unavailable</p><p className="mt-1 text-xs text-muted-foreground">{statsError}</p></div>
+            <div><p className="text-sm font-semibold text-destructive">Monitoring data unavailable</p><p className="mt-1 text-sm text-muted-foreground">{statsError}</p></div>
             <Button variant="outline" size="sm" onClick={() => { setLoading(true); setRefreshKey((value) => value + 1); }}>Retry</Button>
           </div>
         )}
@@ -146,7 +146,7 @@ const AdminDashboard = () => {
               <Card className="h-full border-border/70 transition-all group-hover:-translate-y-0.5 group-hover:border-primary/30 group-hover:shadow-sm">
                 <CardContent className="flex items-start gap-3 p-4 sm:p-5">
                   <div className={"rounded-xl p-2.5 " + item.tone}><item.icon className="h-5 w-5" /></div>
-                  <div className="min-w-0 flex-1"><p className="truncate text-xs font-medium text-muted-foreground">{item.label}</p><p className="mt-1 truncate text-xl font-bold tracking-tight sm:text-2xl">{loading || statsError ? "—" : item.value}</p><p className="mt-1 truncate text-[11px] text-muted-foreground">{item.hint}</p></div>
+                  <div className="min-w-0 flex-1"><p className="truncate text-xs font-medium text-muted-foreground">{item.label}</p><p className="mt-1 truncate text-xl font-bold tracking-tight sm:text-2xl">{loading || statsError ? "—" : item.value}</p><p className="mt-1 truncate text-xs text-muted-foreground">{item.hint}</p></div>
                   <ArrowUpRight className="h-4 w-4 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
                 </CardContent>
               </Card>
@@ -156,14 +156,14 @@ const AdminDashboard = () => {
 
         <section className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
           <div className="space-y-3">
-            <div className="flex items-end justify-between gap-3"><div><h2 className="text-base font-bold">Workspace</h2><p className="text-xs text-muted-foreground">Choose what you need to manage.</p></div><Badge variant="outline" className="hidden sm:inline-flex">{visibleSections.length} work areas</Badge></div>
+            <div className="flex items-end justify-between gap-3"><div><h2 className="text-base font-bold">Workspace</h2><p className="text-sm text-muted-foreground">Choose what you need to manage.</p></div><Badge variant="outline" className="hidden sm:inline-flex">{visibleSections.length} work areas</Badge></div>
             <div className="grid gap-3 sm:grid-cols-2">
               {visibleSections.map((item) => (
                 <Link key={item.to} to={item.to} className="group">
                   <Card className="h-full border-border/70 transition-all group-hover:border-primary/30 group-hover:shadow-sm">
                     <CardContent className="flex h-full items-start gap-3 p-4 sm:p-5">
                       <div className="rounded-xl bg-primary/10 p-2.5 text-primary"><item.icon className="h-5 w-5" /></div>
-                      <div className="min-w-0 flex-1"><h3 className="text-sm font-semibold">{item.title}</h3><p className="mt-1 text-xs leading-5 text-muted-foreground">{item.description}</p><p className="mt-3 inline-flex items-center text-xs font-semibold text-primary">{item.action}<ArrowUpRight className="ml-1 h-3.5 w-3.5" /></p></div>
+                      <div className="min-w-0 flex-1"><h3 className="text-sm font-semibold">{item.title}</h3><p className="mt-1 text-sm leading-5 text-muted-foreground">{item.description}</p><p className="mt-3 inline-flex items-center text-xs font-semibold text-primary">{item.action}<ArrowUpRight className="ml-1 h-3.5 w-3.5" /></p></div>
                     </CardContent>
                   </Card>
                 </Link>
@@ -171,7 +171,7 @@ const AdminDashboard = () => {
             </div>
           </div>
           <aside className="space-y-3">
-            {isAdmin && <Card className="border-primary/15 bg-primary/[0.03]"><CardContent className="flex items-start gap-3 p-4"><div className="rounded-lg bg-primary/10 p-2 text-primary"><Headset className="h-4 w-4" /></div><div className="min-w-0"><h3 className="text-sm font-semibold">Customer care shortcut</h3><p className="mt-1 text-xs leading-5 text-muted-foreground">Search a customer, check their access and resolve a payment issue.</p><Link to="/admin/users" className="mt-3 inline-flex items-center text-xs font-semibold text-primary">Open customer list <ArrowUpRight className="ml-1 h-3.5 w-3.5" /></Link></div></CardContent></Card>}
+            {isAdmin && <Card className="border-primary/15 bg-primary/[0.03]"><CardContent className="flex items-start gap-3 p-4"><div className="rounded-lg bg-primary/10 p-2 text-primary"><Headset className="h-4 w-4" /></div><div className="min-w-0"><h3 className="text-sm font-semibold">Customer care shortcut</h3><p className="mt-1 text-sm leading-5 text-muted-foreground">Search a customer, check their access and resolve a payment issue.</p><Link to="/admin/users" className="mt-3 inline-flex items-center text-xs font-semibold text-primary">Open customer list <ArrowUpRight className="ml-1 h-3.5 w-3.5" /></Link></div></CardContent></Card>}
           </aside>
         </section>
         <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-4 text-[11px] text-muted-foreground"><span>ROCKCBT · Admin workspace</span><span>Administrative actions are logged</span></div>
