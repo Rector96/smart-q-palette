@@ -20,7 +20,7 @@ const PageLoader = () => {
       >
         <motion.img
           src={logoImg}
-          alt="ROCKCBT"
+          alt=""
           className="h-20 sm:h-24 md:h-28 w-auto object-contain"
           animate={shouldReduceMotion ? { scale: 1 } : { scale: [1, 1.05, 1] }}
           transition={shouldReduceMotion ? { duration: 0 } : { duration: 1.5, repeat: Infinity, ease: "easeInOut" }}
