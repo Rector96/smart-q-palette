@@ -117,9 +117,6 @@ export function TutorMessage({
     );
   }
 
-  return (
-    <div className="w-full min-w-0 space-y-5">
-
   const lessonText = [
     response.title,
     response.summary,
@@ -153,6 +150,8 @@ export function TutorMessage({
     }
   };
 
+  return (
+    <div className="w-full min-w-0 space-y-5">
       <section className="relative overflow-hidden rounded-2xl border border-primary/15 bg-gradient-to-br from-primary/[0.09] via-card to-card p-4 sm:p-5">
         <div aria-hidden="true" className="pointer-events-none absolute -right-8 -top-10 h-28 w-28 rounded-full bg-primary/10 blur-2xl" />
         <div className="relative">
