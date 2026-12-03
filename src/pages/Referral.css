@@ -272,3 +272,33 @@
     min-height: 44px;
   }
 }
+
+
+/* Keep referral wallet content comfortable on narrow phones. */
+@media (max-width: 639px) {
+  .referral-layout > * {
+    min-width: 0;
+  }
+
+  .referral-wallet .text-3xl {
+    font-size: clamp(1.65rem, 8vw, 1.875rem);
+    overflow-wrap: anywhere;
+  }
+
+  .referral-stat strong {
+    font-size: clamp(0.7rem, 3.2vw, 0.8125rem);
+  }
+
+  .referral-bank,
+  .referral-withdraw,
+  .referral-rewards,
+  .referral-withdrawals,
+  .referral-share {
+    min-width: 0;
+  }
+
+  .referral-bank [class*="CardContent"],
+  .referral-withdraw [class*="CardContent"] {
+    overflow-wrap: anywhere;
+  }
+}
