@@ -260,9 +260,9 @@ const AITutor = () => {
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-white/15 shadow-md"><Sparkles className="h-5 w-5 text-white" /></div>
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-bold text-white sm:text-base">ROCKCBT AI Tutor</p>
-            <p className="truncate text-[11px] text-blue-100 sm:text-xs">Your personal Nigerian exam study coach</p>
+            <p className="truncate text-xs text-blue-100 sm:text-xs">Your personal Nigerian exam study coach</p>
           </div>
-          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-2.5 py-1.5 text-[10px] font-semibold text-white sm:text-xs"><span className="h-1.5 w-1.5 rounded-full bg-emerald-400" /> Ready to learn</span>
+          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-2.5 py-1.5 text-[11px] font-semibold text-white sm:text-xs"><span className="h-1.5 w-1.5 rounded-full bg-emerald-400" /> Ready to learn</span>
         </div>
       </header>
 
@@ -293,7 +293,7 @@ const AITutor = () => {
             <div className="ml-10 space-y-3 sm:ml-12">
               <div className="flex items-center gap-2 text-xs font-semibold text-muted-foreground"><GraduationCap className="h-4 w-4 text-primary" /> Start with one of these</div>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                {quickPrompts.map(prompt => <button key={prompt} type="button" onClick={() => sendMessage(prompt)} className="min-h-12 rounded-xl border border-border/70 bg-card px-3.5 py-3 text-left text-xs leading-relaxed text-muted-foreground transition-all hover:border-primary/40 hover:bg-primary/5 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:scale-[0.99] sm:text-sm">{prompt}</button>)}
+                {quickPrompts.map(prompt => <button key={prompt} type="button" onClick={() => sendMessage(prompt)} className="min-h-12 rounded-xl border border-border/70 bg-card px-3.5 py-3 text-left text-[13px] leading-relaxed text-muted-foreground transition-all hover:border-primary/40 hover:bg-primary/5 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:scale-[0.99] sm:text-sm">{prompt}</button>)}
               </div>
             </div>
           )}
@@ -306,7 +306,7 @@ const AITutor = () => {
             <Textarea ref={inputRef} value={input} onChange={e => setInput(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void sendMessage(); } }} placeholder="Ask a question or paste an exam question…" aria-label="Write your message to ROCKCBT AI" rows={1} className="max-h-32 min-h-10 min-w-0 flex-1 resize-none overflow-y-auto border-0 bg-transparent px-2 py-2 text-base shadow-none focus-visible:ring-0" disabled={isLoading} />
             <Button type="submit" size="icon" aria-label="Send message" className="mb-0.5 h-10 w-10 shrink-0 rounded-xl shadow-sm" disabled={isLoading || !input.trim()}>{isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}</Button>
           </form>
-          <p className="mt-2 text-center text-[10px] leading-4 text-muted-foreground sm:text-[11px]">Enter to send · Shift + Enter for a new line · Learn at your own pace.</p>
+          <p className="mt-2 text-center text-xs leading-4 text-muted-foreground sm:text-xs">Enter to send · Shift + Enter for a new line · Learn at your own pace.</p>
         </div>
       </footer>
       <SubscriptionModal open={showSub} onOpenChange={setShowSub} />
