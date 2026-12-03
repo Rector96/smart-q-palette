@@ -90,15 +90,24 @@ const AITutor = () => {
   const [blocked, setBlocked] = useState(false);
   const [isPro, setIsPro] = useState(false);
   const [usageCount, setUsageCount] = useState(0);
+  const [isCheckingUsage, setIsCheckingUsage] = useState(true);
+  const [usageCheckError, setUsageCheckError] = useState<string | null>(null);
+  const [usageCheckAttempt, setUsageCheckAttempt] = useState(0);
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
     if (!user?.id) return;
     const welcomeKey = "rockcbt-tutor-welcomed-" + user.id;
-    const hasSeenWelcome = window.localStorage.getItem(welcomeKey) === "true";
+    let hasSeenWelcome = false;
+    try {
+      hasSeenWelcome = window.localStorage.getItem(welcomeKey) === "true";
+      if (!hasSeenWelcome) window.localStorage.setItem(welcomeKey, "true");
+    } catch {
+      // Storage may be unavailable in private or restricted browsing modes.
+      // Keep the welcome experience usable for this session.
+    }
     setShowTutorWelcome(!hasSeenWelcome);
-    if (!hasSeenWelcome) window.localStorage.setItem(welcomeKey, "true");
     setMessages([{ role: "assistant", content: welcomeMessage, structured: { type: "chat", message: welcomeMessage } }]);
   }, [user?.id, welcomeMessage]);
 
@@ -110,15 +119,29 @@ const AITutor = () => {
     if (!user) return;
     let active = true;
     const checkUsage = async () => {
-      const { data } = await supabase.from("profiles").select("ai_tutor_usage, is_subscribed").eq("user_id", user.id).single();
-      if (!active || !data) return;
-      setIsPro(Boolean(data.is_subscribed));
-      setUsageCount(data.ai_tutor_usage || 0);
-      setBlocked(!data.is_subscribed && (data.ai_tutor_usage || 0) >= MAX_FREE_USES);
+      setIsCheckingUsage(true);
+      setUsageCheckError(null);
+      try {
+        const { data, error } = await supabase.from("profiles").select("ai_tutor_usage, is_subscribed").eq("user_id", user.id).single();
+        if (error) throw error;
+        if (!data) throw new Error("Your tutor usage details were not returned.");
+        if (!active) return;
+        const subscribed = Boolean(data.is_subscribed);
+        const count = typeof data.ai_tutor_usage === "number" ? data.ai_tutor_usage : 0;
+        setIsPro(subscribed);
+        setUsageCount(count);
+        setBlocked(!subscribed && count >= MAX_FREE_USES);
+      } catch (error) {
+        if (!active) return;
+        console.error("Could not check AI Tutor usage:", error);
+        setUsageCheckError("We couldn't check your free AI Tutor sessions. Check your connection and try again.");
+      } finally {
+        if (active) setIsCheckingUsage(false);
+      }
     };
     void checkUsage();
     return () => { active = false; };
-  }, [user?.id]);
+  }, [user?.id, usageCheckAttempt]);
 
   useEffect(() => {
     const viewport = scrollRef.current;
@@ -135,6 +158,10 @@ const AITutor = () => {
   const sendMessage = async (messageText = input) => {
     const trimmed = messageText.trim();
     if (!trimmed || isLoading) return;
+    if (isCheckingUsage || usageCheckError) {
+      toast({ title: "Usage check needed", description: usageCheckError || "Please wait while we check your AI Tutor access." });
+      return;
+    }
     if (!isPro && usageCount >= MAX_FREE_USES) {
       setBlocked(true);
       setShowSub(true);
@@ -313,9 +340,16 @@ const AITutor = () => {
 
       <footer className="z-10 shrink-0 border-t border-border/80 bg-card/95 backdrop-blur-xl">
         <div className="mx-auto w-full max-w-4xl px-3 pb-2 pt-3 sm:px-5 sm:pb-3 safe-area-bottom">
+          {usageCheckError && (
+            <div role="alert" className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-xs text-muted-foreground">
+              <span>{usageCheckError}</span>
+              <Button type="button" size="sm" variant="outline" className="h-8 shrink-0 rounded-lg" onClick={() => setUsageCheckAttempt(value => value + 1)}>Try again</Button>
+            </div>
+          )}
+          {isCheckingUsage && <p role="status" className="mb-2 text-center text-xs text-muted-foreground">Checking your AI Tutor access…</p>}
           <form onSubmit={e => { e.preventDefault(); void sendMessage(); }} className="flex items-end gap-2 rounded-2xl border border-border bg-background p-2 shadow-sm transition-colors focus-within:border-primary/50 focus-within:ring-2 focus-within:ring-primary/10">
-            <Textarea ref={inputRef} value={input} onChange={e => setInput(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void sendMessage(); } }} placeholder="Ask a question or paste an exam question…" aria-label="Write your message to ROCKCBT AI" rows={1} className="max-h-32 min-h-10 min-w-0 flex-1 resize-none overflow-y-auto border-0 bg-transparent px-2 py-2 text-base shadow-none focus-visible:ring-0" disabled={isLoading} />
-            <Button type="submit" size="icon" aria-label="Send message" className="mb-0.5 h-10 w-10 shrink-0 rounded-xl shadow-sm" disabled={isLoading || !input.trim()}>{isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}</Button>
+            <Textarea ref={inputRef} value={input} onChange={e => setInput(e.target.value)} onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void sendMessage(); } }} placeholder="Ask a question or paste an exam question…" aria-label="Write your message to ROCKCBT AI" rows={1} className="max-h-32 min-h-10 min-w-0 flex-1 resize-none overflow-y-auto border-0 bg-transparent px-2 py-2 text-base shadow-none focus-visible:ring-0" disabled={isLoading || isCheckingUsage || Boolean(usageCheckError)} />
+            <Button type="submit" size="icon" aria-label="Send message" className="mb-0.5 h-10 w-10 shrink-0 rounded-xl shadow-sm" disabled={isLoading || isCheckingUsage || Boolean(usageCheckError) || !input.trim()}>{isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}</Button>
           </form>
           <p className="mt-2 text-center text-xs leading-4 text-muted-foreground sm:text-xs">Enter to send · Shift + Enter for a new line · Learn at your own pace.</p>
         </div>
