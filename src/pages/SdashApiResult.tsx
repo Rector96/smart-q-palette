@@ -113,7 +113,7 @@ const SdashApiResult = () => {
           </Button>
           <div>
             <p className="text-sm font-bold">Past Questions Result</p>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-sm text-muted-foreground">
               {[result.examination, result.subject, result.examYear ?? result.exam_year].filter(Boolean).join(" · ")}
             </p>
           </div>
@@ -150,7 +150,7 @@ const SdashApiResult = () => {
 
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-bold">Answer Review</h2>
-          <span className="text-xs text-muted-foreground">{questions.length} questions</span>
+          <span className="text-sm text-muted-foreground">{questions.length} questions</span>
         </div>
 
         {questions.map((question, index) => {
