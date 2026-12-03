@@ -274,7 +274,7 @@ const AITutor = () => {
               <div className={`min-w-0 rounded-2xl px-3.5 py-3 text-[14px] leading-7 shadow-sm [overflow-wrap:anywhere] sm:px-5 sm:py-4 sm:text-[15px] ${msg.role === "user" ? "max-w-[calc(100%-2.5rem)] rounded-br-md bg-primary text-primary-foreground sm:max-w-[88%]" : msg.structured?.type === "lesson" ? "w-full max-w-full rounded-bl-md border border-border/70 bg-card text-card-foreground sm:max-w-[min(100%,48rem)]" : "max-w-[calc(100%-2.5rem)] rounded-bl-md border border-border/70 bg-card text-card-foreground sm:max-w-[88%]"}`}>
                 {msg.role === "assistant"
                   ? msg.structured
-                    ? <TutorMessage response={msg.structured} onPracticeAnswer={(answer) => sendMessage(`My answer to the practice question is: ${answer}. Please check my answer, explain gently if I made a mistake, and help me try again if needed.`)} />
+                    ? <TutorMessage response={msg.structured} onPracticeAnswer={(answer) => sendMessage(`My answer to the practice question is: ${answer}. Please check my answer, explain gently if I made a mistake, and help me try again if needed.`)} onFollowUp={(prompt) => sendMessage(prompt)} />
                     : <p>{msg.content}</p>
                   : <p className="whitespace-pre-wrap break-words">{msg.content}</p>}
               </div>
