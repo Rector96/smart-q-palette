@@ -304,17 +304,17 @@ const CreateExam = () => {
                         <Trash2 className="h-3 w-3 text-destructive" />
                       </Button>
                     </div>
-                    <Textarea value={q.passage || ""} onChange={(e) => updateQuestion(idx, "passage", e.target.value)} placeholder="Optional shared reading passage (English comprehension)" rows={4} className="text-xs" />
-                    <Textarea value={q.question_text} onChange={(e) => updateQuestion(idx, "question_text", e.target.value)} placeholder="Question text" rows={2} className="text-xs" />
+                    <Textarea value={q.passage || ""} onChange={(e) => updateQuestion(idx, "passage", e.target.value)} placeholder="Optional shared reading passage (English comprehension)" rows={4} className="text-sm" />
+                    <Textarea value={q.question_text} onChange={(e) => updateQuestion(idx, "question_text", e.target.value)} placeholder="Question text" rows={2} className="text-sm" />
                     <div className="grid grid-cols-2 gap-2">
                       {(["A", "B", "C", "D"] as const).map(l => (
-                        <Input key={l} value={q[`option_${l.toLowerCase()}` as keyof Question]} onChange={(e) => updateQuestion(idx, `option_${l.toLowerCase()}` as keyof Question, e.target.value)} placeholder={`Option ${l}`} className="h-8 text-xs" />
+                        <Input key={l} value={q[`option_${l.toLowerCase()}` as keyof Question]} onChange={(e) => updateQuestion(idx, `option_${l.toLowerCase()}` as keyof Question, e.target.value)} placeholder={`Option ${l}`} className="h-9 text-sm" />
                       ))}
                     </div>
                     <Select value={q.correct_answer} onValueChange={(v) => updateQuestion(idx, "correct_answer", v)}>
-                      <SelectTrigger className="h-8 text-xs w-32"><SelectValue placeholder="Correct" /></SelectTrigger>
+                      <SelectTrigger className="h-9 text-sm w-32"><SelectValue placeholder="Correct" /></SelectTrigger>
                       <SelectContent>
-                        {["A", "B", "C", "D"].map(l => <SelectItem key={l} value={l} className="text-xs">{l}</SelectItem>)}
+                        {["A", "B", "C", "D"].map(l => <SelectItem key={l} value={l} className="text-sm">{l}</SelectItem>)}
                       </SelectContent>
                     </Select>
                   </CardContent>
