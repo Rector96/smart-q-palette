@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { Clock, ArrowLeft, ArrowRight, Send, CheckCircle2, XCircle, Loader2, Zap } from "lucide-react";
+import PageLoader from "@/components/PageLoader";
 import ScientificCalculator from "@/components/ScientificCalculator";
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
@@ -140,13 +141,7 @@ const TakeExam = () => {
 
   const formatTime = (s: number) => `${Math.floor(s / 60).toString().padStart(2, "0")}:${(s % 60).toString().padStart(2, "0")}`;
 
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin text-primary" />
-      </div>
-    );
-  }
+  if (loading) return <PageLoader />;
 
   if (expired) {
     return (
