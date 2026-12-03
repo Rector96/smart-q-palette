@@ -195,7 +195,7 @@ const Reader = () => {
             </Button>
             <div className="min-w-0 flex-1">
               <h1 className="truncate text-sm font-bold">{title}</h1>
-              {author && <p className="truncate text-[10px] text-muted-foreground">By {author}</p>}
+              {author && <p className="truncate text-xs text-muted-foreground">By {author}</p>}
             </div>
             <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-medium text-primary">Summary</span>
           </div>
@@ -228,7 +228,7 @@ const Reader = () => {
           </Button>
           <div className="min-w-0 flex-1">
             <h1 className="truncate text-sm font-bold">{title}</h1>
-            {author && <p className="truncate text-[10px] text-muted-foreground">By {author}</p>}
+            {author && <p className="truncate text-xs text-muted-foreground">By {author}</p>}
           </div>
           {isPreview && <span className="shrink-0 rounded-full bg-warning/20 px-2 py-1 text-[10px] font-medium text-warning">Preview</span>}
           {fileUrl && (
