@@ -132,7 +132,6 @@ Deno.serve(async (req: Request) => {
       providerUrl.searchParams.set("subject", providerSubject);
       providerUrl.searchParams.set("type", providerType);
       providerUrl.searchParams.set("year", String(year));
-      providerUrl.searchParams.set("limit", String(Math.min(50, count)));
       providerUrl.searchParams.set("sort", "id");
       providerUrl.searchParams.set("order", "asc");
 
@@ -141,6 +140,8 @@ Deno.serve(async (req: Request) => {
       const rows: unknown[] = [];
       const pages = Math.ceil(count / 50);
       for (let page = 1; page <= pages; page++) {
+        const pageLimit = Math.min(50, count - rows.length);
+        providerUrl.searchParams.set("limit", String(pageLimit));
         providerUrl.searchParams.set("page", String(page));
         let upstream: Response;
         try {
@@ -170,7 +171,7 @@ Deno.serve(async (req: Request) => {
           root.question && typeof root.question === "object" ? [root.question] :
           root.data && typeof root.data === "object" ? [root.data] : [];
         rows.push(...pageRows);
-        if (pageRows.length < Math.min(50, count - rows.length + pageRows.length)) break;
+        if (pageRows.length < pageLimit) break;
       }
       const seen = new Set<string>();
       const questions = rows.filter((item): item is Record<string, unknown> =>
