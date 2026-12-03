@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { BookOpen, Lightbulb, Pencil, Send, Sparkles } from "lucide-react";
+import { BookOpen, Bookmark, BookmarkCheck, Copy, Lightbulb, Pencil, RotateCcw, Send, Sparkles } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
 
 export type TutorLesson = {
@@ -93,13 +94,17 @@ export function TutorMessage({
   response,
   onPracticeAnswer,
   onFollowUp,
+  onRetry,
 }: {
   response: TutorStructured;
   onPracticeAnswer: (answer: string) => void;
   onFollowUp: (prompt: string) => void;
+  onRetry: () => void;
 }) {
   const [hintOpen, setHintOpen] = useState(false);
   const [answer, setAnswer] = useState("");
+  const [isSaved, setIsSaved] = useState(false);
+  const { toast } = useToast();
 
   if (response.type === "chat") {
     return (
@@ -114,6 +119,40 @@ export function TutorMessage({
 
   return (
     <div className="w-full min-w-0 space-y-5">
+
+  const lessonText = [
+    response.title,
+    response.summary,
+    ...response.cards.map((card, index) => (index + 1) + ". " + card.heading + "\n" + card.explanation + (card.formula ? "\nFormula: " + card.formula : "")),
+    (response.callout?.label || "Exam tip") + ": " + (response.callout?.text || ""),
+    response.practice ? "Practice: " + response.practice.question + "\nHint: " + response.practice.hint : "",
+  ].filter(Boolean).join("\n\n");
+
+  const copyLesson = async () => {
+    try {
+      await navigator.clipboard.writeText(lessonText);
+      toast({ title: "Lesson copied", description: "You can paste this explanation into your notes." });
+    } catch {
+      toast({ title: "Copy unavailable", description: "Your browser blocked clipboard access.", variant: "destructive" });
+    }
+  };
+
+  const saveLesson = () => {
+    try {
+      const key = "rockcbt-saved-tutor-lessons";
+      const previous = JSON.parse(window.localStorage.getItem(key) || "[]");
+      const saved = Array.isArray(previous) ? previous : [];
+      if (!saved.some((item: { content?: string }) => item?.content === lessonText)) {
+        saved.unshift({ title: response.title, content: lessonText, savedAt: new Date().toISOString() });
+        window.localStorage.setItem(key, JSON.stringify(saved.slice(0, 50)));
+      }
+      setIsSaved(true);
+      toast({ title: "Lesson saved", description: "Saved in this browser on this device." });
+    } catch {
+      toast({ title: "Could not save lesson", description: "Browser storage is unavailable.", variant: "destructive" });
+    }
+  };
+
       <section className="relative overflow-hidden rounded-2xl border border-primary/15 bg-gradient-to-br from-primary/[0.09] via-card to-card p-4 sm:p-5">
         <div aria-hidden="true" className="pointer-events-none absolute -right-8 -top-10 h-28 w-28 rounded-full bg-primary/10 blur-2xl" />
         <div className="relative">
@@ -223,6 +262,16 @@ export function TutorMessage({
           </div>
         </section>
       )}
+
+      <div className="flex flex-wrap items-center gap-2 border-t border-border/70 pt-4" aria-label="Lesson actions">
+        <Button type="button" size="sm" variant="outline" onClick={() => void copyLesson()} className="h-9 rounded-xl"><Copy className="mr-2 h-3.5 w-3.5" /> Copy lesson</Button>
+        <Button type="button" size="sm" variant="outline" onClick={saveLesson} disabled={isSaved} className="h-9 rounded-xl">
+          {isSaved ? <BookmarkCheck className="mr-2 h-3.5 w-3.5" /> : <Bookmark className="mr-2 h-3.5 w-3.5" />}
+          {isSaved ? "Saved on this device" : "Save lesson"}
+        </Button>
+        <Button type="button" size="sm" variant="ghost" onClick={onRetry} className="h-9 rounded-xl"><RotateCcw className="mr-2 h-3.5 w-3.5" /> Ask again</Button>
+        <p className="w-full text-[11px] leading-5 text-muted-foreground">Saved lessons stay in this browser on this device.</p>
+      </div>
 
       <section className="space-y-3 border-t border-border/70 pt-4" aria-label="Continue learning">
         <div>
