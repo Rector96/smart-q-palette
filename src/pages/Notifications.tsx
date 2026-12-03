@@ -166,15 +166,15 @@ const Notifications = () => {
   return (
     <div className="min-h-[100dvh] bg-background">
       <DesktopHeader profileName={user?.user_metadata?.full_name || null} isPro={false} />
-      <main className="mx-auto max-w-5xl space-y-4 px-3 py-5 pb-8 sm:px-5 lg:px-8 lg:py-8">
+      <main className="mx-auto max-w-5xl space-y-4 px-3 py-5 pb-[calc(2rem+env(safe-area-inset-bottom,0px))] sm:px-5 lg:px-8 lg:py-8">
         <div className="flex items-center gap-3">
           <Button variant="ghost" size="icon" onClick={() => window.history.back()} aria-label="Go back"><ArrowLeft className="h-5 w-5" /></Button>
           <div className="min-w-0 flex-1"><h1 className="text-xl font-bold">ROCKCBT activity</h1><p className="text-xs text-muted-foreground">Your payments, referral earnings and withdrawals in one place.</p><p className={`mt-1 text-xs font-medium ${realtimeConnected ? "text-emerald-600" : "text-muted-foreground"}`}>{realtimeConnected ? "● Live updates connected" : "○ Connecting to live updates…"}</p></div>
-          <Button variant="outline" size="sm" onClick={() => void load()} disabled={loading}><RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />Refresh</Button>
+          <Button variant="outline" size="sm" className="h-10 shrink-0" onClick={() => void load()} disabled={loading}><RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />Refresh</Button>
         </div>
         <Card className="rounded-2xl"><CardContent className="flex flex-wrap items-center justify-between gap-3 p-4">
           <div><p className="font-semibold">Your account activity</p><p className="text-xs text-muted-foreground">{activities.length} records · {unread} unread on this device</p></div>
-          <Button variant="ghost" size="sm" onClick={markAllRead} disabled={!unread}><CheckCheck className="mr-1.5 h-4 w-4" />Mark all read</Button>
+          <Button variant="ghost" size="sm" className="min-h-10" onClick={markAllRead} disabled={!unread}><CheckCheck className="mr-1.5 h-4 w-4" />Mark all read</Button>
         </CardContent></Card>
         {error && <Card><CardContent className="space-y-2 p-4"><p className="text-sm font-semibold">Could not load history</p><p className="text-xs text-muted-foreground">{error}</p><Button size="sm" variant="outline" onClick={() => void load()}>Try again</Button></CardContent></Card>}
         {loading ? <div className="py-12 text-center text-sm text-muted-foreground">Loading your full account history…</div> : !error && activities.length === 0 ? (
@@ -202,9 +202,9 @@ const Notifications = () => {
                   </div>
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <Link to={item.href} onClick={() => markRead(item.id)} className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary hover:underline">Open {item.kind === "payment" ? "account" : "referral"} page <ExternalLink className="h-3.5 w-3.5" /></Link>
-                    <Button variant="outline" size="sm" className="h-9 rounded-xl" onClick={() => void shareReceipt(item)}><Share2 className="mr-1.5 h-3.5 w-3.5" />Share receipt</Button>
+                    <Button variant="outline" size="sm" className="h-10 rounded-xl" onClick={() => void shareReceipt(item)}><Share2 className="mr-1.5 h-3.5 w-3.5" />Share receipt</Button>
                     {!isUnread && <span className="text-xs text-muted-foreground">Read</span>}
-                    {isUnread && <Button variant="ghost" size="sm" className="h-9 text-sm" onClick={() => markRead(item.id)}>Mark as read</Button>}
+                    {isUnread && <Button variant="ghost" size="sm" className="h-10 text-sm" onClick={() => markRead(item.id)}>Mark as read</Button>}
                   </div>
                 </CardContent>
               </Card>;
