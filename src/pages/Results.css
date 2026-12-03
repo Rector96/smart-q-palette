@@ -734,11 +734,11 @@
 
   .cbt-results-answer-card h3,
   .cbt-results-question-text {
-    font-size: 12px;
+    font-size: 14px;
   }
 
   .cbt-results-answer-choice {
-    font-size: 11px;
+    font-size: 13px;
     padding: 9px;
   }
 
@@ -746,9 +746,12 @@
     padding: 10px;
   }
 
-  .cbt-results-explanation h4,
+  .cbt-results-explanation h4 {
+    font-size: 12px;
+  }
+
   .cbt-results-explanation p {
-    font-size: 11px;
+    font-size: 13px;
   }
 }
 
