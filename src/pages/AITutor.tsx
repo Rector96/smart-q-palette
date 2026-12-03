@@ -4,7 +4,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { Send, Bot, User, Loader2, Sparkles, Lock, GraduationCap, BookMarked } from "lucide-react";
+import { Send, Bot, User, Loader2, Sparkles, Lock, GraduationCap, BookMarked, Crown, Target } from "lucide-react";
 import { motion } from "framer-motion";
 import { useToast } from "@/hooks/use-toast";
 import SubscriptionModal from "@/components/SubscriptionModal";
@@ -296,8 +296,8 @@ const AITutor = () => {
 
   return (
     <section className="flex h-[calc(100dvh_-_5.25rem_-_env(safe-area-inset-bottom,0px))] min-h-0 w-full min-w-0 flex-col overflow-hidden bg-background lg:h-dvh">
-      <header className="z-10 shrink-0 bg-gradient-to-br from-[#1E40AF] via-[#1D4ED8] to-[#2563EB] text-white shadow-md shadow-blue-950/10">
-        <div className="mx-auto flex w-full max-w-4xl items-center gap-2 px-3 py-3 sm:gap-3 sm:px-5 sm:py-4 safe-area-top">
+      <header className="z-10 shrink-0 bg-gradient-to-br from-[#17133F] via-[#39218A] to-[#6D28D9] text-white shadow-md shadow-blue-950/10">
+        <div className="mx-auto flex w-full max-w-7xl items-center gap-2 px-3 py-3 sm:gap-3 sm:px-5 sm:py-4 safe-area-top">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-white/15 shadow-md"><Sparkles className="h-5 w-5 text-white" /></div>
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-bold text-white sm:text-base">ROCKCBT AI Tutor</p>
@@ -309,7 +309,7 @@ const AITutor = () => {
       </header>
 
       <div ref={scrollRef} role="log" aria-live="polite" aria-label="Tutor conversation" className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain scroll-smooth [scrollbar-gutter:stable]">
-        <div className="mx-auto w-full max-w-4xl space-y-5 px-3 py-5 sm:space-y-6 sm:px-5 sm:py-7">
+        <div className="mx-auto grid w-full max-w-7xl grid-cols-1 items-start gap-5 px-3 py-5 sm:gap-6 sm:px-5 sm:py-7 lg:grid-cols-[minmax(0,1fr)_270px]"><div className="min-w-0 space-y-5 sm:space-y-6">
           {messages.map((msg, i) => (
             <motion.div key={i} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className={`flex w-full min-w-0 gap-2 sm:gap-3 ${msg.role === "user" ? "justify-end" : "justify-start"}`}>
               {msg.role === "assistant" && <div className="mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary sm:h-9 sm:w-9"><Bot className="h-4 w-4 sm:h-[18px] sm:w-[18px]" /></div>}
@@ -340,10 +340,35 @@ const AITutor = () => {
             </div>
           )}
         </div>
+        <aside className="hidden space-y-4 lg:sticky lg:top-5 lg:block" aria-label="Your learning dashboard">
+          <section className="rounded-2xl border border-violet-200 bg-white p-4 shadow-sm dark:border-violet-900 dark:bg-card">
+            <div className="flex items-center gap-2 text-sm font-bold text-foreground"><Target className="h-4 w-4 text-violet-600" /> Your learning progress</div>
+            <p className="mt-4 text-xs font-semibold text-muted-foreground">AI Tutor access</p>
+            <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-muted">
+              <div className="h-full rounded-full bg-gradient-to-r from-violet-600 to-fuchsia-500 transition-all" style={{ width: `${isPro ? 100 : Math.min(100, (usageCount / MAX_FREE_USES) * 100)}%` }} />
+            </div>
+            <p className="mt-2 text-xs text-muted-foreground">{isPro ? "Lifetime PRO · Unlimited answers" : `${Math.max(0, MAX_FREE_USES - usageCount)} of ${MAX_FREE_USES} free answers remaining`}</p>
+          </section>
+          {!isPro && (
+            <section className="overflow-hidden rounded-2xl border border-amber-200 bg-gradient-to-br from-amber-50 via-white to-violet-50 p-4 shadow-sm dark:border-amber-900 dark:from-amber-950/30 dark:via-card dark:to-violet-950/20">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-100 text-amber-700 dark:bg-amber-900/50 dark:text-amber-300"><Crown className="h-5 w-5" /></div>
+              <h3 className="mt-3 text-sm font-extrabold text-foreground">Keep learning without limits</h3>
+              <p className="mt-2 text-xs leading-5 text-muted-foreground">Lifetime PRO includes unlimited AI Tutor answers and AI Quiz Builder generations.</p>
+              <p className="mt-3 text-xl font-black text-violet-700 dark:text-violet-300">₦2,500 <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">once</span></p>
+              <Button type="button" onClick={() => setShowSub(true)} className="mt-3 h-10 w-full rounded-xl bg-violet-700 text-white hover:bg-violet-800">Explore Lifetime PRO</Button>
+              <p className="mt-2 text-center text-[10px] text-muted-foreground">Optional · No recurring charges</p>
+            </section>
+          )}
+          <section className="rounded-2xl border border-violet-100 bg-violet-50/70 p-4 dark:border-violet-900 dark:bg-violet-950/20">
+            <div className="flex items-center gap-2 text-sm font-bold text-foreground"><GraduationCap className="h-4 w-4 text-violet-600" /> Study tip</div>
+            <p className="mt-2 text-xs leading-5 text-muted-foreground">Ask follow-up questions whenever a step is unclear. Understanding why an answer works is better than memorising it.</p>
+          </section>
+        </aside>
+        </div>
       </div>
 
       <footer className="z-10 shrink-0 border-t border-border/80 bg-card/95 backdrop-blur-xl">
-        <div className="mx-auto w-full max-w-4xl px-3 pb-2 pt-3 sm:px-5 sm:pb-3 safe-area-bottom">
+        <div className="mx-auto w-full max-w-7xl px-3 pb-2 pt-3 sm:px-5 sm:pb-3 safe-area-bottom">
           {usageCheckError && (
             <div role="alert" className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-xs text-muted-foreground">
               <span>{usageCheckError}</span>
