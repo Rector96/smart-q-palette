@@ -7,6 +7,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { Share2, Wallet, Loader2, Landmark, ArrowDownToLine, CheckCircle2, Coins, Gift, UserPlus, TrendingUp, ArrowLeft, FileText } from "lucide-react";
 import SEOHead from "@/components/SEOHead";
@@ -373,30 +374,43 @@ const Referral = () => {
 
               <ReferralSharePanel referralCode={profile?.referral_code || ""} shareUrl={referralShareUrl} />
 
-            {withdrawalConfirmation && <Card className={"referral-state overflow-hidden rounded-3xl border-0 shadow-xl " + (withdrawalConfirmation.status === "success" ? "bg-gradient-to-br from-emerald-950 via-emerald-900 to-slate-950 text-white" : withdrawalConfirmation.status === "failed" || withdrawalConfirmation.status === "reversed" ? "border border-destructive/40 bg-destructive/5" : "border border-primary/20 bg-card")}>
-              <CardContent className="space-y-5 p-5 sm:p-7">
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-2"><img src={logoImg} alt="ROCKCBT" className="h-9 w-auto rounded-md bg-white p-1" /><span className="text-xs font-semibold tracking-wide opacity-80">REFERRAL WALLET</span></div>
-                  <Badge variant={withdrawalConfirmation.status === "failed" || withdrawalConfirmation.status === "reversed" ? "destructive" : "secondary"}>{withdrawalConfirmation.status === "success" ? "Successful" : withdrawalStatusLabel(withdrawalConfirmation.status)}</Badge>
-                </div>
-                <div className="py-3 text-center">
-                  <div className="mx-auto mb-3 flex h-16 w-16 items-center justify-center rounded-full bg-emerald-400/15 text-emerald-300">{withdrawalConfirmation.status === "success" ? <CheckCircle2 className="h-9 w-9" /> : withdrawalConfirmation.status === "failed" || withdrawalConfirmation.status === "reversed" ? <span className="text-3xl font-bold">!</span> : <Loader2 className="h-8 w-8 animate-spin" />}</div>
-                  <h2 className="text-xl font-bold sm:text-2xl">{withdrawalConfirmation.status === "success" ? "Your withdrawal was successful!" : withdrawalConfirmation.status === "failed" ? "Withdrawal not completed" : withdrawalConfirmation.status === "reversed" ? "Transfer reversed" : "Your money is on its way"}</h2>
-                  <p className={`mx-auto mt-2 max-w-md text-sm ${withdrawalConfirmation.status === "success" ? "text-white/70" : "text-muted-foreground"}`}>{withdrawalConfirmation.status === "success" ? "Well done! Your referral earnings have reached your bank. Keep practising, keep sharing, and keep earning." : withdrawalConfirmation.status === "failed" || withdrawalConfirmation.status === "reversed" ? "The transfer was not completed. Your available balance will be restored automatically." : "Your withdrawal request has been received and is being processed securely."}</p>
-                  <p className="mt-5 text-4xl font-extrabold tracking-tight sm:text-5xl">{money(withdrawalConfirmation.amount)}</p>
-                  <p className={`mt-1 text-xs font-semibold uppercase tracking-[0.2em] ${withdrawalConfirmation.status === "success" ? "text-emerald-200/80" : "text-muted-foreground"}`}>Referral earnings withdrawal</p>
-                </div>
-                <div className={`grid gap-3 rounded-2xl p-4 text-sm sm:grid-cols-2 ${withdrawalConfirmation.status === "success" ? "bg-white/10" : "bg-muted/60"}`}>
-                  <div><p className={`text-xs ${withdrawalConfirmation.status === "success" ? "text-white/60" : "text-muted-foreground"}`}>Sent to</p><p className="mt-1 font-semibold">{withdrawalConfirmation.accountName}</p></div>
-                  <div><p className={`text-xs ${withdrawalConfirmation.status === "success" ? "text-white/60" : "text-muted-foreground"}`}>Bank account</p><p className="mt-1 font-semibold">{withdrawalConfirmation.bankName} · {withdrawalConfirmation.accountNumberMasked}</p></div>
-                  <div><p className={`text-xs ${withdrawalConfirmation.status === "success" ? "text-white/60" : "text-muted-foreground"}`}>Date</p><p className="mt-1 font-semibold">{new Date(withdrawalConfirmation.createdAt).toLocaleString("en-NG", { dateStyle: "medium", timeStyle: "short" })}</p></div>
-                  <div><p className={`text-xs ${withdrawalConfirmation.status === "success" ? "text-white/60" : "text-muted-foreground"}`}>Reference</p><p className="mt-1 break-all font-mono text-xs">{withdrawalConfirmation.reference || "Referral withdrawal"}</p></div>
-                </div>
-                {withdrawalConfirmation.testMode && <p className="text-xs text-amber-200">Paystack test mode: no real money is sent.</p>}
-                <div className="space-y-3"><Button className="w-full rounded-xl bg-white text-emerald-950 hover:bg-emerald-50" onClick={() => void shareReceipt({ type: "Referral earnings withdrawal", amount: withdrawalConfirmation.amount, status: withdrawalConfirmation.status, date: withdrawalConfirmation.createdAt, reference: withdrawalConfirmation.reference, description: "ROCKCBT referral wallet payout" })}><Share2 className="mr-2 h-4 w-4" />Share transaction receipt</Button><p className={`text-center text-xs ${withdrawalConfirmation.status === "success" ? "text-white/65" : "text-muted-foreground"}`}>Practise for exams and still earn. Thank you for growing with us.</p></div>
-                <Button variant="ghost" className={`w-full ${withdrawalConfirmation.status === "success" ? "text-white/70 hover:bg-white/10 hover:text-white" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`} onClick={() => setWithdrawalConfirmation(null)}>Back to referral wallet</Button>
-              </CardContent>
-            </Card>}
+            <Dialog open={!!withdrawalConfirmation} onOpenChange={(open) => { if (!open) setWithdrawalConfirmation(null); }}>
+              <DialogContent className="max-h-[92dvh] w-[calc(100%-1.5rem)] max-w-lg overflow-y-auto rounded-3xl border-0 bg-transparent p-0 shadow-2xl">
+                {withdrawalConfirmation && (
+                  <div className="overflow-hidden rounded-3xl bg-white text-slate-900 shadow-2xl">
+                    <div className={`relative overflow-hidden px-5 pb-7 pt-6 text-white sm:px-7 ${withdrawalConfirmation.status === "success" ? "bg-gradient-to-br from-emerald-950 via-emerald-900 to-slate-950" : withdrawalConfirmation.status === "failed" || withdrawalConfirmation.status === "reversed" ? "bg-gradient-to-br from-rose-950 to-slate-900" : "bg-gradient-to-br from-slate-950 via-slate-900 to-primary"}`}>
+                      <div className="pointer-events-none absolute -right-12 -top-16 h-48 w-48 rounded-full border-[28px] border-white/5" />
+                      <div className="relative flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-2"><img src={logoImg} alt="ROCKCBT" className="h-9 w-auto rounded-md bg-white p-1" /><span className="text-xs font-semibold tracking-[0.16em] text-white/75">ROCKCBT WALLET</span></div>
+                        <Badge variant="secondary" className="border-white/15 bg-white/15 text-white">{withdrawalConfirmation.status === "success" ? "Successful" : withdrawalStatusLabel(withdrawalConfirmation.status)}</Badge>
+                      </div>
+                      <div className="relative pt-7 text-center">
+                        <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full border border-white/15 bg-white/10 text-white">
+                          {withdrawalConfirmation.status === "success" ? <CheckCircle2 className="h-8 w-8" /> : withdrawalConfirmation.status === "failed" || withdrawalConfirmation.status === "reversed" ? <span className="text-3xl font-bold">!</span> : <Loader2 className="h-7 w-7 animate-spin" />}
+                        </div>
+                        <h2 className="text-xl font-bold sm:text-2xl">{withdrawalConfirmation.status === "success" ? "Withdrawal successful!" : withdrawalConfirmation.status === "failed" ? "Withdrawal not completed" : withdrawalConfirmation.status === "reversed" ? "Transfer reversed" : "Withdrawal request received"}</h2>
+                        <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-white/70">{withdrawalConfirmation.status === "success" ? "Your referral earnings have reached your bank account. Congratulations, and thank you for growing with ROCKCBT." : withdrawalConfirmation.status === "failed" || withdrawalConfirmation.status === "reversed" ? "The transfer was not completed. Your available balance will be restored automatically." : "Your request has been received and is being processed securely. We'll update this status when the transfer is confirmed."}</p>
+                        <p className="mt-5 text-4xl font-extrabold tracking-tight sm:text-5xl">{money(withdrawalConfirmation.amount)}</p>
+                        <p className="mt-1 text-[10px] font-bold uppercase tracking-[0.22em] text-white/60">Referral wallet payout</p>
+                      </div>
+                    </div>
+                    <div className="space-y-4 p-5 sm:p-7">
+                      <div className="grid gap-4 rounded-2xl border border-slate-100 bg-slate-50 p-4 text-sm sm:grid-cols-2">
+                        <div className="min-w-0"><p className="text-xs font-medium text-slate-500">Account holder</p><p className="mt-1 break-words font-semibold text-slate-900">{withdrawalConfirmation.accountName}</p></div>
+                        <div className="min-w-0"><p className="text-xs font-medium text-slate-500">Destination bank</p><p className="mt-1 break-words font-semibold text-slate-900">{withdrawalConfirmation.bankName}</p><p className="text-xs text-slate-500">{withdrawalConfirmation.accountNumberMasked}</p></div>
+                        <div className="min-w-0"><p className="text-xs font-medium text-slate-500">Date & time</p><p className="mt-1 font-semibold text-slate-900">{new Date(withdrawalConfirmation.createdAt).toLocaleString("en-NG", { dateStyle: "medium", timeStyle: "short" })}</p></div>
+                        <div className="min-w-0"><p className="text-xs font-medium text-slate-500">Transaction reference</p><p className="mt-1 break-all font-mono text-xs font-semibold text-slate-900">{withdrawalConfirmation.reference || "Referral withdrawal"}</p></div>
+                      </div>
+                      {withdrawalConfirmation.testMode && <p className="rounded-xl bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">Paystack test mode: this is a simulated transfer. No real money was sent.</p>}
+                      <Button className="h-11 w-full rounded-xl" onClick={() => void shareReceipt({ type: "Referral earnings withdrawal", amount: withdrawalConfirmation.amount, status: withdrawalConfirmation.status, date: withdrawalConfirmation.createdAt, reference: withdrawalConfirmation.reference, description: "ROCKCBT referral wallet payout" })}><Share2 className="mr-2 h-4 w-4" />Share transaction receipt</Button>
+                      <p className="text-center text-xs text-slate-500">Your transaction details are available here whenever you view this receipt.</p>
+                      <Button variant="ghost" className="h-10 w-full rounded-xl text-slate-500" onClick={() => setWithdrawalConfirmation(null)}>Back to referral wallet</Button>
+                    </div>
+                  </div>
+                )}
+                <DialogHeader className="sr-only"><DialogTitle>Referral withdrawal details</DialogTitle></DialogHeader>
+              </DialogContent>
+            </Dialog>
             {!withdrawalConfirmation && latestOpenWithdrawal && <Card className="referral-state rounded-2xl border-primary/20 bg-primary/[0.03]"><CardContent className="space-y-2 p-4"><div className="flex items-center gap-2"><CheckCircle2 className="h-5 w-5 text-primary" /><h2 className="font-bold">Withdrawal request received</h2></div><p className="text-sm text-muted-foreground">Your request for <span className="font-semibold text-foreground">{money(latestOpenWithdrawal.amount)}</span> has been submitted.</p><p className="text-xs text-muted-foreground">{latestWithdrawalBank?.account_name || "Your saved account"} · {latestWithdrawalBank?.bank_name || "Bank transfer"} · {latestWithdrawalBank?.account_number_masked || ""}</p><p className="text-xs text-muted-foreground">{latestOpenWithdrawal.status === "otp" ? "Your request is awaiting secure platform authorisation. You do not need to enter the Paystack code. Once approved, Paystack will process the transfer." : "Your payout is being processed. The money will be delivered to the bank account above after Paystack confirms the transfer."}</p></CardContent></Card>}
             <Card className="referral-bank rounded-2xl shadow-sm">
               <CardContent className="space-y-3 p-3 sm:p-4">
