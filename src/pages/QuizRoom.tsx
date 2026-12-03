@@ -813,8 +813,8 @@ const QuizRoom = () => {
               />
               <section className="mx-auto mt-4 w-full max-w-xl space-y-3">
                 <div className="grid grid-cols-2 gap-2">
-                  <Card className="rounded-2xl border-border/60 shadow-none"><CardContent className="p-3"><p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">Highest score</p><p className="mt-1 truncate text-sm font-extrabold">{sorted[0]?.display_name || "—"}</p><p className="text-xs font-semibold text-primary">{sorted[0]?.score ?? 0} pts</p></CardContent></Card>
-                  <Card className="rounded-2xl border-border/60 shadow-none"><CardContent className="p-3"><p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground">Lowest score</p><p className="mt-1 truncate text-sm font-extrabold">{sorted[sorted.length - 1]?.display_name || "—"}</p><p className="text-xs font-semibold text-muted-foreground">{sorted[sorted.length - 1]?.score ?? 0} pts</p></CardContent></Card>
+                  <Card className="rounded-2xl border-border/60 shadow-none"><CardContent className="p-3"><p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Highest score</p><p className="mt-1 truncate text-sm font-extrabold">{sorted[0]?.display_name || "—"}</p><p className="text-xs font-semibold text-primary">{sorted[0]?.score ?? 0} pts</p></CardContent></Card>
+                  <Card className="rounded-2xl border-border/60 shadow-none"><CardContent className="p-3"><p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Lowest score</p><p className="mt-1 truncate text-sm font-extrabold">{sorted[sorted.length - 1]?.display_name || "—"}</p><p className="text-xs font-semibold text-muted-foreground">{sorted[sorted.length - 1]?.score ?? 0} pts</p></CardContent></Card>
                 </div>
                 <h3 className="text-sm font-extrabold">Final leaderboard</h3>
                 {sorted.map((participant, index) => (
