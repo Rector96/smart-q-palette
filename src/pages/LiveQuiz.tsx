@@ -175,7 +175,7 @@ const LiveQuiz = () => {
           examination,
           exam_year: Number(examYear),
           questions,
-          host_participates: true,
+          host_participates: false,
         },
       });
 
@@ -232,9 +232,9 @@ const LiveQuiz = () => {
   return (
     <div className="min-h-screen bg-background">
       <DesktopHeader profileName={profile.full_name} isPro={profile.is_subscribed} />
-      <header className="border-b border-border bg-card/80 backdrop-blur-sm sticky top-0 z-10 lg:hidden">
+      <header className="live-quiz-mobile-header border-b border-border bg-card/80 backdrop-blur-sm sticky top-0 z-10 lg:hidden">
         <div className="max-w-3xl mx-auto px-4 py-3 flex items-center gap-3">
-          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => view === "menu" ? navigate("/dashboard") : setView("menu")}>
+          <Button variant="ghost" size="icon" className="h-11 w-11 shrink-0 rounded-full" onClick={() => view === "menu" ? navigate("/dashboard") : setView("menu")}>
             <ArrowLeft className="h-4 w-4" />
           </Button>
           <h1 className="font-bold text-sm">Live Quiz</h1>
