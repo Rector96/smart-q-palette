@@ -188,6 +188,7 @@ const AssignedQuiz = () => {
       const code = data?.assignment?.room_code;
       if (typeof code !== "string" || !code) throw new Error("The server did not return an assignment code.");
       setCreated({ code, deadline: deadlineDate.toLocaleString(), count });
+      await loadTeacherAssignments();
       toast({ title: "Assignment created", description: "Share the code with your students." });
     } catch (error) {
       toast({
@@ -317,7 +318,11 @@ const AssignedQuiz = () => {
                           <p className="text-xs capitalize text-muted-foreground">{attempt.status.replaceAll("_", " ")}</p>
                         </div>
                         <div className="shrink-0 text-right">
-                          <p className="font-semibold tabular-nums">{attempt.score ?? 0}/{attempt.total_questions * 10}</p>
+                          {attempt.status === "submitted" || attempt.status === "expired" ? (
+                            <p className="font-semibold tabular-nums">{attempt.score ?? 0}/{attempt.total_questions * 10}</p>
+                          ) : (
+                            <p className="text-xs text-muted-foreground">Score pending</p>
+                          )}
                           {attempt.submitted_at && <p className="text-xs text-muted-foreground">{new Date(attempt.submitted_at).toLocaleString()}</p>}
                         </div>
                       </div>
