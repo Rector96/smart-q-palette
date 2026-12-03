@@ -333,6 +333,35 @@ Deno.serve(async (req: Request) => {
       return respond({ room: safeRoom, attempt, answers, is_host: isHost, can_start: !attempt && !isHost });
     }
 
+    if (action === "position") {
+      const attemptId = typeof body.attempt_id === "string" ? body.attempt_id : "";
+      const questionIndex = Number(body.question_index);
+      if (!attemptId || !Number.isInteger(questionIndex) || questionIndex < 0) {
+        return respond({ error: "A valid attempt and question position are required." }, 400);
+      }
+      const { data: targetAttempt, error: targetError } = await admin.from("quiz_attempts")
+        .select("id,status,total_questions")
+        .eq("id", attemptId)
+        .eq("user_id", user.id)
+        .maybeSingle();
+      if (targetError) throw targetError;
+      if (!targetAttempt) return respond({ error: "ATTEMPT_NOT_FOUND" }, 404);
+      if (targetAttempt.status !== "in_progress") return respond({ error: "ATTEMPT_NOT_ACTIVE" }, 409);
+      if (questionIndex >= targetAttempt.total_questions) {
+        return respond({ error: "INVALID_QUESTION_INDEX" }, 400);
+      }
+      const { data: updated, error: updateError } = await admin.from("quiz_attempts")
+        .update({ current_question_index: questionIndex })
+        .eq("id", attemptId)
+        .eq("user_id", user.id)
+        .eq("status", "in_progress")
+        .select("id")
+        .maybeSingle();
+      if (updateError) throw updateError;
+      if (!updated) return respond({ error: "ATTEMPT_NOT_ACTIVE" }, 409);
+      return respond({ saved: true, question_index: questionIndex });
+    }
+
     if (action === "save") {
       const attemptId = typeof body.attempt_id === "string" ? body.attempt_id : "";
       const questionIndex = Number(body.question_index);
