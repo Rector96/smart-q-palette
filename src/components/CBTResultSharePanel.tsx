@@ -81,7 +81,7 @@ const CBTResultSharePanel = ({
     const canvas = canvasRef.current;
     if (!canvas) return;
     try {
-      drawResultShareCard(canvas, cardData);
+      void drawResultShareCard(canvas, cardData).catch((error) => toast({ title: "Could not prepare your result card", description: error instanceof Error ? error.message : "Please refresh and try again.", variant: "destructive" }));
     } catch (error) {
       toast({
         title: "Could not prepare your result card",
@@ -192,7 +192,7 @@ const CBTResultSharePanel = ({
     try {
       const canvas = canvasRef.current;
       if (!canvas) throw new Error("The result card is still preparing.");
-      drawResultShareCard(canvas, cardData);
+      await drawResultShareCard(canvas, cardData);
       const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob((value) => value ? resolve(value) : reject(new Error("Could not create the image file.")), "image/png"));
       const fileUrl = URL.createObjectURL(blob);
       const anchor = document.createElement("a");
