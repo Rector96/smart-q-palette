@@ -167,8 +167,8 @@ const Notifications = () => {
     <div className="min-h-[100dvh] bg-background">
       <DesktopHeader profileName={user?.user_metadata?.full_name || null} isPro={false} />
       <main className="mx-auto max-w-5xl space-y-4 px-3 py-5 pb-[calc(2rem+env(safe-area-inset-bottom,0px))] sm:px-5 lg:px-8 lg:py-8">
-        <div className="flex items-center gap-3">
-          <Button variant="ghost" size="icon" onClick={() => window.history.back()} aria-label="Go back"><ArrowLeft className="h-5 w-5" /></Button>
+        <div className="flex flex-wrap items-center gap-3">
+          <Button variant="ghost" size="icon" className="h-11 w-11 shrink-0" onClick={() => window.history.back()} aria-label="Go back"><ArrowLeft className="h-5 w-5" /></Button>
           <div className="min-w-0 flex-1"><h1 className="text-xl font-bold">ROCKCBT activity</h1><p className="text-xs text-muted-foreground">Your payments, referral earnings and withdrawals in one place.</p><p className={`mt-1 text-xs font-medium ${realtimeConnected ? "text-emerald-600" : "text-muted-foreground"}`}>{realtimeConnected ? "● Live updates connected" : "○ Connecting to live updates…"}</p></div>
           <Button variant="outline" size="sm" className="h-10 shrink-0" onClick={() => void load()} disabled={loading}><RefreshCw className={`mr-1.5 h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />Refresh</Button>
         </div>
