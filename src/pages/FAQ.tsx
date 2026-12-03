@@ -36,7 +36,7 @@ const FAQ = () => {
           {faqs.map((faq, i) => (
             <AccordionItem key={i} value={`faq-${i}`} className="border border-border/50 rounded-lg px-4">
               <AccordionTrigger className="text-sm font-medium hover:no-underline">{faq.q}</AccordionTrigger>
-              <AccordionContent className="text-xs text-muted-foreground leading-relaxed">{faq.a}</AccordionContent>
+              <AccordionContent className="text-sm text-muted-foreground leading-relaxed">{faq.a}</AccordionContent>
             </AccordionItem>
           ))}
         </Accordion>
