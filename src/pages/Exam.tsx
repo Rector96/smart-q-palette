@@ -199,7 +199,7 @@ const Exam = () => {
           // Use the SDK error message when the response body is not valid JSON.
         }
       }
-      if (usingSdashApi && (error || !responseData?.sessionId || !Array.isArray(responseData?.questions))) {
+      if (usingSdashApi && (error || !responseData?.sessionId || !Array.isArray(responseData?.questions) || responseData.questions.length === 0)) {
         console.warn("SdashAPI could not prepare this selection; trying the ROCKCBT question bank.", responseData?.message || responseData?.error || error);
         usingSdashApi = false;
         setUseSdashApi(false);
