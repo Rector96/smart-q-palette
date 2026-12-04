@@ -234,7 +234,7 @@ const SelectSubjects = () => {
                       <CardContent className="p-4 text-center">
                         <GraduationCap className="h-6 w-6 mx-auto mb-2 text-primary" />
                         <p className="text-xs font-medium">{exam}</p>
-                        <p className="text-[10px] text-muted-foreground mt-1">{hasContent ? (catalogProvider === "sdashapi" ? "SdashAPI catalog" : "ROCKCBT bank ready") : "No questions yet"}</p>
+                        <p className="text-[10px] text-muted-foreground mt-1">{hasContent ? "Available" : "No questions yet"}</p>
                       </CardContent>
                     </Card>
                   </motion.div>
@@ -280,7 +280,7 @@ const SelectSubjects = () => {
                       })}
                     </div>
                     )}
-                    <p className="text-[10px] text-muted-foreground">{catalogProvider === "sdashapi" ? "SdashAPI publishes global subject and year lists. Exact question availability is checked securely when you start." : "Choose a year to view the subjects available for that year."}</p>
+                    <p className="text-[10px] text-muted-foreground">Choose a year to view the subjects available for that year. Exact question availability is confirmed when you start.</p>
                   </CardContent>
                 </Card>
               </motion.div>
