@@ -172,8 +172,25 @@ const Exam = () => {
       localStorage.setItem(startStorageKey, requestId);
     }
     try {
-      let responseData: any = null;
-      let startError: any = null;
+      type StartResponse = {
+        code?: string;
+        sessionId?: string;
+        session?: { id?: string; started_at?: string; allowed_duration_seconds?: number };
+        questions?: Array<{
+          position: number;
+          subject: string;
+          question: string;
+          passage?: string | null;
+          options: Record<string, string>;
+          image?: string | null;
+        }> | QuestionWithShuffledOptions[];
+        durationSeconds?: number;
+        error?: string;
+        message?: string;
+      };
+      type StartError = { message?: string; context?: unknown };
+      let responseData: StartResponse | null = null;
+      let startError: StartError | null = null;
 
       if (responseUsesSdashApi) {
         const sdashBody = {
@@ -215,7 +232,7 @@ const Exam = () => {
           "PROVIDER_INVALID_RESPONSE",
           "PROVIDER_UPSTREAM_ERROR",
         ]);
-        const confirmedProviderFailure = providerFailureCodes.has(responseData?.code);
+        const confirmedProviderFailure = typeof responseData?.code === "string" && providerFailureCodes.has(responseData.code);
         if (confirmedProviderFailure) {
           // A provider failure occurred before its atomic session-creation step.
           // The local provider has a separate idempotency namespace but receives
@@ -276,7 +293,7 @@ const Exam = () => {
           setTrialBlocked(true);
           setShowSubscription(true);
         } else {
-          toast({ title: "Unable to start exam", description: message, variant: "destructive" });
+          toast({ title: "Unable to start exam", description: typeof message === "string" ? message : "We could not prepare your exam. Please try again.", variant: "destructive" });
         }
         setQuestions([]);
         setInstructionsAccepted(false);
