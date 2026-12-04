@@ -228,7 +228,7 @@ Deno.serve(async (req: Request) => {
       try {
         result = JSON.parse(raw);
       } catch {
-        return respond({ ok: false, message: "The question provider returned an invalid response." }, 502);
+        return respond({ ok: false, code: "PROVIDER_INVALID_RESPONSE", message: "The question provider returned an invalid response." }, 502);
       }
 
       if (!upstream.ok) {
@@ -245,7 +245,7 @@ Deno.serve(async (req: Request) => {
           return respond({ ok: false, code: "PROVIDER_QUOTA_EXCEEDED", message: "The provider request limit has been reached. Try again later." }, 429);
         }
         console.error("SdashAPI upstream status:", upstream.status);
-        return respond({ ok: false, message: "Unable to fetch questions right now." }, 502);
+        return respond({ ok: false, code: "PROVIDER_UPSTREAM_ERROR", message: "Unable to fetch questions right now." }, 502);
       }
 
       const normalized = normalizeQuestions(getSourceQuestions(result), subject);
