@@ -34,7 +34,7 @@ const cleanQuestionExplanation = (value?: string | null) =>
 const Exam = () => {
   const [searchParams] = useSearchParams();
   const mode = searchParams.get("mode") || "practice";
-  const useSdashApi = searchParams.get("provider") === "sdashapi";
+  const [useSdashApi, setUseSdashApi] = useState(searchParams.get("provider") === "sdashapi");
   const startImmediately = searchParams.get("start") === "true";
   const adaptivePractice = searchParams.get("adaptive") === "true" && (mode === "practice" || mode === "revision");
   const examination = searchParams.get("examination") || "";
@@ -159,7 +159,8 @@ const Exam = () => {
     let examStartedSuccessfully = false;
     let sessionDurationSeconds = customDuration;
     let restoredExamDraft = false;
-    const startProvider = useSdashApi ? "sdashapi" : "local";
+    let usingSdashApi = useSdashApi;
+    const startProvider = usingSdashApi ? "sdashapi" : "local";
     const startConfiguration = JSON.stringify({
       provider: startProvider, subjects, mode, subjectQuestionCounts,
       duration: isTimed ? customDuration : 0, examination, year: selectedYear,
@@ -175,7 +176,7 @@ const Exam = () => {
       localStorage.setItem(startStorageKey, requestId);
     }
     try {
-      const { data, error } = useSdashApi
+      let { data, error } = usingSdashApi
         ? await supabase.functions.invoke("sdashapi-start", {
             body: {
               requestId,
@@ -198,7 +199,32 @@ const Exam = () => {
           // Use the SDK error message when the response body is not valid JSON.
         }
       }
-      const startedSessionId = useSdashApi ? responseData?.sessionId : responseData?.session?.id;
+      if (usingSdashApi && (error || !responseData?.sessionId || !Array.isArray(responseData?.questions))) {
+        console.warn("SdashAPI could not prepare this selection; trying the ROCKCBT question bank.", responseData?.message || responseData?.error || error);
+        usingSdashApi = false;
+        setUseSdashApi(false);
+        const localConfiguration = JSON.stringify({ ...JSON.parse(startConfiguration), provider: "local" });
+        const localStartStorageKey = `rockcbt:exam-start:${user.id}:local:${localConfiguration}`;
+        let localRequestId = localStorage.getItem(localStartStorageKey);
+        if (!localRequestId) {
+          localRequestId = crypto.randomUUID();
+          localStorage.setItem(localStartStorageKey, localRequestId);
+        }
+        const localDraftStorageKey = `${localStartStorageKey}:draft`;
+        startRequestStorageKeyRef.current = localStartStorageKey;
+        draftStorageKeyRef.current = localDraftStorageKey;
+        const localResponse = await supabase.functions.invoke("cbt-start", {
+          body: { requestId: localRequestId, subjects, mode, count: requestedCount, counts: subjectQuestionCounts, duration_seconds: customDuration, examination, year: selectedYear, adaptive: adaptivePractice },
+        });
+        data = localResponse.data;
+        error = localResponse.error;
+        responseData = data;
+        if (error && !responseData && error.context instanceof Response) {
+          try { responseData = await error.context.clone().json(); } catch { /* use SDK error below */ }
+        }
+        toast({ title: "Using ROCKCBT question bank", description: "The external question service could not prepare this selection. Checking your available ROCKCBT questions." });
+      }
+      const startedSessionId = usingSdashApi ? responseData?.sessionId : responseData?.session?.id;
       if (error || !startedSessionId || !Array.isArray(responseData?.questions)) {
         const message = responseData?.error || responseData?.message || error?.message || "We could not prepare your exam. Please try again.";
         if (message === "TRIAL_LIMIT_REACHED") {
@@ -211,7 +237,7 @@ const Exam = () => {
         setInstructionsAccepted(false);
         return;
       }
-      const preparedQuestions: QuestionWithShuffledOptions[] = useSdashApi
+      const preparedQuestions: QuestionWithShuffledOptions[] = usingSdashApi
         ? responseData.questions.map((question: { position: number; subject: string; question: string; passage?: string | null; options: Record<string, string>; image?: string | null }) => ({
             id: `sdashapi:${question.position}`,
             subject: question.subject,
@@ -271,8 +297,8 @@ const Exam = () => {
         draftRestoredSessionRef.current = startedSessionId;
       }
       setSessionId(startedSessionId);
-      const serverStartedAt = !useSdashApi && responseData.session?.started_at ? new Date(responseData.session.started_at).getTime() : Date.now();
-      const savedDurationSeconds = useSdashApi ? Number(responseData.durationSeconds) : (Number(responseData.session?.allowed_duration_seconds) || customDuration);
+      const serverStartedAt = !usingSdashApi && responseData.session?.started_at ? new Date(responseData.session.started_at).getTime() : Date.now();
+      const savedDurationSeconds = usingSdashApi ? Number(responseData.durationSeconds) : (Number(responseData.session?.allowed_duration_seconds) || customDuration);
       sessionDurationSeconds = savedDurationSeconds;
       deadlineRef.current = restoredDraft?.deadline && Number.isFinite(restoredDraft.deadline)
         ? Number(restoredDraft.deadline)
@@ -308,7 +334,7 @@ const Exam = () => {
       if (examStartedSuccessfully) {
         setPreparationStep(3);
         await new Promise((resolve) => window.setTimeout(resolve, 350));
-        if (useSdashApi && isTimed && !restoredExamDraft) {
+        if (usingSdashApi && isTimed && !restoredExamDraft) {
           deadlineRef.current = Date.now() + sessionDurationSeconds * 1000;
           setTimeLeft(sessionDurationSeconds);
         }
