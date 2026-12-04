@@ -35,7 +35,6 @@ const SelectSubjects = () => {
   const { toast } = useToast();
 
   const [catalog, setCatalog] = useState<CatalogItem[]>([]);
-  const [catalogProvider, setCatalogProvider] = useState<"local" | "sdashapi">("local");
   const [catalogLoading, setCatalogLoading] = useState(true);
   const [catalogError, setCatalogError] = useState("");
   const [examination, setExamination] = useState<ExamType | "">("");
@@ -50,8 +49,8 @@ const SelectSubjects = () => {
   const isMock = mode === "mock";
   const maxSubjects = isMock ? 4 : 1;
   const totalQuestionCount = selected.reduce((total, subject) => total + (Number(questionCounts[subject]) || 0), 0);
-  const maxQuestionsPerSubject = catalogProvider === "sdashapi" ? 50 : 60;
-  const maxTotalQuestions = catalogProvider === "sdashapi" ? 200 : 720;
+  const maxQuestionsPerSubject = 60;
+  const maxTotalQuestions = 720;
   const getSubjectLabel = (subject: string) => catalog.find((item) => item.subject === subject)?.name || subject;
 
   useEffect(() => {
@@ -75,28 +74,14 @@ const SelectSubjects = () => {
     };
     const loadCatalog = async () => {
       setCatalogLoading(true);
-      const { data: providerData, error: providerError } = await supabase.functions.invoke("sdashapi-catalog", { body: {} });
+      const { data, error } = await supabase.functions.invoke("cbt-catalog", { body: {} });
       if (!active) return;
-      if (!providerError && providerData?.active === true && Array.isArray(providerData.catalog)) {
-        setCatalogProvider("sdashapi");
-        applyCatalog(providerData.catalog as CatalogItem[]);
+      if (error || !Array.isArray(data?.catalog)) {
+        setCatalogError(
+          data?.error || error?.message || "We could not load available examinations."
+        );
       } else {
-        // The SdashAPI catalogue function may not be deployed until provider activation.
-        // Keep the unified setup usable with the existing local question bank in the meantime.
-        const { data, error } = await supabase.functions.invoke("cbt-catalog", { body: {} });
-        if (!active) return;
-        if (error || !Array.isArray(data?.catalog)) {
-          setCatalogError(
-            data?.error ||
-            error?.message ||
-            providerData?.message ||
-            providerError?.message ||
-            "We could not load available examinations."
-          );
-        } else {
-          setCatalogProvider("local");
-          applyCatalog(data.catalog as CatalogItem[]);
-        }
+        applyCatalog(data.catalog as CatalogItem[]);
       }
       setCatalogLoading(false);
     };
@@ -188,8 +173,7 @@ const SelectSubjects = () => {
       counts: JSON.stringify(counts),
       count: String(totalQuestionCount),
       ...(isTimedMode ? { timer: String(parsedCustomMinutes) } : {}),
-      adaptive: String(adaptivePractice && catalogProvider === "local" && (mode === "practice" || mode === "revision")),
-      provider: catalogProvider === "sdashapi" ? "sdashapi" : "local",
+      adaptive: String(adaptivePractice && (mode === "practice" || mode === "revision")),
     });
     navigate(`/exam?${params.toString()}`);
   };
@@ -240,7 +224,9 @@ const SelectSubjects = () => {
                       <CardContent className="min-h-[88px] p-4 text-center flex flex-col items-center justify-center">
                         <GraduationCap className="h-6 w-6 mx-auto mb-2 text-primary" />
                         <p className="text-sm font-semibold">{exam}</p>
-                        <p className="text-[11px] text-muted-foreground mt-1">{hasContent ? (catalogProvider === "sdashapi" ? "SdashAPI catalog" : "ROCKCBT bank ready") : "No questions yet"}</p>
+                        {!hasContent && (
+                          <p className="text-[11px] text-muted-foreground mt-1">No questions yet</p>
+                        )}
                       </CardContent>
                     </Card>
                   </motion.div>
@@ -286,7 +272,9 @@ const SelectSubjects = () => {
                       })}
                     </div>
                     )}
-                    <p className="text-[10px] text-muted-foreground">{catalogProvider === "sdashapi" ? "SdashAPI publishes global subject and year lists. Exact question availability is checked securely when you start." : "Choose a year to view the subjects available for that year."}</p>
+                    <p className="text-[10px] text-muted-foreground">
+                      Choose a year to view the subjects available for that year.
+                    </p>
                   </CardContent>
                 </Card>
               </motion.div>
@@ -340,7 +328,7 @@ const SelectSubjects = () => {
 
         {selected.length > 0 && (
           <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="space-y-4">
-            {(mode === "practice" || mode === "revision") && catalogProvider === "local" && (
+            {(mode === "practice" || mode === "revision") && (
               <Card className={cn("border-2 shadow-sm transition-colors", adaptivePractice ? "border-primary/60 bg-primary/5" : "border-border/50")}>
                 <CardContent className="p-4 space-y-3">
                   <div className="flex items-center justify-between gap-3">

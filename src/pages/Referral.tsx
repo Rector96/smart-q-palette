@@ -32,7 +32,7 @@ type RewardRow = { id: string; amount: number; status: string; created_at: strin
 type WithdrawalRow = { id: string; bank_account_id: string; amount: number; status: string; requested_at: string; completed_at?: string; reference?: string };
 type Bank = { name: string; code: string };
 type BankAccount = { id: string; bank_name: string; account_name: string; account_number_masked: string; paystack_recipient_code: string };
-type WithdrawalConfirmation = { amount: number; bankName: string; accountName: string; accountNumberMasked: string; reference: string; status: string; testMode: boolean; createdAt: string };
+type WithdrawalConfirmation = { amount: number; bankName: string; accountName: string; accountNumberMasked: string; reference: string; status: string; createdAt: string };
 
 const money = (value: number) => new Intl.NumberFormat("en-NG", {
   style: "currency", currency: "NGN", maximumFractionDigits: 0,
@@ -57,7 +57,6 @@ const Referral = () => {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [banks, setBanks] = useState<Bank[]>([]);
-  const [testModeEnabled, setTestModeEnabled] = useState(false);
   const [bankCode, setBankCode] = useState("");
   const [accountNumber, setAccountNumber] = useState("");
   const [bankName, setBankName] = useState("");
@@ -90,7 +89,7 @@ const Referral = () => {
       supabase.from("referral_rewards").select("id,amount,status,created_at,available_at,reversed_at").eq("referrer_user_id", user.id).order("created_at", { ascending: false }).limit(100),
       supabase.from("referral_withdrawals").select("id,bank_account_id,amount,status,requested_at,completed_at,reference").eq("user_id", user.id).order("requested_at", { ascending: false }).limit(100),
       supabase.from("referral_attributions").select("referred_user_id", { count: "exact", head: true }).eq("referrer_user_id", user.id),
-      supabase.from("referral_bank_accounts").select("id,bank_name,account_name,account_number_masked,paystack_recipient_code").eq("user_id", user.id).eq("is_verified", true).order("created_at", { ascending: false }),
+      supabase.from("referral_bank_accounts").select("id,bank_name,account_name,account_number_masked,paystack_recipient_code").eq("user_id", user.id).eq("is_verified", true).not("paystack_recipient_code", "like", "TEST:%").order("created_at", { ascending: false }),
     ]);
     const hasError = [profileResult, walletResult, rewardsResult, withdrawalsResult, countResult, banksResult].some((result) => result.error);
     if (hasError) {
@@ -133,7 +132,6 @@ const Referral = () => {
         return;
       }
       setBanks(data?.banks || []);
-      setTestModeEnabled(data?.test_mode_enabled === true);
     });
     return () => { active = false; };
   }, []);
@@ -172,28 +170,6 @@ const Referral = () => {
     }
     setVerifiedAccountName(data.account_name);
     toast({ title: "Account verified", description: "Review the verified bank account name before saving." });
-  };
-
-  const saveTestBank = async () => {
-    setBankBusy(true);
-    const { data, error } = await supabase.functions.invoke("referral-bank-account", {
-      body: { action: "save_test_account" },
-    });
-    setBankBusy(false);
-    if (error || !data?.saved) {
-      toast({
-        title: "We couldn't add this bank account",
-        description: "Please check the bank details and try again. If the problem continues, contact ROCKCBT support.",
-        variant: "destructive",
-      });
-      return;
-    }
-    setShowBankSetup(false);
-    await loadReferralData();
-    toast({
-      title: "Test bank account added",
-      description: "This is a simulated Paystack test recipient. You can submit a test withdrawal; no real money will be sent.",
-    });
   };
 
   const saveBank = async () => {
@@ -277,7 +253,6 @@ const Referral = () => {
       accountNumberMasked: data?.bank?.account_number_masked || selectedBank?.account_number_masked || "",
       reference: data?.reference || "",
       status: data?.status || "processing",
-      testMode: data?.test_mode === true,
       createdAt: new Date().toISOString(),
     });
     setWithdrawAmount("1000");
@@ -290,7 +265,7 @@ const Referral = () => {
   const enteredWithdrawalAmount = Number(withdrawAmount);
   const withdrawalAmountError = withdrawAmount.trim() === "" ? "Enter the amount you want to withdraw." : !Number.isSafeInteger(enteredWithdrawalAmount) || enteredWithdrawalAmount <= 0 ? "Enter a valid whole-naira amount." : enteredWithdrawalAmount < 1000 ? "Minimum withdrawal is ₦1,000." : enteredWithdrawalAmount > Number(wallet.available_balance) ? `You only have ${money(wallet.available_balance)} available to withdraw.` : "";
   const withdrawalStatusLabel = (status: string) => status === "otp" ? "Contact support" : status === "processing" || status === "queued" || status === "pending" ? "Processing payout" : status === "success" ? "Successful" : status === "failed" ? "Failed — balance returned" : status === "reversed" ? "Reversed — balance returned" : status;
-  const latestOpenWithdrawal = withdrawals.find((item) => ["otp", "processing", "queued"].includes(item.status));
+  const latestOpenWithdrawal = withdrawals.find((item) => ["otp", "processing", "queued", "pending"].includes(item.status));
   const latestWithdrawalBank = latestOpenWithdrawal ? bankAccounts.find((account) => account.id === latestOpenWithdrawal.bank_account_id) : null;
 
   return (
@@ -375,25 +350,18 @@ const Referral = () => {
                   {bankAccounts.map((account) => (
                     <div key={account.id} className="flex items-center justify-between gap-3 rounded-xl border p-3">
                       <div className="min-w-0"><p className="truncate text-sm font-semibold">{account.account_name}</p><p className="text-xs text-muted-foreground">{account.bank_name} · {account.account_number_masked}</p></div>
-                      <Badge variant="secondary">{account.paystack_recipient_code.startsWith("TEST:") ? "Test only" : "Verified"}</Badge>
+                      <Badge variant="secondary">Verified with Paystack</Badge>
                     </div>
                   ))}
                   {showBankSetup && <>
-                  <p className="text-xs text-muted-foreground">The verified bank account holder name must match your ROCKCBT signup name: <span className="font-semibold text-foreground">{user?.user_metadata?.full_name || "your registered full name"}</span>.</p>
-                  {testModeEnabled && <div className="space-y-2 rounded-xl border border-amber-500/40 bg-amber-500/5 p-3">
-                    <p className="text-sm font-semibold">Paystack test mode</p>
-                    <p className="text-xs text-muted-foreground">Add a clearly marked test recipient to check the bank-setup screen without using your real account. No payout can be made to this test recipient.</p>
-                    <Button type="button" variant="outline" className="w-full" disabled={bankBusy} onClick={() => void saveTestBank()}>
-                      {bankBusy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Add Paystack test bank account
-                    </Button>
-                  </div>}
+                  <p className="text-xs text-muted-foreground">Enter your bank details. Paystack will verify the account name directly and create a live transfer recipient.</p>
                   <div className="grid gap-3 sm:grid-cols-2">
                     <div className="space-y-1.5"><Label htmlFor="referral-bank">Bank</Label>
-                      <select id="referral-bank" value={bankCode} onChange={(event) => { const selected = banks.find((item) => item.code === event.target.value); setBankCode(event.target.value); setBankName(selected?.name || ""); setVerifiedAccountName(""); }} className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm">
+                      <select id="referral-bank" value={bankCode} disabled={bankBusy} onChange={(event) => { const selected = banks.find((item) => item.code === event.target.value); setBankCode(event.target.value); setBankName(selected?.name || ""); setVerifiedAccountName(""); }} className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm">
                         <option value="">Select your bank</option>{banks.map((bank) => <option key={bank.code} value={bank.code}>{bank.name}</option>)}
                       </select>
                     </div>
-                    <div className="space-y-1.5"><Label htmlFor="referral-account-number">10-digit account number</Label><Input id="referral-account-number" inputMode="numeric" maxLength={10} value={accountNumber} onChange={(event) => { setAccountNumber(event.target.value.replace(/\D/g, "").slice(0, 10)); setVerifiedAccountName(""); }} placeholder="Enter account number" /></div>
+                    <div className="space-y-1.5"><Label htmlFor="referral-account-number">10-digit account number</Label><Input id="referral-account-number" inputMode="numeric" maxLength={10} disabled={bankBusy} value={accountNumber} onChange={(event) => { setAccountNumber(event.target.value.replace(/\D/g, "").slice(0, 10)); setVerifiedAccountName(""); }} placeholder="Enter account number" /></div>
                   </div>
                   <p className="text-xs text-muted-foreground">Choose a bank and enter the 10-digit account number. Paystack verifies the account and displays the registered account name for you to confirm. It does not need to match your ROCKCBT profile name.</p>
                   {verifiedAccountName && <div className="rounded-xl border border-primary/30 bg-primary/5 p-3"><p className="text-xs text-muted-foreground">Paystack verified account name</p><p className="font-semibold">{verifiedAccountName}</p></div>}
@@ -443,7 +411,6 @@ const Referral = () => {
                   <div><p className={`text-xs ${withdrawalConfirmation.status === "success" ? "text-white/60" : "text-muted-foreground"}`}>Date</p><p className="mt-1 font-semibold">{new Date(withdrawalConfirmation.createdAt).toLocaleString("en-NG", { dateStyle: "medium", timeStyle: "short" })}</p></div>
                   <div><p className={`text-xs ${withdrawalConfirmation.status === "success" ? "text-white/60" : "text-muted-foreground"}`}>Reference</p><p className="mt-1 break-all font-mono text-xs">{withdrawalConfirmation.reference || "Referral withdrawal"}</p></div>
                 </div>
-                {withdrawalConfirmation.testMode && <p className="text-xs text-amber-200">Paystack test mode: no real money is sent.</p>}
                 <div className="space-y-3"><Button className="w-full rounded-xl bg-white text-emerald-950 hover:bg-emerald-50" onClick={() => void shareReceipt({ type: "Referral earnings withdrawal", amount: withdrawalConfirmation.amount, status: withdrawalConfirmation.status, date: withdrawalConfirmation.createdAt, reference: withdrawalConfirmation.reference, description: "ROCKCBT referral wallet payout" })}><Share2 className="mr-2 h-4 w-4" />Share transaction receipt</Button><p className={`text-center text-xs ${withdrawalConfirmation.status === "success" ? "text-white/65" : "text-muted-foreground"}`}>Practise for exams and still earn. Thank you for growing with us.</p></div>
                 <Button variant="ghost" className={`w-full ${withdrawalConfirmation.status === "success" ? "text-white/70 hover:bg-white/10 hover:text-white" : "text-muted-foreground hover:bg-muted hover:text-foreground"}`} onClick={() => setWithdrawalConfirmation(null)}>Back to referral wallet</Button>
               </CardContent>
@@ -490,11 +457,11 @@ const Referral = () => {
                     </div>
                   </div>
                 </> : <p className="text-sm text-muted-foreground">Add a bank account in your name to continue. We will verify it before any withdrawal.</p>}
-                {bankAccounts.find((account) => account.id === withdrawBankId)?.paystack_recipient_code.startsWith("TEST:") && <p className="text-xs text-amber-700 dark:text-amber-400">This is a test recipient. Test-mode withdrawals can be simulated; no real money will be sent.</p>}
                 <Button
                   className="w-full"
                   disabled={
                     withdrawalsBlocked ||
+                    Boolean(latestOpenWithdrawal) ||
                     withdrawBusy ||
                     Boolean(withdrawalAmountError) ||
                     (bankAccounts.length > 0 && !withdrawBankId)
@@ -508,9 +475,9 @@ const Referral = () => {
                     void requestWithdrawal();
                   }}
                 >
-                  {withdrawBusy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}{bankAccounts.find((account) => account.id === withdrawBankId)?.paystack_recipient_code.startsWith("TEST:") ? "Request test withdrawal" : bankAccounts.length ? "Request withdrawal" : "Add bank account to withdraw"}
+                  {withdrawBusy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}{latestOpenWithdrawal ? "Withdrawal already processing" : bankAccounts.length ? "Request withdrawal" : "Add bank account to withdraw"}
                 </Button>
-                <p className="text-[11px] text-muted-foreground">Your available balance is reserved when you submit. It is restored automatically if Paystack reports a failed transfer.</p>
+                <p className="text-[11px] text-muted-foreground">{latestOpenWithdrawal ? "You already have a withdrawal being processed. Wait for its final status before requesting another payout." : "Your available balance is reserved when you submit. It is restored only after Paystack confirms a failed or reversed transfer."}</p>
               </CardContent>
             </Card>
 
@@ -530,7 +497,6 @@ const Referral = () => {
                           accountNumberMasked: account?.account_number_masked || "",
                           reference: item.reference || item.id,
                           status: item.status,
-                          testMode: Boolean(account?.paystack_recipient_code?.startsWith("TEST:")),
                           createdAt: item.completed_at || item.requested_at,
                         });
                       }}><FileText className="mr-1.5 h-3.5 w-3.5" />View receipt</Button>
