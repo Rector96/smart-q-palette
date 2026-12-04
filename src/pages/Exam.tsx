@@ -222,6 +222,11 @@ const Exam = () => {
           // the same request UUID and identical exam settings.
           responseUsesSdashApi = false;
           setActiveProvider("local");
+          // Persist the selected source in the URL so refresh/recovery does not
+          // retry SdashAPI after a local fallback session has already been created.
+          const fallbackParams = new URLSearchParams(searchParams);
+          fallbackParams.set("provider", "local");
+          navigate({ search: `?${fallbackParams.toString()}` }, { replace: true });
           startStorageKey = buildStartStorageKey("local");
           localStorage.setItem(startStorageKey, requestId);
           startRequestStorageKeyRef.current = startStorageKey;
