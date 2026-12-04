@@ -31,7 +31,9 @@ const cleanQuestionExplanation = (value?: string | null) =>
 const Exam = () => {
   const [searchParams] = useSearchParams();
   const mode = searchParams.get("mode") || "practice";
-  const useSdashApi = searchParams.get("provider") === "sdashapi";
+  const requestedSdashApi = searchParams.get("provider") === "sdashapi";
+  const [activeProvider, setActiveProvider] = useState<"sdashapi" | "local">(requestedSdashApi ? "sdashapi" : "local");
+  const useSdashApi = activeProvider === "sdashapi";
   const startImmediately = searchParams.get("start") === "true";
   const adaptivePractice = searchParams.get("adaptive") === "true" && (mode === "practice" || mode === "revision");
   const examination = searchParams.get("examination") || "";
@@ -151,15 +153,18 @@ const Exam = () => {
     let examStartedSuccessfully = false;
     let sessionDurationSeconds = customDuration;
     let restoredExamDraft = false;
-    const startProvider = useSdashApi ? "sdashapi" : "local";
-    const startConfiguration = JSON.stringify({
-      provider: startProvider, subjects, mode, subjectQuestionCounts,
-      duration: isTimed ? customDuration : 0, examination, year: selectedYear,
-      adaptive: adaptivePractice,
-    });
-    const startStorageKey = `rockcbt:exam-start:${user.id}:${startProvider}:${startConfiguration}`;
+    let responseUsesSdashApi = useSdashApi;
+    const buildStartStorageKey = (provider: "sdashapi" | "local") => {
+      const configuration = JSON.stringify({
+        provider, subjects, mode, subjectQuestionCounts,
+        duration: isTimed ? customDuration : 0, examination, year: selectedYear,
+        adaptive: adaptivePractice,
+      });
+      return `rockcbt:exam-start:${user.id}:${provider}:${configuration}`;
+    };
+    let startStorageKey = buildStartStorageKey(responseUsesSdashApi ? "sdashapi" : "local");
     startRequestStorageKeyRef.current = startStorageKey;
-    const draftStorageKey = `${startStorageKey}:draft`;
+    let draftStorageKey = `${startStorageKey}:draft`;
     draftStorageKeyRef.current = draftStorageKey;
     let requestId = localStorage.getItem(startStorageKey);
     if (!requestId) {
@@ -167,32 +172,101 @@ const Exam = () => {
       localStorage.setItem(startStorageKey, requestId);
     }
     try {
-      const { data, error } = useSdashApi
-        ? await supabase.functions.invoke("sdashapi-start", {
+      let responseData: any = null;
+      let startError: any = null;
+
+      if (responseUsesSdashApi) {
+        const sdashBody = {
+          requestId,
+          subjects,
+          mode: mode === "revision" ? "practice" : mode,
+          subjectQuestionCounts,
+          durationSeconds: isTimed ? customDuration : 0,
+          examination,
+          year: selectedYear,
+        };
+        let providerResult = await supabase.functions.invoke("sdashapi-start", { body: sdashBody });
+
+        // If the HTTP outcome is unknown, retry the same idempotent request once.
+        // A completed first attempt is returned from the server ledger; an in-progress
+        // request is never duplicated or replaced with a local session.
+        if (providerResult.error && !(providerResult.error.context instanceof Response)) {
+          providerResult = await supabase.functions.invoke("sdashapi-start", { body: sdashBody });
+        }
+
+        responseData = providerResult.data;
+        startError = providerResult.error;
+        if (startError && !responseData && startError.context instanceof Response) {
+          try {
+            responseData = await startError.context.clone().json();
+          } catch {
+            // Keep the SDK error if the server response is not JSON.
+          }
+        }
+
+        const providerFailureCodes = new Set([
+          "PROVIDER_TOKEN_MISSING",
+          "PROVIDER_TOKEN_INVALID",
+          "PROVIDER_ACCESS_RESTRICTED",
+          "PROVIDER_UNAVAILABLE",
+          "NO_QUESTIONS_FOUND",
+          "PROVIDER_QUOTA_EXCEEDED",
+          "INSUFFICIENT_QUESTIONS",
+          "PROVIDER_INVALID_RESPONSE",
+          "PROVIDER_UPSTREAM_ERROR",
+        ]);
+        const confirmedProviderFailure = providerFailureCodes.has(responseData?.code);
+        if (confirmedProviderFailure) {
+          // A provider failure occurred before its atomic session-creation step.
+          // The local provider has a separate idempotency namespace but receives
+          // the same request UUID and identical exam settings.
+          responseUsesSdashApi = false;
+          setActiveProvider("local");
+          startStorageKey = buildStartStorageKey("local");
+          localStorage.setItem(startStorageKey, requestId);
+          startRequestStorageKeyRef.current = startStorageKey;
+          draftStorageKey = `${startStorageKey}:draft`;
+          draftStorageKeyRef.current = draftStorageKey;
+
+          const localResult = await supabase.functions.invoke("cbt-start", {
             body: {
-              requestId,
-              subjects,
-              mode: mode === "revision" ? "practice" : mode,
-              subjectQuestionCounts,
-              durationSeconds: isTimed ? customDuration : 0,
-              examination,
-              year: selectedYear,
+              requestId, subjects, mode, count: requestedCount,
+              counts: subjectQuestionCounts, duration_seconds: customDuration,
+              examination, year: selectedYear, adaptive: adaptivePractice,
             },
-          })
-        : await supabase.functions.invoke("cbt-start", {
-            body: { requestId, subjects, mode, count: requestedCount, counts: subjectQuestionCounts, duration_seconds: customDuration, examination, year: selectedYear, adaptive: adaptivePractice },
           });
-      let responseData = data;
-      if (error && !responseData && error.context instanceof Response) {
-        try {
-          responseData = await error.context.clone().json();
-        } catch {
-          // Use the SDK error message when the response body is not valid JSON.
+          responseData = localResult.data;
+          startError = localResult.error;
+          if (startError && !responseData && startError.context instanceof Response) {
+            try {
+              responseData = await startError.context.clone().json();
+            } catch {
+              // Use the SDK error message when the local response is not JSON.
+            }
+          }
+        }
+      } else {
+        const localResult = await supabase.functions.invoke("cbt-start", {
+          body: {
+            requestId, subjects, mode, count: requestedCount,
+            counts: subjectQuestionCounts, duration_seconds: customDuration,
+            examination, year: selectedYear, adaptive: adaptivePractice,
+          },
+        });
+        responseData = localResult.data;
+        startError = localResult.error;
+        if (startError && !responseData && startError.context instanceof Response) {
+          try {
+            responseData = await startError.context.clone().json();
+          } catch {
+            // Use the SDK error message when the local response is not JSON.
+          }
         }
       }
-      const startedSessionId = useSdashApi ? responseData?.sessionId : responseData?.session?.id;
-      if (error || !startedSessionId || !Array.isArray(responseData?.questions)) {
-        const message = responseData?.error || responseData?.message || error?.message || "We could not prepare your exam. Please try again.";
+
+      const startedSessionId = responseUsesSdashApi ? responseData?.sessionId : responseData?.session?.id;
+      if (startError || !startedSessionId || !Array.isArray(responseData?.questions)) {
+        const message = responseData?.error || responseData?.message || startError?.message || "We could not prepare your exam. Please try again.";
         if (message === "TRIAL_LIMIT_REACHED") {
           setTrialBlocked(true);
           setShowSubscription(true);
@@ -203,7 +277,7 @@ const Exam = () => {
         setInstructionsAccepted(false);
         return;
       }
-      const preparedQuestions: QuestionWithShuffledOptions[] = useSdashApi
+      const preparedQuestions: QuestionWithShuffledOptions[] = responseUsesSdashApi
         ? responseData.questions.map((question: { position: number; subject: string; question: string; passage?: string | null; options: Record<string, string>; image?: string | null }) => ({
             id: `sdashapi:${question.position}`,
             subject: question.subject,
@@ -250,8 +324,8 @@ const Exam = () => {
         draftRestoredSessionRef.current = startedSessionId;
       }
       setSessionId(startedSessionId);
-      const serverStartedAt = !useSdashApi && responseData.session?.started_at ? new Date(responseData.session.started_at).getTime() : Date.now();
-      const savedDurationSeconds = useSdashApi ? Number(responseData.durationSeconds) : (Number(responseData.session?.allowed_duration_seconds) || customDuration);
+      const serverStartedAt = !responseUsesSdashApi && responseData.session?.started_at ? new Date(responseData.session.started_at).getTime() : Date.now();
+      const savedDurationSeconds = responseUsesSdashApi ? Number(responseData.durationSeconds) : (Number(responseData.session?.allowed_duration_seconds) || customDuration);
       sessionDurationSeconds = savedDurationSeconds;
       deadlineRef.current = restoredDraft?.deadline && Number.isFinite(restoredDraft.deadline)
         ? Number(restoredDraft.deadline)
@@ -287,7 +361,7 @@ const Exam = () => {
       if (examStartedSuccessfully) {
         setPreparationStep(3);
         await new Promise((resolve) => window.setTimeout(resolve, 350));
-        if (useSdashApi && isTimed && !restoredExamDraft) {
+        if (responseUsesSdashApi && isTimed && !restoredExamDraft) {
           deadlineRef.current = Date.now() + sessionDurationSeconds * 1000;
           setTimeLeft(sessionDurationSeconds);
         }
