@@ -285,14 +285,6 @@ Deno.serve(async (req: Request) => {
       return respond({ error: "We could not prepare the exact number of questions requested. Please try again." }, 500);
     }
 
-    const reservation = await reserveExamStart(admin, user.id, "local", requestBody.requestId, {
-      mode, subjects, examination, examYear, subjectQuestionCounts, allowedDurationSeconds, adaptive,
-    });
-    if (reservation.response) return respond(reservation.response, reservation.status);
-    if (reservation.status !== 200 || !reservation.requestId || !reservation.claimToken) {
-      return respond(reservation.response ?? { error: "Could not safely prepare this exam." }, reservation.status);
-    }
-
     // Use the canonical subject spelling stored in the question rows for the
     // database RPC. The question lookup is case-insensitive, but the RPC's
     // allocation validation compares subject values exactly.
@@ -306,6 +298,14 @@ Deno.serve(async (req: Request) => {
     const rpcSubjectQuestionCounts = Object.fromEntries(
       subjects.map((subject, index) => [rpcSubjects[index], Number(subjectQuestionCounts[subject])]),
     );
+
+    const reservation = await reserveExamStart(admin, user.id, "local", requestBody.requestId, {
+      mode, subjects, examination, examYear, subjectQuestionCounts, allowedDurationSeconds, adaptive,
+    });
+    if (reservation.response) return respond(reservation.response, reservation.status);
+    if (reservation.status !== 200 || !reservation.requestId || !reservation.claimToken) {
+      return respond(reservation.response ?? { error: "Could not safely prepare this exam." }, reservation.status);
+    }
 
     const questions = prepared.map((item) => ({
       id: item.question.id, subject: item.question.subject, topic: item.question.topic,
