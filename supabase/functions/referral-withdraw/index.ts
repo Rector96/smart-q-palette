@@ -81,6 +81,10 @@ serve(async (req) => {
     if (!supabaseUrl || !anonKey || !serviceKey || !paystackSecret) {
       return json({ error: "Withdrawals are not configured yet." }, 503);
     }
+    // Never reserve wallet funds or initiate a payout with a test key.
+    if (!paystackSecret.startsWith("sk_live_")) {
+      return json({ error: "Live Paystack withdrawals are not enabled. Please contact support." }, 503);
+    }
 
     const authorization = req.headers.get("Authorization") || "";
     const token = authorization.replace(/^Bearer\s+/i, "");
@@ -131,21 +135,7 @@ serve(async (req) => {
       return json({ error: "Choose one of your verified bank accounts." }, 400);
     }
 
-    const storedRecipientCode = String(bank.paystack_recipient_code || "");
-    const isTestRecipient = storedRecipientCode.startsWith("TEST:");
-    const isTestSecret = paystackSecret.startsWith("sk_test_");
-
-    if (isTestRecipient && !isTestSecret) {
-      return json({
-        accepted: false,
-        test_account: true,
-        error: "This test recipient can only be used with Paystack test keys.",
-      }, 400);
-    }
-
-    const recipientCode = isTestRecipient
-      ? storedRecipientCode.slice(5)
-      : storedRecipientCode;
+    const recipientCode = String(bank.paystack_recipient_code || "");
 
     if (!recipientCode.startsWith("RCP_")) {
       return json({
@@ -471,7 +461,6 @@ const nextStatus = paystackStatus === "otp" ? "otp" : "processing";
     return json({
       accepted: true,
       status: savedWithdrawal.status,
-      test_mode: isTestSecret,
       reference: reservedReference,
       amount,
       bank: {
@@ -481,8 +470,6 @@ const nextStatus = paystackStatus === "otp" ? "otp" : "processing";
       },
       message: nextStatus === "otp"
         ? "Paystack requires transfer authorisation. Your funds remain reserved until the transfer outcome is confirmed."
-        : isTestSecret
-        ? "Your test withdrawal was accepted. This is a simulation; no real money will be sent."
         : "Your withdrawal request has been sent to Paystack. We will update its status when the transfer is confirmed.",
     });
   } catch (error) {
