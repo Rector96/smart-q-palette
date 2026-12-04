@@ -293,6 +293,20 @@ Deno.serve(async (req: Request) => {
       return respond(reservation.response ?? { error: "Could not safely prepare this exam." }, reservation.status);
     }
 
+    // Use the canonical subject spelling stored in the question rows for the
+    // database RPC. The question lookup is case-insensitive, but the RPC's
+    // allocation validation compares subject values exactly.
+    const rpcSubjects = subjects.map((subject) => {
+      const pool = questionPools.get(subject) ?? [];
+      return pool[0]?.subject ?? subject;
+    });
+    if (new Set(rpcSubjects).size !== rpcSubjects.length) {
+      return respond({ error: "Selected subjects resolve to duplicate question-bank subjects." }, 400);
+    }
+    const rpcSubjectQuestionCounts = Object.fromEntries(
+      subjects.map((subject, index) => [rpcSubjects[index], Number(subjectQuestionCounts[subject])]),
+    );
+
     const questions = prepared.map((item) => ({
       id: item.question.id, subject: item.question.subject, topic: item.question.topic,
       year: item.question.year, difficulty: item.question.difficulty,
@@ -306,7 +320,7 @@ Deno.serve(async (req: Request) => {
       p_request_id: reservation.requestId,
       p_claim_token: reservation.claimToken,
       p_mode: mode,
-      p_subjects: subjects,
+      p_subjects: rpcSubjects,
       p_examination: examination,
       p_exam_year: examYear,
       p_question_map: prepared.map((item) => ({
@@ -314,7 +328,7 @@ Deno.serve(async (req: Request) => {
         option_order: item.optionOrder,
         position: item.position,
       })),
-      p_subject_question_counts: subjectQuestionCounts,
+      p_subject_question_counts: rpcSubjectQuestionCounts,
       p_allowed_duration_seconds: allowedDurationSeconds,
       p_response_questions: questions,
     });
