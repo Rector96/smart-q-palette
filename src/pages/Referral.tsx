@@ -265,7 +265,7 @@ const Referral = () => {
   const enteredWithdrawalAmount = Number(withdrawAmount);
   const withdrawalAmountError = withdrawAmount.trim() === "" ? "Enter the amount you want to withdraw." : !Number.isSafeInteger(enteredWithdrawalAmount) || enteredWithdrawalAmount <= 0 ? "Enter a valid whole-naira amount." : enteredWithdrawalAmount < 1000 ? "Minimum withdrawal is ₦1,000." : enteredWithdrawalAmount > Number(wallet.available_balance) ? `You only have ${money(wallet.available_balance)} available to withdraw.` : "";
   const withdrawalStatusLabel = (status: string) => status === "otp" ? "Contact support" : status === "processing" || status === "queued" || status === "pending" ? "Processing payout" : status === "success" ? "Successful" : status === "failed" ? "Failed — balance returned" : status === "reversed" ? "Reversed — balance returned" : status;
-  const latestOpenWithdrawal = withdrawals.find((item) => ["otp", "processing", "queued"].includes(item.status));
+  const latestOpenWithdrawal = withdrawals.find((item) => ["otp", "processing", "queued", "pending"].includes(item.status));
   const latestWithdrawalBank = latestOpenWithdrawal ? bankAccounts.find((account) => account.id === latestOpenWithdrawal.bank_account_id) : null;
 
   return (
@@ -357,11 +357,11 @@ const Referral = () => {
                   <p className="text-xs text-muted-foreground">Enter your bank details. Paystack will verify the account name directly and create a live transfer recipient.</p>
                   <div className="grid gap-3 sm:grid-cols-2">
                     <div className="space-y-1.5"><Label htmlFor="referral-bank">Bank</Label>
-                      <select id="referral-bank" value={bankCode} onChange={(event) => { const selected = banks.find((item) => item.code === event.target.value); setBankCode(event.target.value); setBankName(selected?.name || ""); setVerifiedAccountName(""); }} className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm">
+                      <select id="referral-bank" value={bankCode} disabled={bankBusy} onChange={(event) => { const selected = banks.find((item) => item.code === event.target.value); setBankCode(event.target.value); setBankName(selected?.name || ""); setVerifiedAccountName(""); }} className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm">
                         <option value="">Select your bank</option>{banks.map((bank) => <option key={bank.code} value={bank.code}>{bank.name}</option>)}
                       </select>
                     </div>
-                    <div className="space-y-1.5"><Label htmlFor="referral-account-number">10-digit account number</Label><Input id="referral-account-number" inputMode="numeric" maxLength={10} value={accountNumber} onChange={(event) => { setAccountNumber(event.target.value.replace(/\D/g, "").slice(0, 10)); setVerifiedAccountName(""); }} placeholder="Enter account number" /></div>
+                    <div className="space-y-1.5"><Label htmlFor="referral-account-number">10-digit account number</Label><Input id="referral-account-number" inputMode="numeric" maxLength={10} disabled={bankBusy} value={accountNumber} onChange={(event) => { setAccountNumber(event.target.value.replace(/\D/g, "").slice(0, 10)); setVerifiedAccountName(""); }} placeholder="Enter account number" /></div>
                   </div>
                   <p className="text-xs text-muted-foreground">Choose a bank and enter the 10-digit account number. Paystack verifies the account and displays the registered account name for you to confirm. It does not need to match your ROCKCBT profile name.</p>
                   {verifiedAccountName && <div className="rounded-xl border border-primary/30 bg-primary/5 p-3"><p className="text-xs text-muted-foreground">Paystack verified account name</p><p className="font-semibold">{verifiedAccountName}</p></div>}
@@ -461,6 +461,7 @@ const Referral = () => {
                   className="w-full"
                   disabled={
                     withdrawalsBlocked ||
+                    Boolean(latestOpenWithdrawal) ||
                     withdrawBusy ||
                     Boolean(withdrawalAmountError) ||
                     (bankAccounts.length > 0 && !withdrawBankId)
@@ -474,9 +475,9 @@ const Referral = () => {
                     void requestWithdrawal();
                   }}
                 >
-                  {withdrawBusy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}{bankAccounts.find((account) => account.id === withdrawBankId)?.paystack_recipient_code.startsWith("TEST:") ? "Request test withdrawal" : bankAccounts.length ? "Request withdrawal" : "Add bank account to withdraw"}
+                  {withdrawBusy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}{latestOpenWithdrawal ? "Withdrawal already processing" : bankAccounts.length ? "Request withdrawal" : "Add bank account to withdraw"}
                 </Button>
-                <p className="text-[11px] text-muted-foreground">Your available balance is reserved when you submit. It is restored automatically if Paystack reports a failed transfer.</p>
+                <p className="text-[11px] text-muted-foreground">{latestOpenWithdrawal ? "You already have a withdrawal being processed. Wait for its final status before requesting another payout." : "Your available balance is reserved when you submit. It is restored only after Paystack confirms a failed or reversed transfer."}</p>
               </CardContent>
             </Card>
 
