@@ -168,7 +168,7 @@ const Exam = () => {
     });
     const startStorageKey = `rockcbt:exam-start:${user.id}:${startProvider}:${startConfiguration}`;
     startRequestStorageKeyRef.current = startStorageKey;
-    const draftStorageKey = `${startStorageKey}:draft`;
+    let draftStorageKey = `${startStorageKey}:draft`;
     draftStorageKeyRef.current = draftStorageKey;
     let requestId = localStorage.getItem(startStorageKey);
     if (!requestId) {
@@ -211,6 +211,7 @@ const Exam = () => {
           localStorage.setItem(localStartStorageKey, localRequestId);
         }
         const localDraftStorageKey = `${localStartStorageKey}:draft`;
+        draftStorageKey = localDraftStorageKey;
         startRequestStorageKeyRef.current = localStartStorageKey;
         draftStorageKeyRef.current = localDraftStorageKey;
         const localResponse = await supabase.functions.invoke("cbt-start", {
