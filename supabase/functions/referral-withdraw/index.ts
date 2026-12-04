@@ -471,7 +471,6 @@ const nextStatus = paystackStatus === "otp" ? "otp" : "processing";
     return json({
       accepted: true,
       status: savedWithdrawal.status,
-      test_mode: isTestSecret,
       reference: reservedReference,
       amount,
       bank: {
