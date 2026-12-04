@@ -80,6 +80,9 @@ serve(async (req) => {
     if (!supabaseUrl || !anonKey || !serviceKey || !paystackSecret) {
       return json({ error: "Withdrawals are not configured yet." }, 503);
     }
+    if (!paystackSecret.startsWith("sk_live_")) {
+      return json({ error: "Live Paystack is not configured. Withdrawals are disabled until the live secret key is added to Supabase Edge Function secrets." }, 503);
+    }
 
     const authorization = req.headers.get("Authorization") || "";
     const token = authorization.replace(/^Bearer\s+/i, "");
