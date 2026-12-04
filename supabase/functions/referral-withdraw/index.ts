@@ -1,7 +1,6 @@
 
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { dispatchFinancialEmails } from "../_shared/dispatch-financial-emails.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -81,9 +80,8 @@ serve(async (req) => {
     if (!supabaseUrl || !anonKey || !serviceKey || !paystackSecret) {
       return json({ error: "Withdrawals are not configured yet." }, 503);
     }
-    // Never reserve wallet funds or initiate a payout with a test key.
     if (!paystackSecret.startsWith("sk_live_")) {
-      return json({ error: "Live Paystack withdrawals are not enabled. Please contact support." }, 503);
+      return json({ error: "Live Paystack is not configured. Withdrawals are disabled until the live secret key is added to Supabase Edge Function secrets." }, 503);
     }
 
     const authorization = req.headers.get("Authorization") || "";
@@ -358,7 +356,6 @@ try {
       }, 202);
     }
 
-    await dispatchFinancialEmails();
     return json({
       accepted: false,
       status: paystackStatus,
@@ -386,7 +383,6 @@ try {
       }, 202);
     }
 
-    await dispatchFinancialEmails();
     return json({
       accepted: true,
       status: "success",
