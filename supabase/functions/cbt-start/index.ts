@@ -129,7 +129,7 @@ Deno.serve(async (req: Request) => {
     for (const subject of subjects) {
       let questionQuery = admin.from("questions")
         .select("id,subject,topic,year,difficulty,question_text,option_a,option_b,option_c,option_d,option_e,diagram_file,correct_answer,explanation,passage,question_type,exam_hint")
-        .eq("subject", subject)
+        .ilike("subject", subject)
         .eq("examination", examination)
         .eq("is_published", true);
       if (examYear !== null) questionQuery = questionQuery.eq("year", examYear);
