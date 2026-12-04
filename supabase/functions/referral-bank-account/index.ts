@@ -101,6 +101,18 @@ serve(async (req) => {
 
     if (action !== "save_account") return json({ error: "Unsupported bank action." }, 400);
 
+    // Resolve the display name from Paystack itself; never trust a client-supplied bank label.
+    const bankListResponse = await paystack(
+      "/bank?country=nigeria&use_cursor=false&perPage=100",
+      paystackSecret,
+    );
+    const selectedBank = Array.isArray(bankListResponse)
+      ? bankListResponse.filter(isPaystackBank).find((bank) => bank.code === bankCode)
+      : undefined;
+    if (!selectedBank) {
+      return json({ error: "Choose a valid Nigerian bank from the Paystack bank list." }, 400);
+    }
+
     // Re-resolve server-side before creating a Paystack recipient. The account number
     // is never written to the database; only the Paystack recipient code and masked
     // account number are retained.
@@ -117,9 +129,11 @@ serve(async (req) => {
     const recipientCode = isRecord(recipient) && typeof recipient.recipient_code === "string"
       ? recipient.recipient_code
       : "";
-    if (!recipientCode) return json({ error: "Paystack did not create the bank recipient." }, 502);
+    if (!recipientCode.startsWith("RCP_")) {
+      return json({ error: "Paystack did not return a valid bank recipient." }, 502);
+    }
 
-    const bankName = typeof body?.bank_name === "string" ? body.bank_name.trim().slice(0, 100) : "Nigerian bank";
+    const bankName = selectedBank.name;
     const { data: saved, error: saveError } = await serviceClient.from("referral_bank_accounts").insert({
       user_id: userId,
       bank_code: bankCode,
