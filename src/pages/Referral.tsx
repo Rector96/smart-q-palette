@@ -56,7 +56,6 @@ const Referral = () => {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [banks, setBanks] = useState<Bank[]>([]);
-  const [testModeEnabled, setTestModeEnabled] = useState(false);
   const [bankCode, setBankCode] = useState("");
   const [accountNumber, setAccountNumber] = useState("");
   const [bankName, setBankName] = useState("");
@@ -89,7 +88,7 @@ const Referral = () => {
       supabase.from("referral_rewards").select("id,amount,status,created_at,available_at,reversed_at").eq("referrer_user_id", user.id).order("created_at", { ascending: false }).limit(100),
       supabase.from("referral_withdrawals").select("id,bank_account_id,amount,status,requested_at,completed_at,reference").eq("user_id", user.id).order("requested_at", { ascending: false }).limit(100),
       supabase.from("referral_attributions").select("referred_user_id", { count: "exact", head: true }).eq("referrer_user_id", user.id),
-      supabase.from("referral_bank_accounts").select("id,bank_name,account_name,account_number_masked,paystack_recipient_code").eq("user_id", user.id).eq("is_verified", true).order("created_at", { ascending: false }),
+      supabase.from("referral_bank_accounts").select("id,bank_name,account_name,account_number_masked,paystack_recipient_code").eq("user_id", user.id).eq("is_verified", true).not("paystack_recipient_code", "like", "TEST:%").order("created_at", { ascending: false }),
     ]);
     const hasError = [profileResult, walletResult, rewardsResult, withdrawalsResult, countResult, banksResult].some((result) => result.error);
     if (hasError) {
@@ -132,7 +131,6 @@ const Referral = () => {
         return;
       }
       setBanks(data?.banks || []);
-      setTestModeEnabled(data?.test_mode_enabled === true);
     });
     return () => { active = false; };
   }, []);
@@ -180,28 +178,6 @@ const Referral = () => {
     }
     setVerifiedAccountName(data.account_name);
     toast({ title: "Account verified", description: "Confirm the account name before saving." });
-  };
-
-  const saveTestBank = async () => {
-    setBankBusy(true);
-    const { data, error } = await supabase.functions.invoke("referral-bank-account", {
-      body: { action: "save_test_account" },
-    });
-    setBankBusy(false);
-    if (error || !data?.saved) {
-      toast({
-        title: "Test bank setup failed",
-        description: data?.error || error?.message || "Please try again.",
-        variant: "destructive",
-      });
-      return;
-    }
-    setShowBankSetup(false);
-    await loadReferralData();
-    toast({
-      title: "Test bank account added",
-      description: "This is a simulated Paystack test recipient. You can submit a test withdrawal; no real money will be sent.",
-    });
   };
 
   const saveBank = async () => {
@@ -383,18 +359,11 @@ const Referral = () => {
                 {bankAccounts.map((account) => (
                   <div key={account.id} className="flex items-center justify-between gap-3 rounded-xl border p-3">
                     <div className="min-w-0"><p className="truncate text-sm font-semibold">{account.account_name}</p><p className="text-xs text-muted-foreground">{account.bank_name} · {account.account_number_masked}</p></div>
-                    <Badge variant="secondary">{account.paystack_recipient_code.startsWith("TEST:") ? "Test only" : "Verified"}</Badge>
+                    <Badge variant="secondary">Verified with Paystack</Badge>
                   </div>
                 ))}
                 {showBankSetup && <>
-                <p className="text-xs text-muted-foreground">The verified bank account holder name must match your ROCKCBT signup name: <span className="font-semibold text-foreground">{user?.user_metadata?.full_name || "your registered full name"}</span>.</p>
-                {testModeEnabled && <div className="space-y-2 rounded-xl border border-amber-500/40 bg-amber-500/5 p-3">
-                  <p className="text-sm font-semibold">Paystack test mode</p>
-                  <p className="text-xs text-muted-foreground">Add a clearly marked test recipient to check the bank-setup screen without using your real account. No payout can be made to this test recipient.</p>
-                  <Button type="button" variant="outline" className="w-full" disabled={bankBusy} onClick={() => void saveTestBank()}>
-                    {bankBusy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Add Paystack test bank account
-                  </Button>
-                </div>}
+                <p className="text-xs text-muted-foreground">Enter your bank details. Paystack will verify the account name directly and create a live transfer recipient.</p>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div className="space-y-1.5"><Label htmlFor="referral-bank">Bank</Label>
                     <select id="referral-bank" value={bankCode} onChange={(event) => { const selected = banks.find((item) => item.code === event.target.value); setBankCode(event.target.value); setBankName(selected?.name || ""); setVerifiedAccountName(""); }} className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm">
@@ -403,7 +372,7 @@ const Referral = () => {
                   </div>
                   <div className="space-y-1.5"><Label htmlFor="referral-account-number">10-digit account number</Label><Input id="referral-account-number" inputMode="numeric" maxLength={10} value={accountNumber} onChange={(event) => { setAccountNumber(event.target.value.replace(/\D/g, "").slice(0, 10)); setVerifiedAccountName(""); }} placeholder="Enter account number" /></div>
                 </div>
-                <p className="text-xs text-muted-foreground">Choose a bank from the list. Paystack must verify the account before it can be saved; test-mode verification limits cannot be bypassed by entering a bank code manually.</p>
+                <p className="text-xs text-muted-foreground">Choose your bank and verify the 10-digit account number with Paystack before saving.</p>
                 {verifiedAccountName && <div className="rounded-xl border border-primary/30 bg-primary/5 p-3"><p className="text-xs text-muted-foreground">Paystack verified account name</p><p className="font-semibold">{verifiedAccountName}</p></div>}
                 {!verifiedAccountName ? <Button variant="outline" className="w-full" disabled={bankBusy || !banks.length} onClick={() => void verifyBank()}>{bankBusy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Verify account</Button> :
                   <Button className="w-full" disabled={bankBusy} onClick={() => void saveBank()}>{bankBusy ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Confirm and save bank account</Button>}
@@ -451,7 +420,6 @@ const Referral = () => {
                     </div>
                   </div>
                 </> : <p className="text-sm text-muted-foreground">Add a bank account in your name to continue. We will verify it before any withdrawal.</p>}
-                {bankAccounts.find((account) => account.id === withdrawBankId)?.paystack_recipient_code.startsWith("TEST:") && <p className="text-xs text-amber-700 dark:text-amber-400">This is a test recipient. Test-mode withdrawals can be simulated; no real money will be sent.</p>}
                 <Button
                   className="w-full"
                   disabled={
