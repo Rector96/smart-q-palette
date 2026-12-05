@@ -271,8 +271,8 @@ const LiveQuiz = () => {
                   <CheckCircle2 className="h-5 w-5 text-primary" />
                 </div>
                 <div className="flex-1">
-                  <p className="font-bold text-base">Create an assigned exam</p>
-                  <p className="text-sm text-muted-foreground">Set a deadline and let each student take the exam on their own schedule.</p>
+                  <p className="font-bold text-base">Set an exam for students</p>
+                  <p className="text-sm text-muted-foreground">Give students an individual timed exam to complete before your chosen deadline.</p>
                 </div>
               </CardContent>
             </Card>
