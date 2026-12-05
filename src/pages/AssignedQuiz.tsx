@@ -484,7 +484,7 @@ const AssignedQuiz = () => {
                       <Label>Subject</Label>
                       <Select value={subject} onValueChange={v => { setSubject(v); setPreviewQuestions([]); setPreviewToken(""); }}>
                         <SelectTrigger className="h-11"><SelectValue placeholder="Choose a subject" /></SelectTrigger>
-                        <SelectContent>{(questionSource === "sdashapi" ? [...new Map(availableProviderSubjects.map(item => [item.subject, { id: item.subject, name: item.name || item.subject }])).values()] : SUBJECTS).map(item => <SelectItem key={item.id} value={item.name}>{item.name}</SelectItem>)}</SelectContent>
+                        <SelectContent>{(questionSource === "sdashapi" && availableProviderSubjects.length > 0 ? [...new Map(availableProviderSubjects.map(item => [item.subject, { id: item.subject, name: item.name || item.subject }])).values()] : SUBJECTS).map(item => <SelectItem key={item.id} value={item.name}>{item.name}</SelectItem>)}</SelectContent>
                       </Select>
                     </div>
                   </div>
