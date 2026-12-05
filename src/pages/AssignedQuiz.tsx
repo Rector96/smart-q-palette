@@ -57,6 +57,7 @@ const AssignedQuiz = () => {
   const [roster, setRoster] = useState<Array<{ student_id: string; display_name: string | null; joined_at: string }>>([]);
   const [teacherAssignments, setTeacherAssignments] = useState<TeacherAssignment[]>([]);
   const [assignmentsBusy, setAssignmentsBusy] = useState(false);
+  const [step, setStep] = useState(1);
 
   const loadClasses = useCallback(async () => {
     const { data, error } = await supabase.functions.invoke("assigned-quiz", { body: { action: "class_list" } });
@@ -323,6 +324,24 @@ const AssignedQuiz = () => {
     }
   };
 
+
+  const stepLabels = ["Students", "Exam details", "Questions", "Exam rules", "Review"];
+  const canContinue = () => {
+    if (step === 1) return selectedClass === "open" || ownedClasses.some(item => item.id === selectedClass);
+    if (step === 2) return Boolean(title.trim() && subject && board && year);
+    if (step === 3) return previewQuestions.length === Number(questionCount) && (questionSource !== "sdashapi" || Boolean(previewToken));
+    if (step === 4) {
+      const duration = Number(durationMinutes);
+      const limit = Number(capacity);
+      const due = new Date(deadline).getTime();
+      return Number.isInteger(duration) && duration >= 1 && duration <= 1440 &&
+        Number.isInteger(limit) && limit >= 2 && limit <= 1000 &&
+        Number.isFinite(due) && due > Date.now() &&
+        due <= Date.now() + 90 * 24 * 60 * 60 * 1000;
+    }
+    return true;
+  };
+
   return (
     <div className="min-h-screen bg-background">
       <DesktopHeader profileName={null} isPro={false} />
@@ -330,127 +349,24 @@ const AssignedQuiz = () => {
         <Button variant="ghost" className="-ml-3" onClick={() => navigate("/live-quiz")}>
           <ArrowLeft className="mr-2 h-4 w-4" /> Back to Live Quiz
         </Button>
+
         <div className="space-y-2">
           <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
             <BookOpenCheck className="h-6 w-6" />
           </div>
-          <h1 className="text-2xl font-extrabold tracking-tight">Create an assigned exam</h1>
-          <p className="max-w-xl text-sm text-muted-foreground">Set an exam students can take independently before your deadline. Each student gets their own timed attempt.</p>
+          <h1 className="text-2xl font-extrabold tracking-tight">Set an exam for students</h1>
+          <p className="max-w-2xl text-sm text-muted-foreground">
+            Create an exam students take separately, at their own time, before your deadline.
+            Each student gets one personal timed attempt.
+          </p>
         </div>
-
-
-        <Card className="rounded-2xl">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2"><Users className="h-5 w-5 text-primary" /> Classes</CardTitle>
-            <CardDescription>Create a class, share its invitation code, or join a teacher's class.</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
-              <Input value={className} onChange={e => setClassName(e.target.value)} maxLength={100} placeholder="New class name" className="h-11" />
-              <Button variant="outline" onClick={createClass} disabled={classBusy || !className.trim()}>{classBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : "Create class"}</Button>
-            </div>
-            <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
-              <Input value={joinCode} onChange={e => setJoinCode(e.target.value.toUpperCase().slice(0, 8))} maxLength={8} placeholder="Enter 8-character class code" className="h-11 uppercase" />
-              <Button variant="outline" onClick={joinClass} disabled={classBusy || joinCode.trim().length !== 8}>Join class</Button>
-            </div>
-            {ownedClasses.length > 0 && (
-              <div className="space-y-2">
-                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Classes you manage</p>
-                {ownedClasses.map(item => (
-                  <div key={item.id} className="flex items-center justify-between gap-3 rounded-xl border p-3">
-                    <div className="min-w-0"><p className="font-semibold">{item.name}</p><p className="text-xs text-muted-foreground">Invite code: <span className="font-mono font-bold">{item.invite_code}</span></p></div>
-                    <div className="flex shrink-0 gap-1">
-                      <Button size="sm" variant="ghost" disabled={classBusy} onClick={() => void viewRoster(item.id)}>Students</Button>
-                      <Button size="sm" variant="ghost" onClick={() => {
-                        void navigator.clipboard.writeText(item.invite_code).then(() => toast({ title: "Class code copied" })).catch(() => toast({ title: "Copy failed", variant: "destructive" }));
-                      }}>Copy code</Button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {rosterClassId && (
-              <div className="space-y-2 rounded-xl border p-3">
-                <div className="flex items-center justify-between gap-2">
-                  <p className="text-sm font-semibold">Enrolled students ({roster.length})</p>
-                  <Button size="sm" variant="ghost" onClick={() => setRosterClassId(null)}>Close</Button>
-                </div>
-                {roster.length ? roster.map(member => (
-                  <div key={member.student_id} className="flex items-center justify-between border-t py-2 text-sm">
-                    <span>{member.display_name || "Student"}</span>
-                    <span className="text-xs text-muted-foreground">{new Date(member.joined_at).toLocaleDateString()}</span>
-                  </div>
-                )) : <p className="text-sm text-muted-foreground">No students have joined yet.</p>}
-              </div>
-            )}
-            {joinedClasses.length > 0 && (
-              <div className="space-y-2">
-                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Classes you joined</p>
-                {joinedClasses.map(item => <div key={item.id} className="rounded-xl border p-3 text-sm font-medium">{item.name}</div>)}
-              </div>
-            )}
-          </CardContent>
-        </Card>
-\n        <Card className="rounded-2xl">
-          <CardHeader>
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <CardTitle className="flex items-center gap-2"><ClipboardList className="h-5 w-5 text-primary" /> Your assignments</CardTitle>
-                <CardDescription>Track student attempts and submitted scores. Only you can see this teacher report.</CardDescription>
-              </div>
-              <Button size="sm" variant="outline" disabled={assignmentsBusy} onClick={() => void loadTeacherAssignments()}>
-                {assignmentsBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : "Refresh"}
-              </Button>
-            </div>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {teacherAssignments.length === 0 ? (
-              <p className="text-sm text-muted-foreground">{assignmentsBusy ? "Loading assignments..." : "Your assigned exams will appear here after you create them."}</p>
-            ) : teacherAssignments.map(assignment => (
-              <div key={assignment.id} className="space-y-3 rounded-xl border p-3">
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="font-semibold">{assignment.title || assignment.subject}</p>
-                    <p className="text-xs text-muted-foreground">{assignment.subject} · Code <span className="font-mono font-semibold">{assignment.room_code}</span></p>
-                    <p className="text-xs text-muted-foreground">Deadline: {new Date(assignment.assignment_deadline).toLocaleString()}</p>
-                  </div>
-                  <div className="text-right text-xs">
-                    <p className="font-semibold">{assignment.submitted_count}/{assignment.attempt_count} submitted</p>
-                    <p className="text-muted-foreground">{assignment.num_questions} questions</p>
-                  </div>
-                </div>
-                {assignment.attempts.length > 0 ? (
-                  <div className="divide-y rounded-lg border">
-                    {assignment.attempts.map(attempt => (
-                      <div key={attempt.user_id} className="flex items-center justify-between gap-3 px-3 py-2 text-sm">
-                        <div className="min-w-0">
-                          <p className="truncate font-medium">{attempt.display_name}</p>
-                          <p className="text-xs capitalize text-muted-foreground">{attempt.status.replaceAll("_", " ")}</p>
-                        </div>
-                        <div className="shrink-0 text-right">
-                          {attempt.status === "submitted" || attempt.status === "expired" ? (
-                            <p className="font-semibold tabular-nums">{attempt.score ?? 0}/{attempt.total_questions * 10}</p>
-                          ) : (
-                            <p className="text-xs text-muted-foreground">Score pending</p>
-                          )}
-                          {attempt.submitted_at && <p className="text-xs text-muted-foreground">{new Date(attempt.submitted_at).toLocaleString()}</p>}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                ) : <p className="text-xs text-muted-foreground">No students have started this assignment yet.</p>}
-              </div>
-            ))}
-          </CardContent>
-        </Card>
 
         {created ? (
           <Card className="overflow-hidden rounded-2xl border-primary/30">
             <CardHeader>
               <div className="mb-2 flex h-11 w-11 items-center justify-center rounded-full bg-primary/10 text-primary"><Check className="h-6 w-6" /></div>
-              <CardTitle>Assignment created</CardTitle>
-              <CardDescription>{created.count} questions · Deadline {created.deadline}</CardDescription>
+              <CardTitle>Exam created successfully</CardTitle>
+              <CardDescription>{created.count} questions · Submission deadline {created.deadline}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="rounded-xl border bg-muted/40 p-4 text-center">
@@ -460,140 +376,299 @@ const AssignedQuiz = () => {
               <div className="grid gap-2 sm:grid-cols-2">
                 <Button onClick={copyShare} className="h-11"><Copy className="mr-2 h-4 w-4" /> Copy student link</Button>
                 <Button variant="outline" className="h-11" onClick={() => {
-                  const text = `You have a ROCKCBT assignment. Open ${shareUrl} and use code ${created.code}.`;
-                  window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener,noreferrer");
+                  const message = "You have a ROCKCBT exam. Open " + shareUrl + " and use code " + created.code + ".";
+                  window.open("https://wa.me/?text=" + encodeURIComponent(message), "_blank", "noopener,noreferrer");
                 }}><Share2 className="mr-2 h-4 w-4" /> Share on WhatsApp</Button>
               </div>
-              <Alert><AlertDescription>Keep the answer key private. Students can use the link or enter the code from the Assigned Quiz page.</AlertDescription></Alert>
-              <Button variant="ghost" className="w-full" onClick={() => {
+              <Alert><AlertDescription>Students sign in, open this link, and start their own attempt. Their personal timer begins only when they press Start exam. Keep the answer key private.</AlertDescription></Alert>
+              <Button variant="outline" className="w-full" onClick={() => {
                 setCreated(null);
                 setTitle("");
-              }}>Create another assignment</Button>
+                setSubject("");
+                setPreviewQuestions([]);
+                setPreviewToken("");
+                setStep(1);
+              }}>Set another exam</Button>
             </CardContent>
           </Card>
         ) : (
-          <Card className="rounded-2xl">
-            <CardHeader>
-              <CardTitle>Build your assignment</CardTitle>
-              <CardDescription>Generate original questions with AI or fetch past questions from SdashAPI. Review the questions before creating the exam.</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-5">
-              <div className="space-y-2">
-                <Label htmlFor="assignment-title">Assignment title</Label>
-                <Input id="assignment-title" value={title} onChange={e => setTitle(e.target.value)} maxLength={120} placeholder="e.g. Biology revision test - Week 3" className="h-11" />
-              </div>
-              <div className="space-y-3">
-                <Label>Question source</Label>
-                <div className="grid gap-2 sm:grid-cols-2">
-                  <Button type="button" variant={questionSource === "sdashapi" ? "default" : "outline"} className="h-auto min-h-12 justify-start whitespace-normal py-3 text-left" onClick={() => { setQuestionSource("sdashapi"); setPreviewQuestions([]); setPreviewToken(""); }}><BookOpenCheck className="mr-2 h-4 w-4 shrink-0" /> SdashAPI past questions</Button>
-                  <Button type="button" variant={questionSource === "ai" ? "default" : "outline"} className="h-auto min-h-12 justify-start whitespace-normal py-3 text-left" onClick={() => { setQuestionSource("ai"); setPreviewQuestions([]); setPreviewToken(""); }}><ClipboardList className="mr-2 h-4 w-4 shrink-0" /> Generate with AI</Button>
-                </div>
-                {questionSource === "ai" && <div className="space-y-2"><Label htmlFor="assignment-topic">Topic or area to cover</Label><Input id="assignment-topic" value={topic} onChange={e => { setTopic(e.target.value); setPreviewQuestions([]); setPreviewToken(""); }} maxLength={300} placeholder="e.g. Cell structure, photosynthesis and transport in plants" className="h-11" /><p className="text-xs text-muted-foreground">AI creates original questions for the selected subject, examination and year.</p></div>}
-                {questionSource === "sdashapi" && <p className="text-xs text-muted-foreground">{providerCatalogLoading ? "Loading the live SdashAPI examination, year and subject catalogue..." : providerCatalog.length ? "Choices below come directly from the active SdashAPI catalogue. Exact subject/year coverage is confirmed when questions are fetched." : providerCatalogError || "SdashAPI catalogue is not available."}</p>}
-              </div>
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div className="space-y-2">
-                  <Label>Examination</Label>
-                  <Select value={board} onValueChange={v => {
-                    if (["JAMB", "WAEC", "NECO"].includes(v)) {
-                      const nextBoard = v as ExamBoard;
-                      setBoard(nextBoard);
-                      if (questionSource === "sdashapi") {
-                        const latestYear = [...new Set(providerCatalog.filter(item => item.examination === nextBoard).map(item => item.year))].sort((a, b) => b - a)[0];
-                        if (latestYear) setYear(String(latestYear));
-                      }
-                      setSubject("");
-                      setPreviewQuestions([]);
-                      setPreviewToken("");
-                    }
-                  }}>
-                    <SelectTrigger className="h-11"><SelectValue /></SelectTrigger>
-                    <SelectContent><SelectItem value="JAMB">JAMB</SelectItem><SelectItem value="WAEC">WAEC</SelectItem><SelectItem value="NECO">NECO</SelectItem></SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-2">
-                  <Label>Exam year</Label>
-                  <Select value={year} onValueChange={v => { setYear(v); setPreviewQuestions([]); setPreviewToken(""); }}>
-                    <SelectTrigger className="h-11"><SelectValue /></SelectTrigger>
-                    <SelectContent>{years.map(y => <SelectItem key={y} value={y}>{y}</SelectItem>)}</SelectContent>
-                  </Select>
-                </div>
-              </div>
-              <div className="space-y-2">
-                <Label>Subject</Label>
-                <Select value={subject} onValueChange={v => { setSubject(v); setPreviewQuestions([]); setPreviewToken(""); }}>
-                  <SelectTrigger className="h-11"><SelectValue placeholder="Choose a subject" /></SelectTrigger>
-                  <SelectContent>{(questionSource === "sdashapi" ? [...new Map(availableProviderSubjects.map(item => [item.subject, { id: item.subject, name: item.name || item.subject }])).values()] : SUBJECTS).map(item => <SelectItem key={item.id} value={item.name}>{item.name}</SelectItem>)}</SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-3 rounded-xl border p-3">
-                <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
-                  <div className="space-y-1">
-                    <Label htmlFor="assignment-count">Number of questions</Label>
-                    <Input id="assignment-count" type="number" min="1" max="100" value={questionCount} onChange={e => { setQuestionCount(e.target.value); setPreviewQuestions([]); setPreviewToken(""); }} className="h-11" />
+          <>
+            <Card className="rounded-2xl">
+              <CardHeader className="space-y-4">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-wider text-primary">Step {step} of 5</p>
+                    <CardTitle className="mt-1 text-lg">{stepLabels[step - 1]}</CardTitle>
                   </div>
-                  <Button type="button" variant="outline" className="h-11" onClick={previewAssignmentQuestions} disabled={previewing || !subject || (questionSource === "ai" && !topic.trim()) || (questionSource === "sdashapi" && (providerCatalogLoading || !providerSubjectSlug))}>
-                    {previewing ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Preparing preview...</> : "Generate / fetch preview"}
-                  </Button>
+                  <span className="text-sm font-medium text-muted-foreground">{Math.round(step / 5 * 100)}%</span>
                 </div>
-                {previewQuestions.length > 0 && (
-                  <div className="space-y-3">
-                    <Alert><AlertDescription>{previewQuestions.length} questions loaded. Review the set below before creating the assignment.</AlertDescription></Alert>
-                    <div className="max-h-[560px] space-y-3 overflow-y-auto pr-1">
-                      {previewQuestions.map((q, index) => (
-                        <div key={q.provider_id || index} className="space-y-2 rounded-lg bg-muted/40 p-3">
-                          <p className="text-sm font-semibold">{index + 1}. {q.question_text}</p>
-                          {q.passage && <p className="whitespace-pre-wrap rounded-md bg-background p-2 text-xs leading-relaxed">{q.passage}</p>}
-                          {q.diagram_url && <img src={q.diagram_url} alt={"Question " + (index + 1) + " diagram"} className="max-h-48 w-full object-contain" loading="lazy" />}
-                          <div className="grid gap-1 text-xs sm:grid-cols-2">
-                            {(["A", "B", "C", "D", "E"] as const).map(letter => {
-                              const key = ("option_" + letter.toLowerCase()) as "option_a" | "option_b" | "option_c" | "option_d" | "option_e";
-                              const value = q[key];
-                              return value ? <p key={letter} className={q.correct_answer === letter ? "font-semibold text-primary" : "text-muted-foreground"}>{letter}. {value}{q.correct_answer === letter ? " ✓" : ""}</p> : null;
-                            })}
-                          </div>
-                          {q.explanation && <p className="text-xs text-muted-foreground">Explanation: {q.explanation}</p>}
-                        </div>
-                      ))}
+                <div className="grid grid-cols-5 gap-1.5" aria-label="Exam setup progress">
+                  {stepLabels.map((label, index) => (
+                    <div key={label} className="space-y-1.5">
+                      <div className={"h-1.5 rounded-full " + (index < step ? "bg-primary" : "bg-muted")} />
+                      <p className={"hidden text-[10px] leading-tight sm:block " + (index + 1 === step ? "font-semibold text-foreground" : "text-muted-foreground")}>{label}</p>
+                    </div>
+                  ))}
+                </div>
+              </CardHeader>
+
+              <CardContent className="space-y-6">
+                {step === 1 && (
+                  <div className="space-y-5">
+                    <div>
+                      <h2 className="text-base font-semibold">Who should receive this exam?</h2>
+                      <p className="mt-1 text-sm text-muted-foreground">Choose whether anyone with the exam link can take it, or only students in one of your classes.</p>
+                    </div>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <button type="button" onClick={() => setSelectedClass("open")} className={"rounded-xl border p-4 text-left transition-colors " + (selectedClass === "open" ? "border-primary bg-primary/5 ring-1 ring-primary" : "hover:border-primary/50")}>
+                        <Users className="mb-3 h-5 w-5 text-primary" />
+                        <p className="font-semibold">Anyone with the link</p>
+                        <p className="mt-1 text-xs text-muted-foreground">Students can join before the deadline.</p>
+                      </button>
+                      <div className={"rounded-xl border p-4 " + (selectedClass !== "open" ? "border-primary bg-primary/5 ring-1 ring-primary" : "")}>
+                        <Users className="mb-3 h-5 w-5 text-primary" />
+                        <p className="font-semibold">A specific class</p>
+                        <p className="mt-1 text-xs text-muted-foreground">Only students enrolled in the class can take the exam.</p>
+                        <Select value={selectedClass === "open" ? "" : selectedClass} onValueChange={setSelectedClass}>
+                          <SelectTrigger className="mt-3 h-11"><SelectValue placeholder="Choose your class" /></SelectTrigger>
+                          <SelectContent>{ownedClasses.map(item => <SelectItem key={item.id} value={item.id}>{item.name}</SelectItem>)}</SelectContent>
+                        </Select>
+                      </div>
+                    </div>
+                    {ownedClasses.length === 0 && (
+                      <Alert><AlertDescription>You have not created a class yet. You can still choose “Anyone with the link”. To restrict an exam to a class, open Class management below and create a class first.</AlertDescription></Alert>
+                    )}
+                    <p className="text-xs text-muted-foreground">You can manage classes separately below. Joining a class is not required to create an exam.</p>
+                  </div>
+                )}
+
+                {step === 2 && (
+                  <div className="space-y-5">
+                    <div>
+                      <h2 className="text-base font-semibold">What exam are you setting?</h2>
+                      <p className="mt-1 text-sm text-muted-foreground">Give it a clear name and choose the examination, year and subject.</p>
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="assignment-title">Exam title</Label>
+                      <Input id="assignment-title" value={title} onChange={e => setTitle(e.target.value)} maxLength={120} placeholder="e.g. Biology revision test - Week 3" className="h-11" />
+                    </div>
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <div className="space-y-2">
+                        <Label>Examination</Label>
+                        <Select value={board} onValueChange={v => {
+                          if (["JAMB", "WAEC", "NECO"].includes(v)) {
+                            const nextBoard = v as ExamBoard;
+                            setBoard(nextBoard);
+                            if (questionSource === "sdashapi") {
+                              const latestYear = [...new Set(providerCatalog.filter(item => item.examination === nextBoard).map(item => item.year))].sort((a, b) => b - a)[0];
+                              if (latestYear) setYear(String(latestYear));
+                            }
+                            setSubject("");
+                            setPreviewQuestions([]);
+                            setPreviewToken("");
+                          }
+                        }}>
+                          <SelectTrigger className="h-11"><SelectValue /></SelectTrigger>
+                          <SelectContent><SelectItem value="JAMB">JAMB</SelectItem><SelectItem value="WAEC">WAEC</SelectItem><SelectItem value="NECO">NECO</SelectItem></SelectContent>
+                        </Select>
+                      </div>
+                      <div className="space-y-2">
+                        <Label>Exam year</Label>
+                        <Select value={year} onValueChange={v => { setYear(v); setSubject(""); setPreviewQuestions([]); setPreviewToken(""); }}>
+                          <SelectTrigger className="h-11"><SelectValue /></SelectTrigger>
+                          <SelectContent>{years.map(y => <SelectItem key={y} value={y}>{y}</SelectItem>)}</SelectContent>
+                        </Select>
+                      </div>
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Subject</Label>
+                      <Select value={subject} onValueChange={v => { setSubject(v); setPreviewQuestions([]); setPreviewToken(""); }}>
+                        <SelectTrigger className="h-11"><SelectValue placeholder="Choose a subject" /></SelectTrigger>
+                        <SelectContent>{(questionSource === "sdashapi" ? [...new Map(availableProviderSubjects.map(item => [item.subject, { id: item.subject, name: item.name || item.subject }])).values()] : SUBJECTS).map(item => <SelectItem key={item.id} value={item.name}>{item.name}</SelectItem>)}</SelectContent>
+                      </Select>
                     </div>
                   </div>
                 )}
-              </div>
-              <div className="grid gap-4 sm:grid-cols-3">
-                <div className="space-y-2">
-                  <Label htmlFor="assignment-duration">Minutes per student</Label>
-                  <Input id="assignment-duration" type="number" min="1" max="1440" value={durationMinutes} onChange={e => setDurationMinutes(e.target.value)} className="h-11" />
+
+                {step === 3 && (
+                  <div className="space-y-5">
+                    <div>
+                      <h2 className="text-base font-semibold">Choose the questions</h2>
+                      <p className="mt-1 text-sm text-muted-foreground">Use past questions from the active SdashAPI catalogue or create original questions with AI. You will review the full set before continuing.</p>
+                    </div>
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      <Button type="button" variant={questionSource === "sdashapi" ? "default" : "outline"} className="h-auto min-h-14 justify-start whitespace-normal py-3 text-left" onClick={() => { setQuestionSource("sdashapi"); setPreviewQuestions([]); setPreviewToken(""); }}>
+                        <BookOpenCheck className="mr-2 h-4 w-4 shrink-0" /> SdashAPI past questions
+                      </Button>
+                      <Button type="button" variant={questionSource === "ai" ? "default" : "outline"} className="h-auto min-h-14 justify-start whitespace-normal py-3 text-left" onClick={() => { setQuestionSource("ai"); setPreviewQuestions([]); setPreviewToken(""); }}>
+                        <ClipboardList className="mr-2 h-4 w-4 shrink-0" /> Generate with AI
+                      </Button>
+                    </div>
+                    {questionSource === "ai" ? (
+                      <div className="space-y-2">
+                        <Label htmlFor="assignment-topic">Topic or area to cover</Label>
+                        <Input id="assignment-topic" value={topic} onChange={e => { setTopic(e.target.value); setPreviewQuestions([]); setPreviewToken(""); }} maxLength={300} placeholder="e.g. Cell structure and photosynthesis" className="h-11" />
+                        <p className="text-xs text-muted-foreground">AI creates original questions for the selected subject and examination.</p>
+                      </div>
+                    ) : (
+                      <Alert><AlertDescription>{providerCatalogLoading ? "Loading the SdashAPI examination catalogue..." : providerCatalog.length ? "Past-question choices are taken from the active SdashAPI catalogue. Availability is confirmed when you fetch the questions." : providerCatalogError || "The past-question catalogue is currently unavailable. You can choose AI-generated questions instead."}</AlertDescription></Alert>
+                    )}
+                    <div className="space-y-2">
+                      <Label htmlFor="assignment-count">Number of questions (1–100)</Label>
+                      <Input id="assignment-count" type="number" min="1" max="100" value={questionCount} onChange={e => { setQuestionCount(e.target.value); setPreviewQuestions([]); setPreviewToken(""); }} className="h-11" />
+                    </div>
+                    <Button type="button" variant="outline" className="h-11 w-full" onClick={previewAssignmentQuestions} disabled={previewing || !subject || (questionSource === "ai" && !topic.trim()) || (questionSource === "sdashapi" && (providerCatalogLoading || !providerSubjectSlug))}>
+                      {previewing ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Preparing questions...</> : "Fetch and preview questions"}
+                    </Button>
+                    {previewQuestions.length > 0 && (
+                      <div className="space-y-3">
+                        <Alert><AlertDescription>{previewQuestions.length} questions loaded. Review the questions below before continuing. Correct answers are visible only to you.</AlertDescription></Alert>
+                        <div className="max-h-[520px] space-y-3 overflow-y-auto pr-1">
+                          {previewQuestions.map((q, index) => (
+                            <div key={q.provider_id || index} className="space-y-2 rounded-lg bg-muted/40 p-3">
+                              <p className="text-sm font-semibold">{index + 1}. {q.question_text}</p>
+                              {q.passage && <p className="whitespace-pre-wrap rounded-md bg-background p-2 text-xs leading-relaxed">{q.passage}</p>}
+                              {q.diagram_url && <img src={q.diagram_url} alt={"Question " + (index + 1) + " diagram"} className="max-h-48 w-full object-contain" loading="lazy" />}
+                              <div className="grid gap-1 text-xs sm:grid-cols-2">
+                                {(["A", "B", "C", "D", "E"] as const).map(letter => {
+                                  const key = ("option_" + letter.toLowerCase()) as "option_a" | "option_b" | "option_c" | "option_d" | "option_e";
+                                  const value = q[key];
+                                  return value ? <p key={letter} className={q.correct_answer === letter ? "font-semibold text-primary" : "text-muted-foreground"}>{letter}. {value}{q.correct_answer === letter ? " ✓" : ""}</p> : null;
+                                })}
+                              </div>
+                              {q.explanation && <p className="text-xs text-muted-foreground">Explanation: {q.explanation}</p>}
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {step === 4 && (
+                  <div className="space-y-5">
+                    <div>
+                      <h2 className="text-base font-semibold">Set the exam rules</h2>
+                      <p className="mt-1 text-sm text-muted-foreground">These settings control how long each student gets and when everyone must finish.</p>
+                    </div>
+                    <div className="rounded-xl border bg-muted/30 p-4">
+                      <p className="font-semibold">Two different time settings</p>
+                      <p className="mt-1 text-sm text-muted-foreground"><strong>Time limit</strong> starts separately for each student when they press Start exam.</p>
+                      <p className="mt-1 text-sm text-muted-foreground"><strong>Submission deadline</strong> is the final date and time by which every attempt must be submitted.</p>
+                    </div>
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <div className="space-y-2">
+                        <Label htmlFor="assignment-duration">Time limit per student (minutes)</Label>
+                        <Input id="assignment-duration" type="number" min="1" max="1440" value={durationMinutes} onChange={e => setDurationMinutes(e.target.value)} className="h-11" />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="assignment-capacity">Maximum number of students</Label>
+                        <Input id="assignment-capacity" type="number" min="2" max="1000" value={capacity} onChange={e => setCapacity(e.target.value)} className="h-11" />
+                      </div>
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="assignment-deadline">Submission deadline</Label>
+                      <Input id="assignment-deadline" type="datetime-local" min={localDateTime(new Date())} value={deadline} onChange={e => setDeadline(e.target.value)} className="h-11" />
+                      <p className="text-xs text-muted-foreground">Students must start and finish before this deadline. The personal timer may be shorter than the time remaining until the deadline.</p>
+                    </div>
+                  </div>
+                )}
+
+                {step === 5 && (
+                  <div className="space-y-5">
+                    <div>
+                      <h2 className="text-base font-semibold">Check everything before creating</h2>
+                      <p className="mt-1 text-sm text-muted-foreground">Confirm these details. The exam is not shared with students until you create it.</p>
+                    </div>
+                    <div className="divide-y rounded-xl border">
+                      <div className="flex justify-between gap-4 p-3 text-sm"><span className="text-muted-foreground">Who can take it</span><span className="text-right font-medium">{selectedClass === "open" ? "Anyone with the link" : ownedClasses.find(item => item.id === selectedClass)?.name || "Selected class"}</span></div>
+                      <div className="flex justify-between gap-4 p-3 text-sm"><span className="text-muted-foreground">Title</span><span className="text-right font-medium">{title}</span></div>
+                      <div className="flex justify-between gap-4 p-3 text-sm"><span className="text-muted-foreground">Examination</span><span className="font-medium">{board} · {year}</span></div>
+                      <div className="flex justify-between gap-4 p-3 text-sm"><span className="text-muted-foreground">Subject</span><span className="font-medium">{subject}</span></div>
+                      <div className="flex justify-between gap-4 p-3 text-sm"><span className="text-muted-foreground">Question source</span><span className="font-medium">{questionSource === "sdashapi" ? "SdashAPI past questions" : "AI-generated"}</span></div>
+                      {questionSource === "ai" && <div className="flex justify-between gap-4 p-3 text-sm"><span className="text-muted-foreground">Topic</span><span className="text-right font-medium">{topic}</span></div>}
+                      <div className="flex justify-between gap-4 p-3 text-sm"><span className="text-muted-foreground">Questions</span><span className="font-medium">{previewQuestions.length}</span></div>
+                      <div className="flex justify-between gap-4 p-3 text-sm"><span className="text-muted-foreground">Time per student</span><span className="font-medium">{durationMinutes} minutes</span></div>
+                      <div className="flex justify-between gap-4 p-3 text-sm"><span className="text-muted-foreground">Student limit</span><span className="font-medium">{capacity}</span></div>
+                      <div className="flex justify-between gap-4 p-3 text-sm"><span className="text-muted-foreground">Submission deadline</span><span className="text-right font-medium">{new Date(deadline).toLocaleString()}</span></div>
+                    </div>
+                    <Alert><AlertDescription>Each student gets one attempt. Their own countdown starts when they begin. Refreshing the page restores their saved answers and timer. Their submission does not affect other students.</AlertDescription></Alert>
+                  </div>
+                )}
+
+                <div className="flex flex-col-reverse gap-2 border-t pt-4 sm:flex-row sm:items-center sm:justify-between">
+                  <Button type="button" variant="ghost" onClick={() => step === 1 ? navigate("/live-quiz") : setStep(current => Math.max(1, current - 1))}>
+                    <ArrowLeft className="mr-2 h-4 w-4" /> {step === 1 ? "Cancel" : "Previous"}
+                  </Button>
+                  {step < 5 ? (
+                    <Button type="button" className="h-11 w-full sm:w-auto" onClick={() => setStep(current => Math.min(5, current + 1))} disabled={!canContinue()}>
+                      Continue <ArrowLeft className="ml-2 h-4 w-4 rotate-180" />
+                    </Button>
+                  ) : (
+                    <Button className="h-11 w-full sm:w-auto" onClick={createAssignment} disabled={creating || !canContinue()}>
+                      {creating ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Creating exam...</> : <><CalendarClock className="mr-2 h-4 w-4" /> Create exam and get link</>}
+                    </Button>
+                  )}
                 </div>
-                <div className="space-y-2">
-                  <Label htmlFor="assignment-capacity">Student limit</Label>
-                  <Input id="assignment-capacity" type="number" min="2" max="1000" value={capacity} onChange={e => setCapacity(e.target.value)} className="h-11" />
+              </CardContent>
+            </Card>
+
+            <details className="rounded-2xl border bg-card p-4">
+              <summary className="cursor-pointer list-none font-semibold">Class management <span className="ml-1 text-xs font-normal text-muted-foreground">· Create classes, invite students and view your roster</span></summary>
+              <div className="mt-4 space-y-4">
+                <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
+                  <Input value={className} onChange={e => setClassName(e.target.value)} maxLength={100} placeholder="New class name" className="h-11" />
+                  <Button variant="outline" onClick={createClass} disabled={classBusy || !className.trim()}>{classBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : "Create class"}</Button>
+                </div>
+                {ownedClasses.length > 0 ? ownedClasses.map(item => (
+                  <div key={item.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3">
+                    <div className="min-w-0"><p className="font-semibold">{item.name}</p><p className="text-xs text-muted-foreground">Class invite code: <span className="font-mono font-bold">{item.invite_code}</span></p></div>
+                    <div className="flex gap-1">
+                      <Button size="sm" variant="ghost" disabled={classBusy} onClick={() => void viewRoster(item.id)}>View students</Button>
+                      <Button size="sm" variant="ghost" onClick={() => void navigator.clipboard.writeText(item.invite_code).then(() => toast({ title: "Class code copied" })).catch(() => toast({ title: "Copy failed", variant: "destructive" }))}><Copy className="mr-1 h-3 w-3" /> Copy code</Button>
+                    </div>
+                  </div>
+                )) : <p className="text-sm text-muted-foreground">No classes created yet.</p>}
+                {rosterClassId && (
+                  <div className="space-y-2 rounded-xl border p-3">
+                    <div className="flex items-center justify-between"><p className="font-semibold">Enrolled students ({roster.length})</p><Button size="sm" variant="ghost" onClick={() => setRosterClassId(null)}>Close</Button></div>
+                    {roster.length ? roster.map(member => <div key={member.student_id} className="flex justify-between gap-3 border-t py-2 text-sm"><span>{member.display_name || "Student"}</span><span className="text-xs text-muted-foreground">{new Date(member.joined_at).toLocaleDateString()}</span></div>) : <p className="text-sm text-muted-foreground">No students have joined yet.</p>}
+                  </div>
+                )}
+                {joinedClasses.length > 0 && <div className="space-y-2"><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Classes you joined</p>{joinedClasses.map(item => <div key={item.id} className="rounded-xl border p-3 text-sm">{item.name}</div>)}</div>}
+                <div className="grid gap-2 border-t pt-3 sm:grid-cols-[1fr_auto]">
+                  <Input value={joinCode} onChange={e => setJoinCode(e.target.value.toUpperCase().slice(0, 8))} maxLength={8} placeholder="8-character class invite code" className="h-11 uppercase" />
+                  <Button variant="outline" onClick={joinClass} disabled={classBusy || joinCode.trim().length !== 8}>Join a class</Button>
                 </div>
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="assignment-deadline">Submission deadline</Label>
-                <Input id="assignment-deadline" type="datetime-local" min={localDateTime(new Date())} value={deadline} onChange={e => setDeadline(e.target.value)} className="h-11" />
-                <p className="text-xs text-muted-foreground">Students can start any time before this deadline. Their individual timer begins when they start.</p>
+            </details>
+
+            <details className="rounded-2xl border bg-card p-4">
+              <summary className="cursor-pointer list-none font-semibold">Your assigned exams <span className="ml-1 text-xs font-normal text-muted-foreground">· Monitor student progress and scores</span></summary>
+              <div className="mt-4 space-y-3">
+                <div className="flex items-center justify-between gap-3">
+                  <p className="text-sm text-muted-foreground">Only you can see this teacher report.</p>
+                  <Button size="sm" variant="outline" disabled={assignmentsBusy} onClick={() => void loadTeacherAssignments()}>{assignmentsBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : "Refresh"}</Button>
+                </div>
+                {teacherAssignments.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">{assignmentsBusy ? "Loading exams..." : "Your exams will appear here after you create one."}</p>
+                ) : teacherAssignments.map(assignment => (
+                  <div key={assignment.id} className="space-y-3 rounded-xl border p-3">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="min-w-0"><p className="font-semibold">{assignment.title || assignment.subject}</p><p className="text-xs text-muted-foreground">{assignment.subject} · Code <span className="font-mono font-semibold">{assignment.room_code}</span></p><p className="text-xs text-muted-foreground">Deadline: {new Date(assignment.assignment_deadline).toLocaleString()}</p></div>
+                      <div className="text-right text-xs"><p className="font-semibold">{assignment.submitted_count}/{assignment.attempt_count} submitted</p><p className="text-muted-foreground">{assignment.num_questions} questions</p></div>
+                    </div>
+                    {assignment.attempts.length ? <div className="divide-y rounded-lg border">{assignment.attempts.map(attempt => <div key={attempt.user_id} className="flex items-center justify-between gap-3 px-3 py-2 text-sm"><div className="min-w-0"><p className="truncate font-medium">{attempt.display_name}</p><p className="text-xs capitalize text-muted-foreground">{attempt.status.replaceAll("_", " ")}</p></div><div className="shrink-0 text-right">{attempt.status === "submitted" || attempt.status === "expired" ? <p className="font-semibold tabular-nums">{attempt.score ?? 0}/{attempt.total_questions * 10}</p> : <p className="text-xs text-muted-foreground">Score pending</p>}{attempt.submitted_at && <p className="text-xs text-muted-foreground">{new Date(attempt.submitted_at).toLocaleString()}</p>}</div></div>)}</div> : <p className="text-xs text-muted-foreground">No students have started this exam yet.</p>}
+                  </div>
+                ))}
               </div>
-              <div className="space-y-2">
-                <Label>Who can take this assignment?</Label>
-                <Select value={selectedClass} onValueChange={setSelectedClass}>
-                  <SelectTrigger className="h-11"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="open">Anyone with the assignment link</SelectItem>
-                    {ownedClasses.map(item => <SelectItem key={item.id} value={item.id}>{item.name} (my class)</SelectItem>)}
-                  </SelectContent>
-                </Select>
-                <p className="text-xs text-muted-foreground">{selectedClass === "open" ? "Students with the link can join before the deadline." : "Only students enrolled in the selected class can start this exam."}</p>
-              </div>
-              <Button className="h-12 w-full" onClick={createAssignment} disabled={creating || previewQuestions.length !== Number(questionCount) || (questionSource === "sdashapi" && !previewToken)}>
-                {creating ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Creating assignment...</> : <><CalendarClock className="mr-2 h-4 w-4" /> Create assignment</>}
-              </Button>
-            </CardContent>
-          </Card>
+            </details>
+          </>
         )}
       </main>
     </div>
   );
+
 };
 
 export default AssignedQuiz;
