@@ -76,6 +76,10 @@ begin
     status = 'ended',
     ended_at = clock_timestamp(),
     is_locked = true,
+    paused_at = null,
+    paused_remaining_seconds = null,
+    paused_duration_remaining_seconds = null,
+    paused_reveal_remaining_seconds = null,
     updated_at = now()
   where id = p_room_id;
 
