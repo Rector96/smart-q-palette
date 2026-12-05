@@ -303,11 +303,23 @@ const AssignedQuiz = () => {
       await loadTeacherAssignments();
       toast({ title: "Assignment created", description: "Share the code with your students." });
     } catch (error) {
-      toast({
-        title: "Could not create assignment",
-        description: error instanceof Error ? error.message : "Please try again.",
-        variant: "destructive",
-      });
+      const message = error instanceof Error ? error.message : "Please try again.";
+      if (questionSource === "sdashapi" && /preview.*expired|expired.*preview/i.test(message)) {
+        setPreviewQuestions([]);
+        setPreviewToken("");
+        setStep(3);
+        toast({
+          title: "Question preview expired",
+          description: "Fetch and review the past questions again. Secure previews expire after 15 minutes.",
+          variant: "destructive",
+        });
+      } else {
+        toast({
+          title: "Could not create assignment",
+          description: message,
+          variant: "destructive",
+        });
+      }
     } finally {
       setCreating(false);
     }
