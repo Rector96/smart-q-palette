@@ -164,7 +164,7 @@ Deno.serve(async (req: Request) => {
       return respond({ ok: false, message: "Enter a valid examination year." }, 400);
     }
     if (subjects.length !== (mode === "mock" ? 4 : 1) ||
-        subjects.some((subject: string) => !/^[a-z][a-z\s-]{1,49}$/.test(subject)) ||
+        subjects.some((subject: string) => !/^[a-z][a-z0-9-]{1,49}$/.test(subject)) ||
         new Set(subjects).size !== subjects.length) {
       return respond({
         ok: false,

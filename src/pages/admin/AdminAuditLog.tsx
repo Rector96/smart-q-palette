@@ -11,7 +11,7 @@ import { useAdmin } from "@/hooks/useAdmin";
 
 interface AuditEntry {
   id: string;
-  actor_user_id: string;
+  actor_user_id: string | null;
   target_user_id: string | null;
   action: string;
   details: Record<string, unknown>;
@@ -73,12 +73,16 @@ const AdminAuditLog = () => {
               <TableBody>
                 {rows.map((row) => <TableRow key={row.id}>
                   <TableCell className="min-w-[190px] text-sm font-semibold">{labels[row.action] || row.action.replaceAll(".", " ")}</TableCell>
-                  <TableCell className="whitespace-nowrap font-mono text-[11px]">{row.actor_user_id.slice(0, 8)}…</TableCell>
+                  <TableCell className="whitespace-nowrap text-xs">
+                    {row.actor_user_id
+                      ? <span className="font-mono">{row.actor_user_id.slice(0, 8)}…</span>
+                      : <Badge variant="secondary">System</Badge>}
+                  </TableCell>
                   <TableCell className="whitespace-nowrap font-mono text-[11px]">{row.target_user_id ? row.target_user_id.slice(0, 8) + "…" : "—"}</TableCell>
                   <TableCell className="min-w-[180px] max-w-[300px] text-sm text-muted-foreground"><pre className="whitespace-pre-wrap break-words font-sans">{JSON.stringify(row.details || {})}</pre></TableCell>
                   <TableCell className="min-w-[150px] whitespace-nowrap text-sm text-muted-foreground">{new Date(row.created_at).toLocaleString()}</TableCell>
                 </TableRow>)}
-                {!loading && rows.length === 0 && <TableRow><TableCell colSpan={5} className="py-12 text-center text-sm text-muted-foreground">No administrative actions have been recorded yet.</TableCell></TableRow>}
+                {!loading && rows.length === 0 && <TableRow><TableCell colSpan={5} className="py-12 text-center text-sm text-muted-foreground">No audit records are available yet. Actions will appear here when recorded.</TableCell></TableRow>}
                 {loading && <TableRow><TableCell colSpan={5} className="py-12 text-center text-xs text-muted-foreground">Loading audit history…</TableCell></TableRow>}
               </TableBody>
             </Table>

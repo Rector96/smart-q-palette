@@ -172,6 +172,8 @@ const QuizRoom = () => {
   const [hasSubmitted, setHasSubmitted] = useState(false);
   const [submittingQuiz, setSubmittingQuiz] = useState(false);
   const [showSubmitConfirm, setShowSubmitConfirm] = useState(false);
+  const [showEndRoomConfirm, setShowEndRoomConfirm] = useState(false);
+  const [endingRoom, setEndingRoom] = useState(false);
   const [timeLeft, setTimeLeft] = useState(0);
   const [timerWarning, setTimerWarning] = useState<"one-minute" | "thirty-seconds" | "ten-seconds" | null>(null);
   const [passageFontSize, setPassageFontSize] = useState(16);
@@ -186,9 +188,42 @@ const QuizRoom = () => {
   const [resultStatsError, setResultStatsError] = useState("");
   const [resultProfileName, setResultProfileName] = useState("");
   const [resultReferralCode, setResultReferralCode] = useState("");
+  const [resultRetryCount, setResultRetryCount] = useState(0);
+  const roomCodeRef = useRef(roomCode);
+  roomCodeRef.current = roomCode;
+  const activeRoomId = useRef<string | null>(null);
+  const activeRoomCode = useRef<string | null>(null);
+  const roomGeneration = useRef(0);
+  const roomRequestId = useRef(0);
+  const answersByQuestionRef = useRef<Record<number, string | null>>({});
   const loadedResultsRoom = useRef<string | null>(null);
+  const resultRoomRef = useRef(room);
+  const resultRequestsInFlight = useRef(new Set<string>());
+  const queuedResultRequests = useRef(new Set<string>());
+  const currentResultRequestKey = useRef<string | null>(null);
+  const resultComponentMounted = useRef(false);
   const expiryHandledRoom = useRef<string | null>(null);
   const timerWarningsShown = useRef<Set<string>>(new Set());
+  const answerSaveVersions = useRef(new Map<number, number>());
+  const answerSavePromises = useRef(new Map<number, Promise<boolean>>());
+  const answerSavePending = useRef(new Set<number>());
+  const submissionInProgress = useRef(false);
+
+  useEffect(() => {
+    resultComponentMounted.current = true;
+    return () => {
+      resultComponentMounted.current = false;
+      queuedResultRequests.current.clear();
+      currentResultRequestKey.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    resultRoomRef.current = room;
+    currentResultRequestKey.current = quizEnded && room?.id && user?.id
+      ? `${room.id}:${user.id}`
+      : null;
+  }, [room, user?.id, quizEnded]);
 
   useEffect(() => {
     if (!revealUntil) return;
@@ -207,21 +242,63 @@ const QuizRoom = () => {
 
   // Load the sanitized room state from the trusted Live Quiz backend.
   const refreshRoom = useCallback(async () => {
-    if (!roomCode || !user) return;
+    if (!roomCode || !user || roomCode !== roomCodeRef.current) return;
+    const requestId = ++roomRequestId.current;
+    const requestRoomCode = roomCode;
+    const answerVersionsAtRequest = new Map(answerSaveVersions.current);
+    const pendingAnswersAtRequest = new Set(answerSavePending.current);
     const { data, error } = await supabase.functions.invoke("live-quiz", {
-      body: { action: "get", room_code: roomCode },
+      body: { action: "get", room_code: requestRoomCode },
     });
+    if (requestId !== roomRequestId.current || requestRoomCode !== roomCodeRef.current) return;
     if (error) throw error;
     if (data?.error) throw new Error(data.error);
     const nextRoom = parseQuizRoom(data?.room);
     if (!nextRoom) throw new Error("Quiz room not found.");
+
+    const roomChanged = activeRoomId.current !== nextRoom.id;
+    if (roomChanged) {
+      activeRoomId.current = nextRoom.id;
+      activeRoomCode.current = requestRoomCode;
+      roomGeneration.current += 1;
+      answerSaveVersions.current.clear();
+      answerSavePromises.current.clear();
+      answerSavePending.current.clear();
+      submissionInProgress.current = false;
+      answersByQuestionRef.current = {};
+      setCurrentQ(0);
+      setAnswersByQuestion({});
+      setSelectedOption(null);
+      setAnswered(false);
+      setShowResult(false);
+      setSubmittingQuiz(false);
+    } else {
+      activeRoomCode.current = requestRoomCode;
+    }
+
     setRoom(nextRoom);
     setIsHost(nextRoom.host_id === user.id);
     setParticipants(data.participants || []);
     const savedAnswers = Array.isArray(data.my_answers)
       ? Object.fromEntries(data.my_answers.map((answer: { question_index: number; selected_option: string | null }) => [answer.question_index, answer.selected_option])) as Record<number, string | null>
       : {};
-    setAnswersByQuestion(savedAnswers);
+    const mergedAnswers = { ...savedAnswers };
+    if (!roomChanged) {
+      const preservedQuestions = new Set([
+        ...pendingAnswersAtRequest,
+        ...answerSavePending.current,
+        ...Array.from(answerSaveVersions.current.entries())
+          .filter(([questionIndex, version]) => version > (answerVersionsAtRequest.get(questionIndex) ?? 0))
+          .map(([questionIndex]) => questionIndex),
+      ]);
+      for (const questionIndex of preservedQuestions) {
+        if (Object.prototype.hasOwnProperty.call(answersByQuestionRef.current, questionIndex)) {
+          mergedAnswers[questionIndex] = answersByQuestionRef.current[questionIndex];
+        }
+      }
+    }
+    answersByQuestionRef.current = mergedAnswers;
+    setAnswersByQuestion(mergedAnswers);
     setHasSubmitted(Boolean(data.my_is_submitted));
     setPrivateAnswer(null);
     if (nextRoom.status === "ended") setQuizEnded(true);
@@ -311,120 +388,151 @@ const QuizRoom = () => {
   };
 
   useEffect(() => {
-    if (!quizEnded || !room || !user || loadedResultsRoom.current === room.id) return;
+    const roomId = room?.id;
+    const userId = user?.id;
+    const resultRoom = resultRoomRef.current;
+    if (!quizEnded || !roomId || !userId || !resultRoom || resultRoom.id !== roomId ||
+        loadedResultsRoom.current === roomId) return;
+
+    const requestKey = `${roomId}:${userId}`;
+    if (resultRequestsInFlight.current.has(requestKey)) {
+      queuedResultRequests.current.add(requestKey);
+      return;
+    }
+    resultRequestsInFlight.current.add(requestKey);
+
     let active = true;
     setResultStatsLoading(true);
     setResultStatsError("");
+    setQuizResultStats(null);
+    setHostOnlyResults(false);
+    setResultProfileName("");
+    setResultReferralCode("");
 
-  const loadResultDetails = async () => {
-  const [resultsResponse, profileResult, referralResult] = await Promise.all([
-    supabase.functions.invoke("live-quiz", {
-      body: {
-        action: "results",
-        room_id: room.id,
-      },
-    }),
-    supabase.from("profiles")
-      .select("full_name")
-      .eq("user_id", user.id)
-      .maybeSingle(),
-    supabase.from("referral_profiles")
-      .select("referral_code")
-      .eq("user_id", user.id)
-      .maybeSingle(),
-  ]);
+    const loadResultDetails = async () => {
+      try {
+        const [resultsResponse, profileResult, referralResult] = await Promise.all([
+          supabase.functions.invoke("live-quiz", {
+            body: {
+              action: "results",
+              room_id: roomId,
+            },
+          }),
+          supabase.from("profiles")
+            .select("full_name")
+            .eq("user_id", userId)
+            .maybeSingle(),
+          supabase.from("referral_profiles")
+            .select("referral_code")
+            .eq("user_id", userId)
+            .maybeSingle(),
+        ]);
 
-  if (!active) return;
+        if (!active) return;
 
-  if (resultsResponse.error) {
-    setResultStatsError(resultsResponse.error.message);
-    setResultStatsLoading(false);
-    toast({
-      title: "Could not load your quiz details",
-      description: resultsResponse.error.message,
-      variant: "destructive",
-    });
-    return;
-  }
+        if (resultsResponse.error) {
+          throw new Error(await getFunctionErrorMessage(resultsResponse.error, "Could not load quiz results."));
+        }
+        if (resultsResponse.data?.error) {
+          throw new Error(String(resultsResponse.data.error));
+        }
 
-  if (resultsResponse.data?.is_host && !resultsResponse.data?.is_participant) {
-    setHostOnlyResults(true);
-    loadedResultsRoom.current = room.id;
-    setResultStatsLoading(false);
-    return;
-  }
+        if (resultsResponse.data?.is_host && !resultsResponse.data?.is_participant) {
+          setHostOnlyResults(true);
+          loadedResultsRoom.current = roomId;
+          return;
+        }
 
-  const answers = resultsResponse.data?.answers ?? [];
+        const answers = resultsResponse.data?.answers ?? [];
+        const topicTotals = new Map<string, { correct: number; total: number }>();
 
-  const topicTotals = new Map<string, { correct: number; total: number }>();
+        for (const answer of answers) {
+          const topic = resultRoom.questions[answer.question_index]?.topic?.trim();
+          if (!topic) continue;
 
-  for (const answer of answers) {
-    const topic = room.questions[answer.question_index]?.topic?.trim();
-    if (!topic) continue;
+          const current = topicTotals.get(topic) || { correct: 0, total: 0 };
+          current.total += 1;
+          if (answer.is_correct) current.correct += 1;
+          topicTotals.set(topic, current);
+        }
 
-    const current = topicTotals.get(topic) || { correct: 0, total: 0 };
-    current.total += 1;
-    if (answer.is_correct) current.correct += 1;
-    topicTotals.set(topic, current);
-  }
+        const weakest = [...topicTotals.entries()]
+          .map(([topic, result]) => ({
+            topic,
+            accuracy: result.total > 0
+              ? Math.round((result.correct / result.total) * 100)
+              : 0,
+          }))
+          .sort((a, b) => a.accuracy - b.accuracy)[0] || null;
 
-  const weakest = [...topicTotals.entries()]
-    .map(([topic, result]) => ({
-      topic,
-      accuracy: result.total > 0
-        ? Math.round((result.correct / result.total) * 100)
-        : 0,
-    }))
-    .sort((a, b) => a.accuracy - b.accuracy)[0] || null;
+        setQuizResultStats({
+          correct: answers.filter((answer) => answer.is_correct).length,
+          total: resultRoom.questions.length,
+          secondsUsed: answers.reduce(
+            (total, answer) => total + answer.time_taken,
+            0,
+          ),
+          weakestTopic: weakest,
+        });
 
-  setQuizResultStats({
-    correct: answers.filter((answer) => answer.is_correct).length,
-    total: room.questions.length,
-    secondsUsed: answers.reduce(
-      (total, answer) => total + answer.time_taken,
-      0,
-    ),
-    weakestTopic: weakest,
-  });
+        if (profileResult.error) {
+          toast({
+            title: "Could not load your profile name",
+            description: profileResult.error.message,
+            variant: "destructive",
+          });
+        }
 
-  if (profileResult.error) {
-    toast({
-      title: "Could not load your profile name",
-      description: profileResult.error.message,
-      variant: "destructive",
-    });
-  }
+        if (referralResult.error) {
+          toast({
+            title: "Could not load your referral code",
+            description: referralResult.error.message,
+            variant: "destructive",
+          });
+        }
 
-  if (referralResult.error) {
-    toast({
-      title: "Could not load your referral code",
-      description: referralResult.error.message,
-      variant: "destructive",
-    });
-  }
-
-  setResultProfileName(profileResult.data?.full_name || "");
-  setResultReferralCode(referralResult.data?.referral_code || "");
-  loadedResultsRoom.current = room.id;
-  setResultStatsLoading(false);
-};
-
-    loadResultDetails().catch((error: unknown) => {
-      if (active) {
-        setResultStatsError(errorMessage(error, "Please refresh and try again."));
-        setResultStatsLoading(false);
+        setResultProfileName(profileResult.data?.full_name || "");
+        setResultReferralCode(referralResult.data?.referral_code || "");
+        loadedResultsRoom.current = roomId;
+      } catch (error: unknown) {
+        if (!active) return;
+        const message = errorMessage(error, "Please refresh and try again.");
+        setResultStatsError(message);
         toast({
           title: "Could not load your quiz details",
-          description: errorMessage(error, "Please refresh and try again."),
+          description: message,
           variant: "destructive",
         });
+      } finally {
+        resultRequestsInFlight.current.delete(requestKey);
+        if (active) setResultStatsLoading(false);
+        if (
+          queuedResultRequests.current.delete(requestKey) &&
+          resultComponentMounted.current &&
+          currentResultRequestKey.current === requestKey &&
+          loadedResultsRoom.current !== roomId
+        ) {
+          setResultRetryCount((count) => count + 1);
+        }
       }
-    });
+    };
 
+    void loadResultDetails();
     return () => {
       active = false;
     };
-  }, [quizEnded, room, user, toast]);
+  }, [quizEnded, room?.id, user?.id, resultRetryCount, toast]);
+
+  const retryResultDetails = () => {
+    const roomId = room?.id;
+    const userId = user?.id;
+    const requestKey = roomId && userId ? `${roomId}:${userId}` : "";
+    if (!requestKey || resultStatsLoading || resultRequestsInFlight.current.has(requestKey)) return;
+
+    setResultStatsError("");
+    setResultStatsLoading(true);
+    setResultRetryCount((count) => count + 1);
+  };
 
   // One shared countdown for the entire quiz, independent of whether a
   // participant has answered the current question.
@@ -509,7 +617,7 @@ const QuizRoom = () => {
     const handleVisibility = () => {
       if (document.hidden) {
         setTabWarning(true);
-        toast({ title: "⚠️ Warning", description: "Do not leave the quiz screen!", variant: "destructive" });
+        toast({ title: "Warning", description: "Do not leave the quiz screen!", variant: "destructive" });
       }
     };
     document.addEventListener("visibilitychange", handleVisibility);
@@ -525,39 +633,86 @@ const QuizRoom = () => {
     explanation: privateAnswer?.explanation,
   } : undefined;
 
-  const submitAnswer = async (option: string | null) => {
-    if (!user || !room || hasSubmitted || room.status !== "live") return;
-    const previous = answersByQuestion[currentQ];
+  const isCurrentUserParticipant = Boolean(
+    user && participants.some((participant) => participant.user_id === user.id)
+  );
+  const isHostOnly = isHost && !isCurrentUserParticipant;
+
+  const submitAnswer = async (option: string | null): Promise<boolean> => {
+    if (
+      !user ||
+      !room ||
+      !roomCode ||
+      roomCodeRef.current !== roomCode ||
+      activeRoomId.current !== room.id ||
+      activeRoomCode.current !== roomCode ||
+      submissionInProgress.current ||
+      isHostOnly ||
+      hasSubmitted ||
+      room.status !== "live"
+    ) {
+      return false;
+    }
+
+    const questionIndex = currentQ;
+    const requestRoomId = room.id;
+    const requestRoomCode = roomCode;
+    const requestRoomGeneration = roomGeneration.current;
+    const isCurrentRoomRequest = () =>
+      activeRoomId.current === requestRoomId &&
+      activeRoomCode.current === requestRoomCode &&
+      roomCodeRef.current === requestRoomCode &&
+      roomGeneration.current === requestRoomGeneration;
+    const requestVersion = (answerSaveVersions.current.get(questionIndex) ?? 0) + 1;
+    answerSaveVersions.current.set(questionIndex, requestVersion);
+    answerSavePending.current.add(questionIndex);
     setSelectedOption(option);
     setAnswered(option !== null);
     setShowResult(false);
-    setAnswersByQuestion((current) => ({ ...current, [currentQ]: option }));
-    try {
-      const { data, error } = await supabase.functions.invoke("live-quiz", {
-        body: {
-          action: "submit",
-          room_id: room.id,
-          question_index: currentQ,
-          selected_option: option,
-        },
-      });
-      if (error) throw new Error(await getFunctionErrorMessage(error, "Your answer could not be saved."));
-      if (data?.error) throw new Error(data.error);
-      if (data?.result?.quiz_expired) {
-        await refreshRoom();
-        throw new Error("The quiz time has ended.");
+    const nextAnswers = { ...answersByQuestionRef.current, [questionIndex]: option };
+    answersByQuestionRef.current = nextAnswers;
+    setAnswersByQuestion(nextAnswers);
+
+    const previousSave = answerSavePromises.current.get(questionIndex);
+    const savePromise = (async (): Promise<boolean> => {
+      try {
+        if (previousSave) await previousSave;
+        if (!isCurrentRoomRequest()) return false;
+        const { data, error } = await supabase.functions.invoke("live-quiz", {
+          body: {
+            action: "submit",
+            room_id: requestRoomId,
+            question_index: questionIndex,
+            selected_option: option,
+          },
+        });
+        if (error) throw new Error(await getFunctionErrorMessage(error, "Your answer could not be saved."));
+        if (data?.error) throw new Error(data.error);
+        if (data?.result?.quiz_expired) {
+          if (isCurrentRoomRequest()) await refreshRoom();
+          throw new Error("The quiz time has ended.");
+        }
+        return true;
+      } catch (err: unknown) {
+        if (
+          isCurrentRoomRequest() &&
+          answerSaveVersions.current.get(questionIndex) === requestVersion
+        ) {
+          toast({ title: "Answer not saved", description: errorMessage(err, "Please try again."), variant: "destructive" });
+        }
+        return false;
+      } finally {
+        if (
+          isCurrentRoomRequest() &&
+          answerSaveVersions.current.get(questionIndex) === requestVersion
+        ) {
+          answerSavePending.current.delete(questionIndex);
+        }
       }
-    } catch (err: unknown) {
-      setAnswersByQuestion((current) => {
-        const next = { ...current };
-        if (previous === undefined) delete next[currentQ];
-        else next[currentQ] = previous;
-        return next;
-      });
-      setSelectedOption(previous ?? null);
-      setAnswered(previous !== undefined && previous !== null);
-      toast({ title: "Answer not saved", description: errorMessage(err, "Please try again."), variant: "destructive" });
-    }
+    })();
+
+    answerSavePromises.current.set(questionIndex, savePromise);
+    return savePromise;
   };
 
   const handleAnswer = async (option: string) => {
@@ -575,12 +730,45 @@ const QuizRoom = () => {
   };
 
   const finalizeQuiz = async () => {
-    if (!room || !user || hasSubmitted || submittingQuiz) return;
+    if (
+      !room ||
+      !user ||
+      !roomCode ||
+      roomCodeRef.current !== roomCode ||
+      activeRoomId.current !== room.id ||
+      activeRoomCode.current !== roomCode ||
+      submissionInProgress.current ||
+      isHostOnly ||
+      hasSubmitted ||
+      submittingQuiz
+    ) return;
+    const requestRoomId = room.id;
+    const requestRoomCode = roomCode;
+    const requestRoomGeneration = roomGeneration.current;
+    const isCurrentFinalization = () =>
+      activeRoomId.current === requestRoomId &&
+      activeRoomCode.current === requestRoomCode &&
+      roomCodeRef.current === requestRoomCode &&
+      roomGeneration.current === requestRoomGeneration;
+    submissionInProgress.current = true;
     setSubmittingQuiz(true);
     try {
+      const pendingSaves = Array.from(answerSavePromises.current.values());
+      const saveResults = await Promise.all(pendingSaves);
+      if (!isCurrentFinalization()) return;
+      if (saveResults.some((saved) => !saved)) {
+        toast({
+          title: "Submission failed",
+          description: "An answer could not be saved. Please retry the unsaved answer before submitting.",
+          variant: "destructive",
+        });
+        return;
+      }
+
       const { data, error } = await supabase.functions.invoke("live-quiz", {
-        body: { action: "finalize", room_id: room.id },
+        body: { action: "finalize", room_id: requestRoomId },
       });
+      if (!isCurrentFinalization()) return;
       if (error) throw new Error(await getFunctionErrorMessage(error, "Your quiz could not be submitted."));
       if (data?.error) throw new Error(data.error);
       setHasSubmitted(true);
@@ -590,12 +778,67 @@ const QuizRoom = () => {
       });
       await refreshRoom();
     } catch (error: unknown) {
-      toast({ title: "Submission failed", description: errorMessage(error, "Please try again."), variant: "destructive" });
+      if (isCurrentFinalization()) {
+        toast({ title: "Submission failed", description: errorMessage(error, "Please try again."), variant: "destructive" });
+      }
     } finally {
-      setSubmittingQuiz(false);
+      if (isCurrentFinalization()) {
+        submissionInProgress.current = false;
+        setSubmittingQuiz(false);
+      }
     }
   };
 
+  const endRoomForEveryone = async () => {
+    if (
+      !room ||
+      !user ||
+      !isHost ||
+      !roomCode ||
+      room.status !== "live" ||
+      roomCodeRef.current !== roomCode ||
+      activeRoomId.current !== room.id ||
+      activeRoomCode.current !== roomCode ||
+      endingRoom
+    ) return;
+
+    const requestRoomId = room.id;
+    const requestRoomCode = roomCode;
+    const requestRoomGeneration = roomGeneration.current;
+    const isCurrentEndRequest = () =>
+      activeRoomId.current === requestRoomId &&
+      activeRoomCode.current === requestRoomCode &&
+      roomCodeRef.current === requestRoomCode &&
+      roomGeneration.current === requestRoomGeneration;
+
+    setEndingRoom(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("live-quiz", {
+        body: { action: "end_now", room_id: requestRoomId },
+      });
+
+      if (!isCurrentEndRequest()) return;
+      if (error) throw new Error(await getFunctionErrorMessage(error, "The quiz could not be ended."));
+      if (data?.error) throw new Error(data.error);
+
+      setShowEndRoomConfirm(false);
+      toast({
+        title: "Quiz ended",
+        description: "The quiz has ended for everyone and all saved answers have been scored.",
+      });
+      await refreshRoom();
+    } catch (error: unknown) {
+      if (isCurrentEndRequest()) {
+        toast({
+          title: "Could not end quiz",
+          description: errorMessage(error, "Please try again."),
+          variant: "destructive",
+        });
+      }
+    } finally {
+      setEndingRoom(false);
+    }
+  };
   const handleStart = async () => {
     if (!room || !isHost) return;
     const { data, error } = await supabase.functions.invoke("live-quiz", {
@@ -677,11 +920,14 @@ const QuizRoom = () => {
 
   // ENDED
   if (quizEnded) {
-    const sorted = [...participants].sort((a, b) => b.score - a.score);
+    const hostOnlyView = hostOnlyResults || isHostOnly;
+    const sorted = participants
+      .filter((participant) => !hostOnlyView || participant.user_id !== user?.id)
+      .sort((a, b) => b.score - a.score);
     const winner = sorted[0];
-    const myRank = sorted.findIndex((p) => p.user_id === user?.id) + 1;
-    const myScore = sorted.find((p) => p.user_id === user?.id)?.score ?? 0;
-    const isChampion = Boolean(winner && winner.user_id === user?.id);
+    const myRank = hostOnlyView ? 0 : sorted.findIndex((p) => p.user_id === user?.id) + 1;
+    const myScore = hostOnlyView ? null : sorted.find((p) => p.user_id === user?.id)?.score ?? 0;
+    const isChampion = Boolean(!hostOnlyView && winner && winner.user_id === user?.id);
     const resultSubject = room.quiz_type === "examination" && room.examination
       ? `${room.examination}${room.exam_year ? ` ${room.exam_year}` : ""} · ${room.subject}`
       : `General quiz · ${room.subject}`;
@@ -702,7 +948,7 @@ const QuizRoom = () => {
               <p className="mt-2 text-sm font-semibold text-primary-foreground/90">{resultSubject}</p>
             </div>
 
-            {winner && (
+            {winner && !(hostOnlyView && winner.user_id === user?.id) && (
               <div className="quiz-results-champion-card">
                 <div className="flex min-w-0 items-center gap-3">
                   <div className="quiz-results-crown"><Crown className="h-5 w-5" /></div>
@@ -716,16 +962,35 @@ const QuizRoom = () => {
             )}
 
             <div className="quiz-results-stats">
-              <div><span>Your score</span><strong>{myScore} <small>pts</small></strong></div>
-              <div><span>Your place</span><strong>{myRank > 0 ? `#${myRank}` : "—"} <small>{participants.length ? `/ ${participants.length}` : ""}</small></strong></div>
-              <div><span>Questions</span><strong>{questions.length}</strong></div>
+              {hostOnlyView ? (
+                <>
+                  <div><span>Players</span><strong>{sorted.length}</strong></div>
+                  <div><span>Questions</span><strong>{questions.length}</strong></div>
+                  <div><span>Highest score</span><strong>{winner?.score ?? "—"}{winner && <small> pts</small>}</strong></div>
+                </>
+              ) : (
+                <>
+                  <div><span>Your score</span><strong>{myScore} <small>pts</small></strong></div>
+                  <div><span>Your place</span><strong>{myRank > 0 ? `#${myRank}` : "—"} <small>{sorted.length ? `/ ${sorted.length}` : ""}</small></strong></div>
+                  <div>
+                    <span>Correct answers</span>
+                    <strong>
+                      {quizResultStats
+                        ? `${quizResultStats.correct} / ${quizResultStats.total}`
+                        : resultStatsLoading
+                          ? "Loading…"
+                          : "—"}
+                    </strong>
+                  </div>
+                </>
+              )}
             </div>
           </section>
 
           <section className="quiz-results-leaderboard">
             <div className="quiz-results-section-heading">
               <div><p className="text-xs font-bold uppercase tracking-[0.16em] text-primary">Final standings</p><h2 className="text-lg font-extrabold">Leaderboard</h2></div>
-              <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-bold text-primary">{participants.length} players</span>
+              <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-bold text-primary">{sorted.length} players</span>
             </div>
             <div className="mb-3 grid grid-cols-2 gap-2">
               <Card className="rounded-2xl border-border/60 shadow-none"><CardContent className="p-3"><p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Highest score</p><p className="mt-1 truncate text-sm font-extrabold">{sorted[0]?.display_name || "—"}</p><p className="text-xs font-semibold text-primary">{sorted[0]?.score ?? 0} pts</p></CardContent></Card>
@@ -733,15 +998,15 @@ const QuizRoom = () => {
             </div>
             <div className="quiz-results-player-list space-y-2">
               {sorted.map((p, i) => (
-                <Card key={p.id} className={cn("quiz-results-player overflow-hidden rounded-2xl border-border/60 shadow-none", i === 0 && "quiz-results-player-winner", p.user_id === user?.id && "quiz-results-player-self")}>
+                <Card key={p.id} className={cn("quiz-results-player overflow-hidden rounded-2xl border-border/60 shadow-none", i === 0 && "quiz-results-player-winner", !hostOnlyView && p.user_id === user?.id && "quiz-results-player-self")}>
                   <CardContent className="flex min-w-0 items-center gap-3 p-3 sm:p-4">
                     <div className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-sm font-extrabold", i === 0 ? "bg-primary text-primary-foreground" : "bg-secondary text-foreground")}>
                       {i === 0 ? <Crown className="h-5 w-5" /> : i + 1}
                     </div>
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-bold">{p.display_name} {p.user_id === user?.id && "(You)"}</p>
-                      {i === 0 && <span className="mt-0.5 inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-primary"><Crown className="h-3 w-3" /> Champion</span>}
-                      {p.user_id === user?.id && <span className="mt-0.5 block text-[10px] font-semibold text-primary">Your result</span>}
+                      <p className="truncate text-sm font-bold">{p.display_name} {!hostOnlyView && p.user_id === user?.id && "(You)"}</p>
+                      {i === 0 && !(hostOnlyView && p.user_id === user?.id) && <span className="mt-0.5 inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-primary"><Crown className="h-3 w-3" /> Champion</span>}
+                      {!hostOnlyView && p.user_id === user?.id && <span className="mt-0.5 block text-[10px] font-semibold text-primary">Your result</span>}
                     </div>
                     <p className="shrink-0 text-sm font-extrabold tabular-nums text-primary">{p.score} pts</p>
                   </CardContent>
@@ -766,7 +1031,7 @@ const QuizRoom = () => {
                 <CardContent className="space-y-2 p-5 text-center">
                   <p className="text-xs font-bold uppercase tracking-[0.16em] text-primary">Host results</p>
                   <h2 className="text-2xl font-extrabold">Final standings</h2>
-                  <p className="text-sm text-muted-foreground">{resultSubject} · {questions.length} questions · {participants.length} players</p>
+                  <p className="text-sm text-muted-foreground">{resultSubject} · {questions.length} questions · {sorted.length} players</p>
                   {winner && <p className="pt-2 text-lg font-bold">{winner.display_name} won with {winner.score} points.</p>}
                 </CardContent>
               </Card>
@@ -831,10 +1096,10 @@ const QuizRoom = () => {
           )}
           {!hostOnlyResults && !quizResultStats && (
             <div className="quiz-results-mobile-load-state" role={resultStatsError ? "alert" : "status"}>
-              <p>{resultStatsError ? "Your quiz results could not be loaded." : "Loading your quiz results…"}</p>
+              <p>{resultStatsLoading ? "Loading your quiz results… Please wait." : "Your quiz results could not be loaded."}</p>
               {resultStatsError && <p className="quiz-results-mobile-load-error">{resultStatsError}</p>}
               {resultStatsLoading && <div className="animate-spin h-7 w-7 rounded-full border-4 border-primary border-t-transparent" aria-label="Loading" />}
-              {resultStatsError && <Button variant="outline" onClick={() => window.location.reload()}>Try again</Button>}
+              {resultStatsError && <Button variant="outline" disabled={resultStatsLoading} onClick={retryResultDetails}>Try again</Button>}
             </div>
           )}
         </div>
@@ -981,6 +1246,17 @@ const QuizRoom = () => {
           </div>
           </div>
           <div className="flex items-center gap-2">
+            {isHost && room.status === "live" && (
+            <Button
+              variant="destructive"
+              size="sm"
+              className="rounded-xl text-xs"
+              onClick={() => setShowEndRoomConfirm(true)}
+              disabled={endingRoom}
+            >
+              End for everyone
+            </Button>
+          )}
             <ScientificCalculator />
             <span className="hidden rounded-full bg-secondary px-2.5 py-1 text-[10px] font-semibold text-muted-foreground sm:inline-flex"><Users className="mr-1 h-3 w-3" />{participants.length} players</span>
             <div className="flex items-center gap-1.5 rounded-full border border-border/60 bg-background px-3 py-1.5">
@@ -1017,35 +1293,44 @@ const QuizRoom = () => {
           <div className="quiz-live-question-card relative overflow-hidden rounded-[28px] border border-primary/15 bg-gradient-to-br from-card via-card to-primary/[0.07] p-6 shadow-lg shadow-primary/5 sm:p-9"><div className="absolute -right-10 -top-10 h-36 w-36 rounded-full bg-primary/[0.07] blur-2xl" /><div className="relative"><div className="quiz-live-question-meta mb-4 flex items-center justify-between gap-3"><p className="text-xs font-extrabold uppercase tracking-[0.2em] text-primary">Your question</p><span className="rounded-full border border-border/60 bg-background/70 px-3 py-1 text-[10px] font-bold text-muted-foreground">Question {currentQ + 1} of {questions.length}</span></div>{currentQuestion.passage?.trim() && <section aria-label="English comprehension passage" className="mb-5 max-h-[55vh] overflow-y-auto overscroll-contain rounded-2xl border border-primary/15 bg-background/80 p-4 leading-7 sm:max-h-[60vh] sm:p-5 lg:max-h-[calc(100dvh-17rem)]"><div className="mb-2 flex items-center justify-between gap-3"><p className="text-xs font-bold uppercase tracking-wider text-primary">English Comprehension Passage</p><div className="flex shrink-0 items-center gap-1" aria-label="Passage text size controls"><button type="button" onClick={() => setPassageFontSize((size) => Math.max(14, size - 1))} disabled={passageFontSize <= 14} aria-label="Decrease passage text size" className="h-8 min-w-8 rounded-lg border border-border px-2 text-xs font-semibold disabled:opacity-40">A−</button><button type="button" onClick={() => setPassageFontSize((size) => Math.min(22, size + 1))} disabled={passageFontSize >= 22} aria-label="Increase passage text size" className="h-8 min-w-8 rounded-lg border border-border px-2 text-xs font-semibold disabled:opacity-40">A+</button></div></div><p className="whitespace-pre-wrap" style={{ fontSize: `${passageFontSize}px` }}>{currentQuestion.passage}</p></section>}<p className="quiz-live-question-text text-lg font-semibold leading-relaxed sm:text-xl">{currentQuestion.question_text}</p>{currentQuestion.diagram_url && <img src={currentQuestion.diagram_url} alt="Question diagram" className="mt-4 max-h-80 w-full rounded-xl object-contain" loading="lazy" decoding="async" />}</div></div>
         </motion.div>
 
-        <div className="quiz-live-answer-section space-y-2">
-          <p className="quiz-live-answer-label px-1 text-xs font-bold uppercase tracking-[0.14em] text-muted-foreground">Choose your answer</p>
-          <div className="quiz-live-answer-grid">
-          {["A", "B", "C", "D", ...(currentQuestion.option_e?.trim() ? ["E"] : [])].map(opt => {
-            const optKey = `option_${opt.toLowerCase()}` as keyof QuizQuestion;
-            const text = currentQuestion[optKey] as string;
-            const isSelected = selectedOption === opt;
-            const isCorrect = opt === currentQuestion.correct_answer;
-            let optionClass = "border-border/50 hover:border-primary/30";
-            if (showResult) {
-              if (isCorrect) optionClass = "border-[hsl(var(--success))] bg-[hsl(var(--success))]/10";
-              else if (isSelected && !isCorrect) optionClass = "border-destructive bg-destructive/10";
-            } else if (isSelected) {
-              optionClass = "border-primary bg-primary/5";
-            }
-
-            return (
-              <Card key={opt} role="button" tabIndex={hasSubmitted ? -1 : 0} aria-disabled={hasSubmitted} className={cn("quiz-live-answer cursor-pointer rounded-2xl border-2 transition-all duration-200 active:scale-[0.99] sm:rounded-2xl", optionClass, isSelected && "ring-2 ring-primary/25 shadow-md shadow-primary/10", hasSubmitted && "pointer-events-none", !hasSubmitted && "hover:-translate-y-0.5 hover:shadow-lg hover:shadow-primary/5")} onClick={() => handleAnswer(opt)}>
-                <CardContent className="quiz-live-answer-content flex min-h-[64px] items-center gap-4 p-4 sm:p-5">
-                  <div className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-sm font-extrabold", showResult && isCorrect ? "bg-[hsl(var(--success))] text-white" : showResult && isSelected ? "bg-destructive text-white" : "bg-secondary")}>
-                    {showResult && isCorrect ? <CheckCircle2 className="h-4 w-4" /> : showResult && isSelected ? <XCircle className="h-4 w-4" /> : opt}
-                  </div>
-                  <p className="text-base font-medium leading-relaxed">{text}</p>
-                </CardContent>
-              </Card>
-            );
-          })}
+        {isHostOnly ? (
+          <div className="rounded-2xl border border-primary/20 bg-primary/5 p-4">
+            <p className="text-sm font-bold">You are managing this quiz.</p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Host participation is off. You can manage the quiz and monitor players, but cannot answer or submit a player's quiz.
+            </p>
           </div>
-        </div>
+        ) : (
+          <div className="quiz-live-answer-section space-y-2">
+            <p className="quiz-live-answer-label px-1 text-xs font-bold uppercase tracking-[0.14em] text-muted-foreground">Choose your answer</p>
+            <div className="quiz-live-answer-grid">
+            {["A", "B", "C", "D", ...(currentQuestion.option_e?.trim() ? ["E"] : [])].map(opt => {
+              const optKey = `option_${opt.toLowerCase()}` as keyof QuizQuestion;
+              const text = currentQuestion[optKey] as string;
+              const isSelected = selectedOption === opt;
+              const isCorrect = opt === currentQuestion.correct_answer;
+              let optionClass = "border-border/50 hover:border-primary/30";
+              if (showResult) {
+                if (isCorrect) optionClass = "border-[hsl(var(--success))] bg-[hsl(var(--success))]/10";
+                else if (isSelected && !isCorrect) optionClass = "border-destructive bg-destructive/10";
+              } else if (isSelected) {
+                optionClass = "border-primary bg-primary/5";
+              }
+
+              return (
+                <Card key={opt} role="button" tabIndex={hasSubmitted ? -1 : 0} aria-disabled={hasSubmitted} className={cn("quiz-live-answer cursor-pointer rounded-2xl border-2 transition-all duration-200 active:scale-[0.99] sm:rounded-2xl", optionClass, isSelected && "ring-2 ring-primary/25 shadow-md shadow-primary/10", hasSubmitted && "pointer-events-none", !hasSubmitted && "hover:-translate-y-0.5 hover:shadow-lg hover:shadow-primary/5")} onClick={() => handleAnswer(opt)}>
+                  <CardContent className="quiz-live-answer-content flex min-h-[64px] items-center gap-4 p-4 sm:p-5">
+                    <div className={cn("flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-sm font-extrabold", showResult && isCorrect ? "bg-[hsl(var(--success))] text-white" : showResult && isSelected ? "bg-destructive text-white" : "bg-secondary")}>
+                      {showResult && isCorrect ? <CheckCircle2 className="h-4 w-4" /> : showResult && isSelected ? <XCircle className="h-4 w-4" /> : opt}
+                    </div>
+                    <p className="text-base font-medium leading-relaxed">{text}</p>
+                  </CardContent>
+                </Card>
+              );
+            })}
+            </div>
+          </div>
+        )}
 
         {/* Result feedback */}
         <AnimatePresence>
@@ -1053,11 +1338,11 @@ const QuizRoom = () => {
             <motion.div className="quiz-live-result space-y-2" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}>
               {selectedOption === currentQuestion.correct_answer ? (
                 <div className="rounded-2xl border border-[hsl(var(--success))]/20 bg-[hsl(var(--success))]/10 p-4">
-                  <p className="text-sm font-semibold text-[hsl(var(--success))]">✅ Correct! {currentQuestion.exam_hint || MOTIVATIONAL[Math.floor(Math.random() * MOTIVATIONAL.length)]}</p>
+                  <p className="text-sm font-semibold text-[hsl(var(--success))]">Correct! {currentQuestion.exam_hint || MOTIVATIONAL[Math.floor(Math.random() * MOTIVATIONAL.length)]}</p>
                 </div>
               ) : (
                 <div className="rounded-2xl border border-destructive/20 bg-destructive/10 p-4">
-                  <p className="text-sm font-semibold text-destructive">❌ Not quite. {currentQuestion.exam_hint || `The correct answer is ${currentQuestion.correct_answer}.`}</p>
+                  <p className="text-sm font-semibold text-destructive">Not quite. {currentQuestion.exam_hint || `The correct answer is ${currentQuestion.correct_answer}.`}</p>
                 </div>
               )}
             </motion.div>
@@ -1105,7 +1390,11 @@ const QuizRoom = () => {
     {typeof document !== "undefined" && createPortal(
       <div className="quiz-live-advance-bar">
         <div className="quiz-live-advance-inner">
-          {hasSubmitted ? (
+          {isHostOnly ? (
+            <p className="quiz-live-advance-waiting">
+              You are hosting this quiz — participants are playing independently.
+            </p>
+          ) : hasSubmitted ? (
             <p className="quiz-live-advance-waiting">Submitted · Waiting for other players</p>
           ) : (
             <div className="flex w-full items-center justify-between gap-2">
@@ -1142,11 +1431,41 @@ const QuizRoom = () => {
           <AlertDialogAction disabled={submittingQuiz} onClick={() => { void finalizeQuiz(); }} className="rounded-xl bg-primary px-5 text-primary-foreground hover:bg-primary/90">
             Submit quiz
           </AlertDialogAction>
+</AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+    <AlertDialog
+      open={showEndRoomConfirm}
+      onOpenChange={(open) => !endingRoom && setShowEndRoomConfirm(open)}
+    >
+      <AlertDialogContent className="w-[calc(100%-2rem)] max-w-md rounded-2xl">
+        <AlertDialogHeader>
+          <AlertDialogTitle>End quiz for everyone?</AlertDialogTitle>
+          <AlertDialogDescription>
+            This will immediately end the quiz for all participants.
+            Everyone's saved answers will be scored and locked. Players
+            who have not submitted will not be able to continue.
+            This action cannot be undone.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter className="gap-2">
+          <AlertDialogCancel disabled={endingRoom} className="mt-0 rounded-xl">
+            Continue quiz
+          </AlertDialogCancel>
+          <AlertDialogAction
+            disabled={endingRoom}
+            onClick={(event) => {
+              event.preventDefault();
+              void endRoomForEveryone();
+            }}
+            className="rounded-xl bg-destructive text-destructive-foreground hover:bg-destructive/90"
+          >
+            {endingRoom ? "Ending quiz..." : "End for everyone"}
+          </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
     </>
   );
 };
-
 export default QuizRoom;

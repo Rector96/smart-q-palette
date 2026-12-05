@@ -48,6 +48,9 @@ serve(async (req) => {
     if (!supabaseUrl || !anonKey || !serviceKey || !paystackSecret) {
       return json({ error: "Bank verification is not configured yet." }, 503);
     }
+    if (!paystackSecret.startsWith("sk_live_")) {
+      return json({ error: "Live Paystack verification is not enabled. Please contact support." }, 503);
+    }
 
     const authorization = req.headers.get("Authorization") || "";
     const token = authorization.replace(/^Bearer\s+/i, "");
@@ -57,6 +60,9 @@ serve(async (req) => {
     const { data: authData, error: authError } = await authClient.auth.getUser(token);
     if (authError || !authData.user) return json({ error: "Your session has expired. Please sign in again." }, 401);
     const userId = authData.user.id;
+    const serviceClient = createClient(supabaseUrl, serviceKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
 
     const body = await req.json().catch(() => ({}));
     const action = body?.action;
@@ -66,65 +72,9 @@ serve(async (req) => {
       const bankResponse = await paystack("/bank?country=nigeria&use_cursor=false&perPage=100", paystackSecret);
       if (!Array.isArray(bankResponse)) throw new Error("Paystack returned an invalid bank list.");
       const banks = bankResponse.filter(isPaystackBank);
-      const testModeEnabled = paystackSecret.startsWith("sk_test_") &&
-        Deno.env.get("REFERRAL_TEST_BANK_VERIFICATION") === "true";
       return json({
         banks: banks.map(({ name, code, slug }) => ({ name, code, slug })),
-        test_mode_enabled: testModeEnabled,
       });
-    }
-
-    // This creates a clearly marked Paystack test recipient only. It never
-    // performs a real account resolve and its TEST: marker prevents payouts.
-    if (action === "save_test_account") {
-      if (!paystackSecret.startsWith("sk_test_") ||
-          Deno.env.get("REFERRAL_TEST_BANK_VERIFICATION") !== "true") {
-        return json({ error: "Test bank setup is disabled." }, 403);
-      }
-      const serviceClient = createClient(supabaseUrl, serviceKey, {
-        auth: { persistSession: false, autoRefreshToken: false },
-      });
-      const { data: profile, error: profileError } = await serviceClient
-        .from("referral_profiles").select("signup_full_name")
-        .eq("user_id", userId).maybeSingle();
-     const registeredName = String(profile?.signup_full_name || "").trim();
-
-      if (profileError || !registeredName) {
-        return json({
-          error: "Your registered signup name is missing. Please contact support.",
-        }, 400);
-      }
-      const recipient = await paystack("/transferrecipient", paystackSecret, {
-        method: "POST",
-        body: JSON.stringify({
-          type: "nuban",
-          name: registeredName,
-          account_number: "1000000001",
-          bank_code: "057",
-          currency: "NGN",
-        }),
-      });
-      const recipientCode = isRecord(recipient) && typeof recipient.recipient_code === "string"
-        ? recipient.recipient_code
-        : "";
-      if (!recipientCode) {
-        return json({ error: "Paystack did not create its test recipient." }, 502);
-      }
-      const { data: saved, error: saveError } = await serviceClient
-        .from("referral_bank_accounts").insert({
-          user_id: userId,
-          bank_code: "057",
-          bank_name: "Zenith Bank (Paystack test)",
-          account_name: registeredName,
-          account_number_masked: "TEST ••••0001",
-          paystack_recipient_code: `TEST:${recipientCode}`,
-          is_verified: true,
-        }).select("id,bank_name,account_name,account_number_masked").single();
-      if (saveError) {
-        console.error("Could not save test recipient:", saveError.message);
-        return json({ error: "The test recipient was created but could not be saved." }, 500);
-      }
-      return json({ saved: true, test_mode: true, bank_account: saved });
     }
 
     const accountNumber = typeof body?.account_number === "string" ? body.account_number.trim() : "";
@@ -151,6 +101,18 @@ serve(async (req) => {
 
     if (action !== "save_account") return json({ error: "Unsupported bank action." }, 400);
 
+    // Resolve the display name from Paystack itself; never trust a client-supplied bank label.
+    const bankListResponse = await paystack(
+      "/bank?country=nigeria&use_cursor=false&perPage=100",
+      paystackSecret,
+    );
+    const selectedBank = Array.isArray(bankListResponse)
+      ? bankListResponse.filter(isPaystackBank).find((bank) => bank.code === bankCode)
+      : undefined;
+    if (!selectedBank) {
+      return json({ error: "Choose a valid Nigerian bank from the Paystack bank list." }, 400);
+    }
+
     // Re-resolve server-side before creating a Paystack recipient. The account number
     // is never written to the database; only the Paystack recipient code and masked
     // account number are retained.
@@ -167,9 +129,11 @@ serve(async (req) => {
     const recipientCode = isRecord(recipient) && typeof recipient.recipient_code === "string"
       ? recipient.recipient_code
       : "";
-    if (!recipientCode) return json({ error: "Paystack did not create the bank recipient." }, 502);
+    if (!recipientCode.startsWith("RCP_")) {
+      return json({ error: "Paystack did not return a valid bank recipient." }, 502);
+    }
 
-    const bankName = typeof body?.bank_name === "string" ? body.bank_name.trim().slice(0, 100) : "Nigerian bank";
+    const bankName = selectedBank.name;
     const { data: saved, error: saveError } = await serviceClient.from("referral_bank_accounts").insert({
       user_id: userId,
       bank_code: bankCode,
