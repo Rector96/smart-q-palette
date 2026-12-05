@@ -1,4 +1,8 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import {
+  getLegacyRoomLookup,
+  shouldBlockAssignedRoomInLegacyLiveQuiz,
+} from "./legacy-room-guard.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -58,6 +62,28 @@ Deno.serve(async (req: Request) => {
     }
     const body = requestBody as Record<string, unknown>;
     const action = typeof body.action === "string" ? body.action : "";
+
+    const roomLookup = getLegacyRoomLookup(action, body);
+    if (roomLookup?.column === "room_code") {
+      const { data: room, error } = await admin.from("quiz_rooms")
+        .select("session_mode")
+        .eq("room_code", roomLookup.value)
+        .maybeSingle();
+      if (error) throw error;
+      if (shouldBlockAssignedRoomInLegacyLiveQuiz(action, body, room?.session_mode)) {
+        return respond({ error: "Assigned quizzes must be accessed through the assigned quiz flow." }, 403);
+      }
+    } else if (roomLookup) {
+      const { data: room, error } = await admin.from("quiz_rooms")
+        .select("session_mode")
+        .eq("id", roomLookup.value)
+        .maybeSingle();
+      if (error) throw error;
+      if (shouldBlockAssignedRoomInLegacyLiveQuiz(action, body, room?.session_mode)) {
+        return respond({ error: "Assigned quizzes must be accessed through the assigned quiz flow." }, 403);
+      }
+    }
+
     const { data: profile, error: profileError } = await admin.from("profiles")
       .select("full_name").eq("user_id", user.id).maybeSingle();
     if (profileError) throw profileError;
@@ -478,7 +504,7 @@ let questions: GeneratedQuizQuestion[] | null = null;
     }
 
     if (action === "rematch") {
-      const oldRoomId = typeof body.room_id === "string" ? body.room_id : "";
+      const oldRoomId = getLegacyRoomLookup(action, body)?.value ?? "";
       if (!oldRoomId) return respond({ error: "Room ID is required." }, 400);
       const { data, error } = await admin.rpc("live_quiz_rematch_room_internal", {
         p_user_id: user.id,
@@ -564,7 +590,18 @@ let questions: GeneratedQuizQuestion[] | null = null;
       if (error) throw error;
       return respond({ result: data });
     }
+    if (action === "end_now") {
+      const roomId = typeof body.room_id === "string" ? body.room_id : "";
+      if (!roomId) return respond({ error: "Room ID is required." }, 400);
 
+      const { data, error } = await admin.rpc("live_quiz_end_room_internal", {
+        p_user_id: user.id,
+        p_room_id: roomId,
+      });
+
+      if (error) throw error;
+      return respond({ result: data });
+    }
     if (action === "pause" || action === "resume" || action === "end") {
       const roomId = typeof body.room_id === "string" ? body.room_id : "";
       if (!roomId) return respond({ error: "Room ID is required." }, 400);

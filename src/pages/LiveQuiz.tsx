@@ -57,6 +57,7 @@ const LiveQuiz = () => {
   const { toast } = useToast();
 
   const [view, setView] = useState<"menu" | "create" | "join">("menu");
+  const [hostParticipates, setHostParticipates] = useState(false);
   const [loading, setLoading] = useState(false);
   const [profile, setProfile] = useState<{ is_subscribed: boolean; free_live_quiz_used: number; full_name: string | null }>({ is_subscribed: false, free_live_quiz_used: 0, full_name: null });
   const [showPaywall, setShowPaywall] = useState(false);
@@ -175,7 +176,7 @@ const LiveQuiz = () => {
           examination,
           exam_year: Number(examYear),
           questions,
-          host_participates: false,
+          host_participates: hostParticipates,
         },
       });
 
@@ -373,6 +374,21 @@ const LiveQuiz = () => {
                 </div>
               </div>
 
+                            <div className="flex items-start gap-3 rounded-xl border p-4">
+                <Checkbox
+                  id="host-participates"
+                  checked={hostParticipates}
+                  onCheckedChange={(checked) => setHostParticipates(checked === true)}
+                />
+                <div className="space-y-1">
+                  <Label htmlFor="host-participates" className="font-semibold cursor-pointer">
+                    I want to participate in this quiz
+                  </Label>
+                  <p className="text-sm text-muted-foreground">
+                    Turn this on if you want to answer questions and receive your own score as well as manage the quiz. Leave it off to host without playing.
+                  </p>
+                </div>
+              </div>
               {generatedQuestions && questionSource === "ai" && <div className="space-y-3 rounded-xl border bg-muted/30 p-3 sm:p-4">
                 <div className="flex items-center justify-between gap-2"><p className="font-semibold">Question preview</p><span className="text-sm text-muted-foreground">{generatedQuestions.length} questions</span></div>
                 <div className="max-h-[420px] space-y-3 overflow-y-auto pr-1">
