@@ -6,7 +6,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { ArrowLeft, CheckCircle2, Clock3, Loader2, Send } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Clock3, Flag, Loader2, Send } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 
 type AssignmentQuestion = {
@@ -49,6 +49,7 @@ const AssignedQuizTake = () => {
   const [room, setRoom] = useState<AssignmentRoom | null>(null);
   const [attempt, setAttempt] = useState<AssignmentAttempt | null>(null);
   const [answers, setAnswers] = useState<Record<number, string>>({});
+  const [flagged, setFlagged] = useState<Record<number, boolean>>({});
   const [questionIndex, setQuestionIndex] = useState(0);
   const [positionSaving, setPositionSaving] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -77,10 +78,13 @@ const AssignedQuizTake = () => {
     setAttempt(data.attempt as AssignmentAttempt | null);
     setQuestionIndex(Math.max(0, Math.min(Number(data.attempt?.current_question_index ?? 0), Math.max(0, (data.room?.num_questions ?? 1) - 1))));
     const restored: Record<number, string> = {};
+    const restoredFlags: Record<number, boolean> = {};
     for (const answer of data.answers ?? []) {
       if (answer.selected_option) restored[answer.question_index] = answer.selected_option;
+      if (answer.is_flagged) restoredFlags[answer.question_index] = true;
     }
     setAnswers(restored);
+    setFlagged(restoredFlags);
     if (data.attempt?.status === "submitted" || data.attempt?.status === "expired") {
       setResult({
         score: Number(data.attempt.score ?? 0),
@@ -172,6 +176,7 @@ const AssignedQuizTake = () => {
           attempt_id: attempt.id,
           question_index: questionIndex,
           selected_option: option,
+          is_flagged: flagged[questionIndex] === true,
         },
       });
       if (error) throw new Error(error.message);
@@ -197,6 +202,22 @@ const AssignedQuizTake = () => {
       }
     } finally {
       setSaving(false);
+    }
+  };
+
+  const toggleFlag = async () => {
+    if (!attempt || !room || saving || finalizing || secondsLeft <= 0) return;
+    const next = !flagged[questionIndex];
+    setFlagged(current => ({ ...current, [questionIndex]: next }));
+    try {
+      const { data, error } = await supabase.functions.invoke("assigned-quiz", {
+        body: { action: "save", attempt_id: attempt.id, question_index: questionIndex, selected_option: answers[questionIndex] ?? null, is_flagged: next },
+      });
+      if (error) throw new Error(error.message);
+      if (data?.error) throw new Error(data.error);
+    } catch (error) {
+      setFlagged(current => ({ ...current, [questionIndex]: !next }));
+      toast({ title: "Could not save question flag", description: error instanceof Error ? error.message : "Please try again.", variant: "destructive" });
     }
   };
 
@@ -272,9 +293,17 @@ const AssignedQuizTake = () => {
               </CardContent>
               <Progress value={room.questions.length ? ((questionIndex + 1) / room.questions.length) * 100 : 0} className="h-1 rounded-none" />
             </Card>
+            <Card className="rounded-2xl">
+              <CardContent className="space-y-3 p-4">
+                <div className="flex items-center justify-between"><p className="text-sm font-semibold">Question navigator</p><p className="text-xs text-muted-foreground">{Object.keys(answers).length} answered · {Object.values(flagged).filter(Boolean).length} flagged</p></div>
+                <div className="grid grid-cols-5 gap-2 sm:grid-cols-10">
+                  {room.questions.map((_, index) => <button key={index} type="button" disabled={positionSaving || saving} onClick={() => void goToQuestion(index)} className={"relative h-10 rounded-lg border text-sm font-semibold " + (questionIndex === index ? "border-primary bg-primary text-primary-foreground" : answers[index] ? "border-primary/40 bg-primary/10 text-primary" : "border-border bg-background text-muted-foreground")}>{index + 1}{flagged[index] && <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-amber-500" />}</button>)}
+                </div>
+              </CardContent>
+            </Card>
             {question && (
               <Card className="rounded-2xl">
-                <CardHeader><CardTitle className="text-base leading-relaxed">{questionIndex + 1}. {question.question_text}</CardTitle>{question.passage && <CardDescription className="whitespace-pre-wrap rounded-xl bg-muted/50 p-3 text-sm leading-relaxed">{question.passage}</CardDescription>}</CardHeader>
+                <CardHeader><div className="flex items-center justify-between gap-2"><CardDescription>{question.topic || room.subject}</CardDescription><Button type="button" size="sm" variant={flagged[questionIndex] ? "secondary" : "outline"} onClick={() => void toggleFlag()} disabled={saving || finalizing}><Flag className="mr-2 h-4 w-4" />{flagged[questionIndex] ? "Flagged" : "Flag question"}</Button></div><CardTitle className="text-base leading-relaxed">{questionIndex + 1}. {question.question_text}</CardTitle>{question.passage && <CardDescription className="whitespace-pre-wrap rounded-xl bg-muted/50 p-3 text-sm leading-relaxed">{question.passage}</CardDescription>}</CardHeader>
                 {question.diagram_url && (
                   <div className="px-6">
                     <figure className="overflow-hidden rounded-2xl border border-border/60 bg-card p-2 sm:p-3">
@@ -303,7 +332,7 @@ const AssignedQuizTake = () => {
               {questionIndex < room.questions.length - 1 ? (
                 <Button className="h-11" disabled={saving || positionSaving} onClick={() => void goToQuestion(questionIndex + 1)}>Next question</Button>
               ) : (
-                <Button className="h-11" disabled={saving || finalizing} onClick={() => void finalize()}>{finalizing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />} Submit exam</Button>
+                <Button className="h-11" disabled={saving || finalizing} onClick={() => { if (window.confirm("Submit your exam now? You cannot change your answers afterwards.")) void finalize(); }}>{finalizing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />} Submit exam</Button>
               )}
             </div>
             <p className="text-center text-xs text-muted-foreground">{Object.keys(answers).length} of {room.questions.length} questions answered</p>
