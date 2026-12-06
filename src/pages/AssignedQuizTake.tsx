@@ -302,8 +302,8 @@ const AssignedQuizTake = () => {
           <Alert><AlertDescription>This attempt is {attempt.status}. Your teacher can review your submission.</AlertDescription></Alert>
         ) : (
           <>
-            <Card className="rounded-2xl">
-              <CardContent className="flex items-center justify-between gap-3 p-4">
+            <Card className="assigned-exam-statusbar rounded-2xl">
+              <CardContent className="flex items-center justify-between gap-3 p-3">
                 <div><p className="text-xs text-muted-foreground">Time remaining</p><p className="flex items-center gap-2 text-xl font-bold tabular-nums"><Clock3 className="h-5 w-5 text-primary" /> {Math.floor(secondsLeft / 60)}:{String(secondsLeft % 60).padStart(2, "0")}</p></div>
                 <div className="text-right"><p className="text-xs text-muted-foreground">Question</p><p className="text-lg font-bold">{questionIndex + 1} / {room.questions.length}</p></div>
               </CardContent>
