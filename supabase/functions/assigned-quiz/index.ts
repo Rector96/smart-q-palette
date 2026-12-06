@@ -101,147 +101,88 @@ Deno.serve(async (req: Request) => {
 
 
 
-    if (action === "preview_sdashapi") {
-      const providerSubject = typeof body.provider_subject === "string" ? body.provider_subject.trim().toLowerCase() : "";
+    if (action === "preview_past_questions" || action === "preview_ai_questions") {
+      const subject = typeof body.subject === "string" ? body.subject.trim().slice(0, 100) : "";
       const examination = typeof body.examination === "string" ? body.examination.trim().toUpperCase() : "";
       const year = Number(body.exam_year);
       const count = Number(body.num_questions);
-      if (!/^[a-z][a-z0-9_-]{1,49}$/.test(providerSubject) ||
-          !["JAMB", "WAEC", "NECO"].includes(examination) ||
-          !Number.isInteger(year) || year < 1980 || year > new Date().getFullYear() ||
-          !Number.isInteger(count) || count < 1 || count > 100) {
-        return respond({ error: "Choose a valid examination, year, subject and question count." }, 400);
-      }
-      const providerEnvironment = (Deno.env.get("SDASHAPI_ENV") ?? "sandbox").trim().toLowerCase();
-      if (providerEnvironment !== "sandbox" && providerEnvironment !== "production") {
-        return respond({ error: "Invalid question-provider environment configuration." }, 500);
-      }
-      const accessToken = providerEnvironment === "production"
-        ? Deno.env.get("SDASHAPI_PRODUCTION_ACCESS_TOKEN")
-        : Deno.env.get("SDASHAPI_ACCESS_TOKEN");
-      if (!accessToken) {
-        return respond({
-          error: providerEnvironment === "production"
-            ? "The production SdashAPI token is not configured."
-            : "The sandbox SdashAPI token is not configured.",
-          code: "PROVIDER_TOKEN_MISSING",
-        }, 503);
-      }
-      const providerType = examination === "JAMB" ? "utme" : examination === "NECO" ? "neco" : "wassce";
-      const providerUrl = new URL("https://sdashapi.com/api/v2/q");
-      providerUrl.searchParams.set("subject", providerSubject);
-      providerUrl.searchParams.set("type", providerType);
-      providerUrl.searchParams.set("year", String(year));
-      providerUrl.searchParams.set("sort", "id");
-      providerUrl.searchParams.set("order", "asc");
-
-      // SdashAPI caps each response at 50 questions. Use its documented
-      // deterministic page/limit pagination for larger assignment previews.
-      const rows: unknown[] = [];
-      // Keep the page size identical across requests: the provider calculates
-      // OFFSET from (page - 1) * limit, so changing the final page size would
-      // overlap or skip records on page 2.
-      const pageLimit = Math.min(50, count);
-      const pages = Math.ceil(count / pageLimit);
-      for (let page = 1; page <= pages; page++) {
-        providerUrl.searchParams.set("limit", String(pageLimit));
-        providerUrl.searchParams.set("page", String(page));
-        let upstream: Response;
+      const topic = typeof body.topic === "string" ? body.topic.trim().slice(0, 300) : "";
+      const source = action === "preview_ai_questions" ? "ai" : "past";
+      if (!subject || !["JAMB", "WAEC", "NECO"].includes(examination) || !Number.isInteger(year) || year < 1980 || year > new Date().getFullYear() || !Number.isInteger(count) || count < 1 || count > 100 || (source === "ai" && !topic)) return respond({ error: "Choose a valid examination, year, subject and question count." }, 400);
+      type PreviewQuestion = { question_text: string; passage: string | null; option_a: string; option_b: string; option_c: string; option_d: string; option_e: string | null; diagram_url: string | null; topic: string | null; correct_answer: string; explanation: string; exam_hint: string; provider_id?: string };
+      const normalize = (items: unknown[]): PreviewQuestion[] => items.filter((v): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v)).map(q => ({
+        question_text: String(q.question_text ?? q.question ?? "").trim(), passage: typeof q.passage === "string" ? q.passage : null,
+        option_a: String(q.option_a ?? "").trim(), option_b: String(q.option_b ?? "").trim(), option_c: String(q.option_c ?? "").trim(), option_d: String(q.option_d ?? "").trim(),
+        option_e: typeof q.option_e === "string" && q.option_e.trim() ? q.option_e.trim() : null, diagram_url: typeof q.diagram_url === "string" ? q.diagram_url : null,
+        topic: typeof q.topic === "string" ? q.topic : null, correct_answer: String(q.correct_answer ?? q.answer ?? "").trim().toUpperCase(),
+        explanation: String(q.explanation ?? q.solution ?? "").trim(), exam_hint: String(q.exam_hint ?? "").trim(), provider_id: typeof q.provider_id === "string" ? q.provider_id : undefined,
+      })).filter(q => q.question_text && q.option_a && q.option_b && q.option_c && q.option_d && ["A","B","C","D","E"].includes(q.correct_answer) && (q.correct_answer !== "E" || !!q.option_e));
+      let questions: PreviewQuestion[] = [];
+      if (source === "ai") {
+        for (let remaining = count; remaining > 0;) {
+          const batchCount = Math.min(50, Math.max(5, remaining));
+          const response = await fetch(`${url}/functions/v1/live-quiz`, { method: "POST", headers: { Authorization: authorization, apikey: secretKey, "Content-Type": "application/json" }, body: JSON.stringify({ action: "generate", subject, topic, num_questions: batchCount, difficulty: "mixed", quiz_type: "examination", examination, exam_year: year }), signal: AbortSignal.timeout(65000) });
+          const payload = await response.json().catch(() => ({})) as Record<string, unknown>;
+          if (!response.ok || !Array.isArray(payload.questions)) return respond({ error: typeof payload.error === "string" ? payload.error : "AI could not prepare the complete question set. Try again.", code: "AI_GENERATION_FAILED" }, response.status || 503);
+          const batch = normalize(payload.questions);
+          if (batch.length !== batchCount) return respond({ error: "AI returned an incomplete set of valid questions. Try again.", code: "AI_INCOMPLETE" }, 422);
+          questions.push(...batch.slice(0, remaining)); remaining -= Math.min(batchCount, remaining);
+        }
+      } else {
+        let providerNote = "The past-question service is unavailable.";
         try {
-          upstream = await fetch(providerUrl, {
-            headers: { AccessToken: accessToken, Accept: "application/json" },
-            signal: AbortSignal.timeout(25000),
-          });
-        } catch {
-          return respond({ error: "SdashAPI could not be reached. Please try again.", code: "PROVIDER_UNAVAILABLE" }, 503);
-        }
-        const raw = await upstream.text();
-        let payload: unknown;
-        try { payload = JSON.parse(raw); } catch {
-          return respond({ error: "SdashAPI returned an invalid response.", code: "INVALID_PROVIDER_RESPONSE" }, 502);
-        }
-        if (!upstream.ok) {
-          const message = upstream.status === 401 ? "The SdashAPI token is invalid." :
-            upstream.status === 403 || upstream.status === 402 ? "This exam selection is not available on your SdashAPI plan or credits." :
-            upstream.status === 404 ? "No questions were found for this subject and year." :
-            upstream.status === 429 ? "SdashAPI request quota has been reached. Try again later." :
-            "SdashAPI could not provide questions right now.";
-          return respond({ error: message, code: "PROVIDER_REQUEST_FAILED" }, upstream.status === 429 ? 429 : upstream.status === 404 ? 404 : upstream.status === 403 || upstream.status === 402 ? 403 : 503);
-        }
-        const root = payload && typeof payload === "object" ? payload as Record<string, unknown> : {};
-        const pageRows = Array.isArray(payload) ? payload :
-          Array.isArray(root.data) ? root.data :
-          root.question && typeof root.question === "object" ? [root.question] :
-          root.data && typeof root.data === "object" ? [root.data] : [];
-        rows.push(...pageRows);
-        if (pageRows.length < pageLimit) break;
+          const env = (Deno.env.get("SDASHAPI_ENV") ?? "sandbox").trim().toLowerCase();
+          const key = env === "production" ? Deno.env.get("SDASHAPI_PRODUCTION_ACCESS_TOKEN") : Deno.env.get("SDASHAPI_ACCESS_TOKEN");
+          if (key && (env === "sandbox" || env === "production")) {
+            const catalogRes = await fetch("https://sdashapi.com/api/v1/subjects", { headers: { AccessToken: key, Accept: "application/json" }, signal: AbortSignal.timeout(15000) });
+            if (catalogRes.ok) {
+              const catalog = await catalogRes.json() as Record<string, unknown>;
+              const rows = Array.isArray(catalog.data) ? catalog.data as Record<string, unknown>[] : [];
+              const norm = (v: string) => v.toLowerCase().replace(/[^a-z0-9]/g, "");
+              const found = rows.find(row => typeof row.name === "string" && norm(row.name) === norm(subject));
+              const slug = typeof found?.slug === "string" ? found.slug : "";
+              if (slug) {
+                const endpoint = new URL("https://sdashapi.com/api/v2/q");
+                endpoint.searchParams.set("subject", slug); endpoint.searchParams.set("type", examination === "JAMB" ? "utme" : examination === "NECO" ? "neco" : "wassce");
+                endpoint.searchParams.set("year", String(year)); endpoint.searchParams.set("sort", "id"); endpoint.searchParams.set("order", "asc");
+                const rawRows: unknown[] = []; const limit = Math.min(50, count);
+                for (let page = 1; page <= Math.ceil(count / limit); page++) {
+                  endpoint.searchParams.set("limit", String(limit)); endpoint.searchParams.set("page", String(page));
+                  const response = await fetch(endpoint, { headers: { AccessToken: key, Accept: "application/json" }, signal: AbortSignal.timeout(25000) });
+                  const raw = await response.text(); let payload: unknown;
+                  try { payload = JSON.parse(raw); } catch { throw new Error("The past-question source returned an invalid response."); }
+                  if (!response.ok) throw new Error(`Past-question request failed (HTTP ${response.status}).`);
+                  const root = payload && typeof payload === "object" ? payload as Record<string, unknown> : {};
+                  const pageRows = Array.isArray(payload) ? payload : Array.isArray(root.data) ? root.data : root.data && typeof root.data === "object" ? [root.data] : [];
+                  rawRows.push(...pageRows); if (pageRows.length < limit) break;
+                }
+                const seen = new Set<string>();
+                questions = rawRows.filter((v): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v)).map(q => {
+                  const opts = q.options ?? q.option; const o = opts && typeof opts === "object" ? opts as Record<string, unknown> : {};
+                  const opt = (l: string) => String(o[l] ?? o[l.toLowerCase()] ?? "").trim();
+                  return { question_text: String(q.question ?? "").trim(), passage: typeof q.passage === "string" ? q.passage : null, option_a: opt("A"), option_b: opt("B"), option_c: opt("C"), option_d: opt("D"), option_e: opt("E") || null, diagram_url: typeof q.image === "string" ? q.image : null, topic: typeof q.topic === "string" ? q.topic : null, correct_answer: String(q.answer ?? "").trim().toUpperCase(), explanation: String(q.solution ?? "").trim(), exam_hint: "", provider_id: String(q.id ?? "") };
+                }).filter(q => { const id = q.provider_id ?? ""; if (!/^\\d+$/.test(id) || seen.has(id) || !q.question_text || !q.option_a || !q.option_b || !q.option_c || !q.option_d || !["A","B","C","D","E"].includes(q.correct_answer) || (q.correct_answer === "E" && !q.option_e)) return false; seen.add(id); return true; });
+                if (questions.length < count) providerNote = `Only ${questions.length} matching valid past questions were found.`;
+              } else providerNote = "The selected subject is not listed in the active catalogue.";
+            } else providerNote = "The past-question catalogue could not be reached.";
+          } else providerNote = "The past-question service is not configured.";
+        } catch (err) { providerNote = err instanceof Error ? err.message : "The past-question service is unavailable."; questions = []; }
+        if (questions.length < count) {
+          const { data: localRows, error: localError } = await admin.from("questions").select("id,subject,topic,year,question_text,option_a,option_b,option_c,option_d,option_e,diagram_file,correct_answer,explanation,exam_hint,passage").ilike("subject", subject).eq("examination", examination).eq("year", year).eq("is_published", true).limit(1000);
+          if (localError) { console.error("Assigned quiz local question fallback failed:", localError); return respond({ error: "The local past-question bank could not be checked. Try again.", code: "LOCAL_BANK_ERROR" }, 500); }
+          const local = normalize((localRows ?? []).map((row: Record<string, unknown>) => {
+            let diagram_url: string | null = null;
+            if (typeof row.diagram_file === "string" && row.diagram_file.trim()) { const file = row.diagram_file.trim(); diagram_url = /^https?:\\/\\//i.test(file) ? file : admin.storage.from("question-diagrams").getPublicUrl(`question-bank/${file.split(/[\\\\/]/).pop()!.toLowerCase()}`).data.publicUrl; }
+            return { ...row, diagram_url, provider_id: String(row.id ?? "") };
+          }));
+          if (local.length < count) return respond({ error: `Not enough matching published past questions are available. ${providerNote} The local bank has ${local.length} valid questions; ${count} are required. Choose AI-generated questions instead.`, code: "PAST_QUESTIONS_UNAVAILABLE" }, 422);
+          questions = local.slice(0, count);
+        } else questions = questions.slice(0, count);
       }
-      const seen = new Set<string>();
-      const questions = rows.filter((item): item is Record<string, unknown> =>
-        !!item && typeof item === "object" && !Array.isArray(item)
-      ).map((item) => {
-        const opts = item.options ?? item.option;
-        const sourceOptions = opts && typeof opts === "object" ? opts as Record<string, unknown> : {};
-        const options: Record<string, string> = {};
-        for (const letter of ["A", "B", "C", "D", "E"]) {
-          const value = sourceOptions[letter] ?? sourceOptions[letter.toLowerCase()];
-          if (typeof value === "string" && value.trim()) options[letter] = value.trim();
-        }
-        const answer = String(item.answer ?? "").trim().toUpperCase();
-        return {
-          question_text: typeof item.question === "string" ? item.question.trim() : "",
-          passage: typeof item.passage === "string" ? item.passage : null,
-          option_a: options.A ?? "", option_b: options.B ?? "",
-          option_c: options.C ?? "", option_d: options.D ?? "",
-          option_e: options.E ?? null,
-          diagram_url: typeof item.image === "string" ? item.image : null,
-          topic: typeof item.topic === "string" ? item.topic : null,
-          correct_answer: answer,
-          explanation: typeof item.solution === "string" ? item.solution : "",
-          exam_hint: "",
-          provider_id: String(item.id ?? ""),
-        };
-      }).filter((q) => {
-        const id = q.provider_id;
-        if (!/^[0-9]+$/.test(id) || seen.has(id) || !q.question_text ||
-            !q.option_a || !q.option_b || !q.option_c || !q.option_d ||
-            !["A", "B", "C", "D", "E"].includes(q.correct_answer) ||
-            (q.correct_answer === "E" && !q.option_e)) return false;
-        seen.add(id);
-        return true;
-      });
-      if (questions.length !== count) {
-        return respond({
-          error: `SdashAPI returned ${questions.length} valid questions, but ${count} were requested. Choose a different year or reduce the count.`,
-          code: "INSUFFICIENT_QUESTIONS",
-        }, 422);
-      }
-      const previewToken = await sealPreview(secretKey, {
-        userId: user.id,
-        providerSubject,
-        examination,
-        examYear: year,
-        questionCount: count,
-        expiresAt: Date.now() + 15 * 60 * 1000,
-        questions,
-      });
-      return respond({
-        preview_token: previewToken,
-        questions: questions.map(q => ({
-          question_text: q.question_text,
-          passage: q.passage,
-          option_a: q.option_a,
-          option_b: q.option_b,
-          option_c: q.option_c,
-          option_d: q.option_d,
-          option_e: q.option_e,
-          diagram_url: q.diagram_url,
-          topic: q.topic,
-          provider_id: q.provider_id,
-        })),
-      });
+      if (questions.length !== count) return respond({ error: "The complete question set could not be prepared. Try again.", code: "INCOMPLETE_PREVIEW" }, 422);
+      const preview_token = await sealPreview(secretKey, { userId: user.id, source, subject, examination, examYear: year, questionCount: count, expiresAt: Date.now() + 15 * 60 * 1000, questions });
+      return respond({ preview_token, source, questions: questions.map(q => ({ question_text: q.question_text, passage: q.passage, option_a: q.option_a, option_b: q.option_b, option_c: q.option_c, option_d: q.option_d, option_e: q.option_e, diagram_url: q.diagram_url, topic: q.topic, provider_id: q.provider_id, correct_answer: q.correct_answer, explanation: q.explanation, exam_hint: q.exam_hint })) });
     }
-
     if (action === "class_create") {
       const name = typeof body.name === "string" ? body.name.trim().slice(0, 100) : "";
       const description = typeof body.description === "string" ? body.description.trim().slice(0, 500) : null;
@@ -438,47 +379,21 @@ Deno.serve(async (req: Request) => {
         return respond({ error: "Choose a valid examination board and year." }, 400);
       }
 
-      const questionSource = body.question_source === "ai" || body.question_source === "sdashapi"
-        ? body.question_source : "";
+      const questionSource = body.question_source === "ai" || body.question_source === "past" ? body.question_source : "";
       const suppliedQuestions = Array.isArray(body.questions) ? body.questions : [];
-      if (!questionSource) return respond({ error: "Choose AI-generated questions or SdashAPI past questions." }, 400);
-      if (suppliedQuestions.length !== questionCount) {
-        return respond({ error: "The previewed question count does not match the assignment count. Preview the questions again." }, 422);
-      }
-      let trustedQuestions = suppliedQuestions;
-      if (questionSource === "sdashapi") {
-        const previewToken = typeof body.preview_token === "string" ? body.preview_token : "";
-        if (!previewToken) return respond({ error: "The secure SdashAPI preview expired. Fetch the questions again." }, 400);
-        try {
-          const decoded = await openPreview(secretKey, previewToken) as {
-            userId?: string; providerSubject?: string; examination?: string;
-            examYear?: number; questionCount?: number; expiresAt?: number; questions?: unknown[];
-          };
-          const requestedProviderSubject = typeof body.provider_subject === "string"
-            ? body.provider_subject.trim().toLowerCase() : "";
-          if (decoded.userId !== user.id || decoded.providerSubject !== requestedProviderSubject ||
-              decoded.examination !== examination || decoded.examYear !== examYear ||
-              decoded.questionCount !== questionCount || !Number.isFinite(decoded.expiresAt) ||
-              Number(decoded.expiresAt) <= Date.now() || !Array.isArray(decoded.questions)) {
-            return respond({ error: "The secure SdashAPI preview expired or belongs to another account. Fetch the questions again." }, 403);
-          }
-          trustedQuestions = decoded.questions;
-        } catch {
-          return respond({ error: "The secure SdashAPI preview is invalid or expired. Fetch the questions again." }, 400);
-        }
-        if (trustedQuestions.length !== questionCount) {
-          return respond({ error: "The secure SdashAPI preview does not match the requested question count." }, 422);
-        }
-        const samePreview = trustedQuestions.every((item, index) => {
-          const q = item as Record<string, unknown>;
-          const preview = suppliedQuestions[index] as Record<string, unknown>;
-          return preview && q.question_text === preview.question_text &&
-            q.option_a === preview.option_a && q.option_b === preview.option_b &&
-            q.option_c === preview.option_c && q.option_d === preview.option_d &&
-            (q.option_e ?? null) === (preview.option_e ?? null);
-        });
-        if (!samePreview) return respond({ error: "The reviewed SdashAPI questions do not match the secure answer key. Fetch the questions again." }, 409);
-      }
+      const previewToken = typeof body.preview_token === "string" ? body.preview_token : "";
+      if (!questionSource) return respond({ error: "Choose past questions or AI-generated questions." }, 400);
+      if (!previewToken) return respond({ error: "The secure question preview expired. Prepare the questions again." }, 400);
+      if (suppliedQuestions.length !== questionCount) return respond({ error: "The previewed question count does not match the assignment count. Preview the questions again." }, 422);
+      let trustedQuestions: unknown[] = [];
+      try {
+        const decoded = await openPreview(secretKey, previewToken) as { userId?: string; source?: string; subject?: string; examination?: string; examYear?: number; questionCount?: number; expiresAt?: number; questions?: unknown[] };
+        if (decoded.userId !== user.id || decoded.source !== questionSource || decoded.subject !== subject || decoded.examination !== examination || decoded.examYear !== examYear || decoded.questionCount !== questionCount || !Number.isFinite(decoded.expiresAt) || Number(decoded.expiresAt) <= Date.now() || !Array.isArray(decoded.questions)) return respond({ error: "The secure question preview expired or belongs to another account. Prepare the questions again." }, 403);
+        trustedQuestions = decoded.questions;
+      } catch { return respond({ error: "The secure question preview is invalid or expired. Prepare the questions again." }, 400); }
+      if (trustedQuestions.length !== questionCount) return respond({ error: "The secure question preview does not match the requested count." }, 422);
+      const samePreview = trustedQuestions.every((item, index) => { const q = item as Record<string, unknown>; const p = suppliedQuestions[index] as Record<string, unknown>; return p && q.question_text === p.question_text && q.option_a === p.option_a && q.option_b === p.option_b && q.option_c === p.option_c && q.option_d === p.option_d && (q.option_e ?? null) === (p.option_e ?? null) && (q.passage ?? null) === (p.passage ?? null) && (q.diagram_url ?? null) === (p.diagram_url ?? null) && (q.topic ?? null) === (p.topic ?? null); });
+      if (!samePreview) return respond({ error: "The reviewed questions do not match the secure answer key. Prepare them again." }, 409);
       const selected = trustedQuestions.map((item) => {
         const q = item && typeof item === "object" ? item as Record<string, unknown> : {};
         return {
