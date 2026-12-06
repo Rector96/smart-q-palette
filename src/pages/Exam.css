@@ -316,3 +316,135 @@
     overflow-y: auto;
   }
 }
+
+
+/* Assigned exam: match the compact ROCKCBT desktop exam viewport. */
+@media (min-width: 1024px) {
+  body:has(.assigned-exam-workspace) {
+    overflow: hidden;
+  }
+
+  .assigned-take-main:has(.assigned-exam-workspace) {
+    display: flex;
+    flex-direction: column;
+    height: calc(100dvh - 3.5rem);
+    min-height: 0;
+    max-height: calc(100dvh - 3.5rem);
+    gap: 0.55rem;
+    overflow: hidden;
+    padding: 0.55rem 1.25rem 4.5rem;
+  }
+
+  .assigned-take-main:has(.assigned-exam-workspace) > button,
+  .assigned-take-main:has(.assigned-exam-workspace) > div:not(.assigned-exam-workspace):not(.assigned-exam-bottom-controls),
+  .assigned-take-main:has(.assigned-exam-workspace) > p {
+    display: none;
+  }
+
+  .assigned-exam-statusbar {
+    flex: 0 0 auto;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .assigned-exam-statusbar > div {
+    padding: 0.25rem 0.1rem;
+  }
+
+  .assigned-exam-statusbar p {
+    line-height: 1.25;
+  }
+
+  .assigned-exam-workspace {
+    flex: 1 1 auto;
+    min-height: 0;
+    grid-template-columns: minmax(0, 1fr) minmax(220px, 280px);
+    gap: 1rem;
+    overflow: hidden;
+  }
+
+  .assigned-exam-workspace > .exam-question-card {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    max-height: 100%;
+    padding: 0;
+    overflow: hidden;
+    border-radius: 0.9rem;
+  }
+
+  .assigned-exam-workspace > .exam-question-card > [data-slot="card-header"] {
+    flex: 0 0 auto;
+    gap: 0.55rem;
+    padding: 1rem 1.1rem 0.65rem;
+  }
+
+  .assigned-exam-workspace > .exam-question-card > [data-slot="card-content"] {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 0.65rem 1.1rem 1rem;
+    scrollbar-width: thin;
+  }
+
+  .assigned-exam-workspace > .exam-question-card > .px-6 {
+    flex: 0 0 auto;
+  }
+
+  .assigned-exam-workspace .exam-comprehension-panel {
+    max-height: min(28vh, 230px);
+    overflow-y: auto;
+    padding: 0.7rem;
+  }
+
+  .assigned-exam-workspace .exam-answer-option {
+    min-height: 2.9rem;
+    padding: 0.65rem 0.8rem;
+  }
+
+  .assigned-exam-workspace > .assigned-question-navigator {
+    position: static;
+    align-self: start;
+    max-height: 100%;
+    overflow-y: auto;
+    border-radius: 0.9rem;
+    padding: 0;
+  }
+
+  .assigned-question-navigator > div {
+    padding: 0.85rem;
+  }
+
+  .assigned-question-navigator .grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.45rem;
+  }
+
+  .assigned-question-navigator button {
+    min-height: 2.55rem;
+  }
+
+  .assigned-exam-bottom-controls {
+    position: fixed;
+    z-index: 40;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    display: flex;
+    min-height: 3.5rem;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    border-top: 1px solid #e2e8f0;
+    background: rgb(255 255 255 / 97%);
+    padding: 0.45rem max(1rem, calc((100vw - 1440px) / 2));
+    box-shadow: 0 -5px 18px rgb(15 23 42 / 6%);
+    backdrop-filter: blur(12px);
+  }
+
+  .assigned-exam-bottom-controls button {
+    min-height: 2.45rem;
+  }
+}
