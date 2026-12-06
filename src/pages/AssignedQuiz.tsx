@@ -14,8 +14,7 @@ import { ArrowLeft, BookOpenCheck, CalendarClock, Check, ClipboardList, Copy, Lo
 import { useToast } from "@/hooks/use-toast";
 
 type ExamBoard = "JAMB" | "WAEC" | "NECO";
-type ProviderCatalogItem = { examination: ExamBoard; year: number; subject: string; name?: string };
-type QuestionSource = "ai" | "sdashapi";
+type QuestionSource = "ai" | "past";
 type AssignmentQuestion = { question_text: string; passage?: string | null; option_a: string; option_b: string; option_c: string; option_d: string; option_e?: string | null; diagram_url?: string | null; topic?: string | null; correct_answer: string; explanation?: string | null; exam_hint?: string | null; provider_id?: string };
 type QuizClass = { id: string; name: string; description?: string | null; invite_code: string; joined_at?: string };
 type TeacherAttempt = { user_id: string; display_name: string; status: string; score: number | null; total_questions: number; submitted_at: string | null };
@@ -31,13 +30,10 @@ const AssignedQuiz = () => {
   const { toast } = useToast();
   const [title, setTitle] = useState("");
   const [subject, setSubject] = useState("");
-  const [providerCatalog, setProviderCatalog] = useState<ProviderCatalogItem[]>([]);
-  const [providerCatalogLoading, setProviderCatalogLoading] = useState(true);
-  const [providerCatalogError, setProviderCatalogError] = useState("");
   const [board, setBoard] = useState<ExamBoard>("JAMB");
   const [year, setYear] = useState(String(new Date().getFullYear()));
   const [questionCount, setQuestionCount] = useState("20");
-  const [questionSource, setQuestionSource] = useState<QuestionSource>("sdashapi");
+  const [questionSource, setQuestionSource] = useState<QuestionSource>("past");
   const [topic, setTopic] = useState("");
   const [previewQuestions, setPreviewQuestions] = useState<AssignmentQuestion[]>([]);
   const [previewToken, setPreviewToken] = useState("");
@@ -80,28 +76,6 @@ const AssignedQuiz = () => {
   }, []);
 
   useEffect(() => {
-    let active = true;
-    const loadProviderCatalog = async () => {
-      setProviderCatalogLoading(true);
-      const { data, error } = await supabase.functions.invoke("sdashapi-catalog", { body: {} });
-      if (!active) return;
-      if (!error && data?.active === true && Array.isArray(data.catalog)) {
-        const catalog = data.catalog as ProviderCatalogItem[];
-        setProviderCatalog(catalog);
-        const latestJambYear = [...new Set(catalog.filter(item => item.examination === "JAMB").map(item => item.year))].sort((a, b) => b - a)[0];
-        if (latestJambYear) setYear(String(latestJambYear));
-        setProviderCatalogError("");
-      } else {
-        setProviderCatalog([]);
-        setProviderCatalogError(data?.message || error?.message || "SdashAPI catalogue is not active. Configure the server token to enable past-question assignments.");
-      }
-      setProviderCatalogLoading(false);
-    };
-    void loadProviderCatalog();
-    return () => { active = false; };
-  }, []);
-
-  useEffect(() => {
     loadClasses().catch(error => toast({
       title: "Could not load classes",
       description: error instanceof Error ? error.message : "Please try again.",
@@ -117,17 +91,7 @@ const AssignedQuiz = () => {
     }));
   }, [loadTeacherAssignments, toast]);
 
-  const years = useMemo(() => {
-    if (questionSource === "sdashapi" && providerCatalog.length) {
-      return [...new Set(providerCatalog.filter(item => item.examination === board).map(item => String(item.year)))].sort((a, b) => Number(b) - Number(a));
-    }
-    return Array.from({ length: new Date().getFullYear() - 1999 + 1 }, (_, i) => String(new Date().getFullYear() - i));
-  }, [board, providerCatalog, questionSource]);
-  const availableProviderSubjects = useMemo(
-    () => providerCatalog.filter(item => item.examination === board && String(item.year) === year),
-    [providerCatalog, board, year],
-  );
-  const providerSubjectSlug = availableProviderSubjects.find(item => item.name?.toLowerCase() === subject.toLowerCase() || item.subject.toLowerCase() === subject.toLowerCase())?.subject;
+  const years = useMemo(() => Array.from({ length: new Date().getFullYear() - 1999 + 1 }, (_, i) => String(new Date().getFullYear() - i)), []);
 
 
   const createClass = async () => {
@@ -189,58 +153,21 @@ const AssignedQuiz = () => {
 
   const previewAssignmentQuestions = async () => {
     const count = Number(questionCount);
-    if (!subject || !Number.isInteger(count) || count < 1 || count > 100) {
-      toast({ title: "Choose a subject and a valid question count (1–100).", variant: "destructive" });
-      return;
-    }
-    if (questionSource === "ai" && !topic.trim()) {
-      toast({ title: "Enter a topic for AI-generated questions.", variant: "destructive" });
-      return;
-    }
-    setPreviewing(true);
-    setPreviewQuestions([]);
-    setPreviewToken("");
+    if (!subject || !Number.isInteger(count) || count < 1 || count > 100) { toast({ title: "Choose a subject and a valid question count (1–100).", variant: "destructive" }); return; }
+    if (questionSource === "ai" && !topic.trim()) { toast({ title: "Enter a topic for AI-generated questions.", variant: "destructive" }); return; }
+    setPreviewing(true); setPreviewQuestions([]); setPreviewToken("");
     try {
-      let questions: AssignmentQuestion[] = [];
-      if (questionSource === "ai") {
-        for (let remaining = count; remaining > 0;) {
-          // The shared AI generator requires batches of 5–50. Request at least 5
-          // for a final short batch, then keep only the number the teacher requested.
-          const batchCount = Math.min(50, Math.max(5, remaining));
-          const { data, error } = await supabase.functions.invoke("live-quiz", {
-            body: { action: "generate", subject, topic: topic.trim(), num_questions: batchCount, difficulty: "mixed", quiz_type: "examination", examination: board, exam_year: Number(year) },
-          });
-          if (error) throw new Error(await getFunctionErrorMessage(error, "AI question generation failed."));
-          if (data?.error) throw new Error(data.error);
-          if (!Array.isArray(data?.questions) || data.questions.length !== batchCount) throw new Error("AI did not return the complete question batch.");
-          questions = questions.concat((data.questions as AssignmentQuestion[]).slice(0, remaining));
-          remaining -= Math.min(batchCount, remaining);
-        }
-      } else {
-        const providerSubject = providerSubjectSlug;
-        if (!providerSubject) throw new Error("This subject is not listed in the active SdashAPI catalogue for the selected examination and year.");
-        const { data, error } = await supabase.functions.invoke("assigned-quiz", {
-          body: { action: "preview_sdashapi", provider_subject: providerSubject, examination: board, exam_year: Number(year), num_questions: count },
-        });
-        if (error) {
-          let message = error.message;
-          try { const payload = await error.context?.json(); if (typeof payload?.error === "string") message = payload.error; } catch { /* use SDK message */ }
-          throw new Error(message);
-        }
-        if (data?.error) throw new Error(data.error);
-        if (!Array.isArray(data?.questions)) throw new Error("SdashAPI did not return a valid preview.");
-        questions = data.questions as AssignmentQuestion[];
-        if (typeof data.preview_token !== "string" || !data.preview_token) throw new Error("SdashAPI did not return a secure preview token. Fetch the questions again.");
-        setPreviewToken(data.preview_token);
-      }
-      setPreviewQuestions(questions);
-      toast({ title: "Questions ready to review", description: questions.length + " questions loaded." });
-    } catch (error) {
-      setPreviewQuestions([]);
-      toast({ title: "Could not prepare questions", description: error instanceof Error ? error.message : "Please try again.", variant: "destructive" });
-    } finally {
-      setPreviewing(false);
-    }
+      const { data, error } = await supabase.functions.invoke("assigned-quiz", { body: questionSource === "ai"
+        ? { action: "preview_ai_questions", subject, topic: topic.trim(), examination: board, exam_year: Number(year), num_questions: count }
+        : { action: "preview_past_questions", subject, examination: board, exam_year: Number(year), num_questions: count } });
+      if (error) { let message = error.message; try { const payload = await error.context?.json(); if (typeof payload?.error === "string") message = payload.error; } catch { /* use SDK message */ } throw new Error(message); }
+      if (data?.error) throw new Error(data.error);
+      if (!Array.isArray(data?.questions) || data.questions.length !== count) throw new Error("The server did not prepare the complete question set.");
+      if (typeof data.preview_token !== "string" || !data.preview_token) throw new Error("A secure preview could not be created. Prepare the questions again.");
+      setPreviewQuestions(data.questions as AssignmentQuestion[]); setPreviewToken(data.preview_token);
+      toast({ title: "Questions ready to review", description: data.questions.length + " questions loaded." });
+    } catch (error) { setPreviewQuestions([]); setPreviewToken(""); toast({ title: "Could not prepare questions", description: error instanceof Error ? error.message : "Please try again.", variant: "destructive" }); }
+    finally { setPreviewing(false); }
   };
 
   const createAssignment = async () => {
@@ -252,7 +179,7 @@ const AssignedQuiz = () => {
       toast({ title: "Add an assignment title and choose a subject.", variant: "destructive" });
       return;
     }
-    if (previewQuestions.length !== count || (questionSource === "sdashapi" && !previewToken)) {
+    if (previewQuestions.length !== count || !previewToken) {
       toast({ title: "Preview the complete question set before creating the assignment.", variant: "destructive" });
       return;
     }
@@ -281,11 +208,8 @@ const AssignedQuiz = () => {
           examination: board,
           exam_year: Number(year),
           question_source: questionSource,
-          provider_subject: questionSource === "sdashapi"
-            ? providerSubjectSlug
-            : undefined,
           questions: previewQuestions,
-          preview_token: questionSource === "sdashapi" ? previewToken : undefined,
+          preview_token: previewToken,
         },
       });
       if (error) {
@@ -304,13 +228,13 @@ const AssignedQuiz = () => {
       toast({ title: "Assignment created", description: "Share the code with your students." });
     } catch (error) {
       const message = error instanceof Error ? error.message : "Please try again.";
-      if (questionSource === "sdashapi" && /preview.*expired|expired.*preview/i.test(message)) {
+      if (/preview.*expired|expired.*preview/i.test(message)) {
         setPreviewQuestions([]);
         setPreviewToken("");
         setStep(3);
         toast({
           title: "Question preview expired",
-          description: "Fetch and review the past questions again. Secure previews expire after 15 minutes.",
+          description: "Prepare and review the questions again. Secure previews expire after 15 minutes.",
           variant: "destructive",
         });
       } else {
@@ -341,7 +265,7 @@ const AssignedQuiz = () => {
   const canContinue = () => {
     if (step === 1) return selectedClass === "open" || ownedClasses.some(item => item.id === selectedClass);
     if (step === 2) return Boolean(title.trim() && subject && board && year);
-    if (step === 3) return previewQuestions.length === Number(questionCount) && (questionSource !== "sdashapi" || Boolean(previewToken));
+    if (step === 3) return previewQuestions.length === Number(questionCount) && Boolean(previewToken);
     if (step === 4) {
       const duration = Number(durationMinutes);
       const limit = Number(capacity);
@@ -471,10 +395,6 @@ const AssignedQuiz = () => {
                           if (["JAMB", "WAEC", "NECO"].includes(v)) {
                             const nextBoard = v as ExamBoard;
                             setBoard(nextBoard);
-                            if (questionSource === "sdashapi") {
-                              const latestYear = [...new Set(providerCatalog.filter(item => item.examination === nextBoard).map(item => item.year))].sort((a, b) => b - a)[0];
-                              if (latestYear) setYear(String(latestYear));
-                            }
                             setSubject("");
                             setPreviewQuestions([]);
                             setPreviewToken("");
@@ -496,7 +416,7 @@ const AssignedQuiz = () => {
                       <Label>Subject</Label>
                       <Select value={subject} onValueChange={v => { setSubject(v); setPreviewQuestions([]); setPreviewToken(""); }}>
                         <SelectTrigger className="h-11"><SelectValue placeholder="Choose a subject" /></SelectTrigger>
-                        <SelectContent>{(questionSource === "sdashapi" && availableProviderSubjects.length > 0 ? [...new Map(availableProviderSubjects.map(item => [item.subject, { id: item.subject, name: item.name || item.subject }])).values()] : SUBJECTS).map(item => <SelectItem key={item.id} value={item.name}>{item.name}</SelectItem>)}</SelectContent>
+                        <SelectContent>{SUBJECTS.map(item => <SelectItem key={item.id} value={item.name}>{item.name}</SelectItem>)}</SelectContent>
                       </Select>
                     </div>
                   </div>
@@ -506,11 +426,11 @@ const AssignedQuiz = () => {
                   <div className="space-y-5">
                     <div>
                       <h2 className="text-base font-semibold">Choose the questions</h2>
-                      <p className="mt-1 text-sm text-muted-foreground">Use past questions from the active SdashAPI catalogue or create original questions with AI. You will review the full set before continuing.</p>
+                      <p className="mt-1 text-sm text-muted-foreground">Use available past questions first, or create original questions with AI. You will review the full set before continuing.</p>
                     </div>
                     <div className="grid gap-2 sm:grid-cols-2">
-                      <Button type="button" variant={questionSource === "sdashapi" ? "default" : "outline"} className="h-auto min-h-14 justify-start whitespace-normal py-3 text-left" onClick={() => { setQuestionSource("sdashapi"); setPreviewQuestions([]); setPreviewToken(""); }}>
-                        <BookOpenCheck className="mr-2 h-4 w-4 shrink-0" /> SdashAPI past questions
+                      <Button type="button" variant={questionSource === "past" ? "default" : "outline"} className="h-auto min-h-14 justify-start whitespace-normal py-3 text-left" onClick={() => { setQuestionSource("past"); setPreviewQuestions([]); setPreviewToken(""); }}>
+                        <BookOpenCheck className="mr-2 h-4 w-4 shrink-0" /> Past questions
                       </Button>
                       <Button type="button" variant={questionSource === "ai" ? "default" : "outline"} className="h-auto min-h-14 justify-start whitespace-normal py-3 text-left" onClick={() => { setQuestionSource("ai"); setPreviewQuestions([]); setPreviewToken(""); }}>
                         <ClipboardList className="mr-2 h-4 w-4 shrink-0" /> Generate with AI
@@ -523,13 +443,13 @@ const AssignedQuiz = () => {
                         <p className="text-xs text-muted-foreground">AI creates original questions for the selected subject and examination.</p>
                       </div>
                     ) : (
-                      <Alert><AlertDescription>{providerCatalogLoading ? "Loading the SdashAPI examination catalogue..." : providerCatalog.length ? "Past-question choices are taken from the active SdashAPI catalogue. Availability is confirmed when you fetch the questions." : providerCatalogError || "The past-question catalogue is currently unavailable. You can choose AI-generated questions instead."}</AlertDescription></Alert>
+                      <Alert><AlertDescription>"We’ll check available past-question sources automatically. If there are not enough matching questions, you can use AI-generated questions instead."</AlertDescription></Alert>
                     )}
                     <div className="space-y-2">
                       <Label htmlFor="assignment-count">Number of questions (1–100)</Label>
                       <Input id="assignment-count" type="number" min="1" max="100" value={questionCount} onChange={e => { setQuestionCount(e.target.value); setPreviewQuestions([]); setPreviewToken(""); }} className="h-11" />
                     </div>
-                    <Button type="button" variant="outline" className="h-11 w-full" onClick={previewAssignmentQuestions} disabled={previewing || !subject || (questionSource === "ai" && !topic.trim()) || (questionSource === "sdashapi" && (providerCatalogLoading || !providerSubjectSlug))}>
+                    <Button type="button" variant="outline" className="h-11 w-full" onClick={previewAssignmentQuestions} disabled={previewing || !subject || (questionSource === "ai" && !topic.trim())}>
                       {previewing ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Preparing questions...</> : "Fetch and preview questions"}
                     </Button>
                     {previewQuestions.length > 0 && (
@@ -597,7 +517,7 @@ const AssignedQuiz = () => {
                       <div className="flex justify-between gap-4 p-3 text-sm"><span className="text-muted-foreground">Title</span><span className="text-right font-medium">{title}</span></div>
                       <div className="flex justify-between gap-4 p-3 text-sm"><span className="text-muted-foreground">Examination</span><span className="font-medium">{board} · {year}</span></div>
                       <div className="flex justify-between gap-4 p-3 text-sm"><span className="text-muted-foreground">Subject</span><span className="font-medium">{subject}</span></div>
-                      <div className="flex justify-between gap-4 p-3 text-sm"><span className="text-muted-foreground">Question source</span><span className="font-medium">{questionSource === "sdashapi" ? "SdashAPI past questions" : "AI-generated"}</span></div>
+                      <div className="flex justify-between gap-4 p-3 text-sm"><span className="text-muted-foreground">Question source</span><span className="font-medium">{questionSource === "past" ? "Past questions" : "AI-generated"}</span></div>
                       {questionSource === "ai" && <div className="flex justify-between gap-4 p-3 text-sm"><span className="text-muted-foreground">Topic</span><span className="text-right font-medium">{topic}</span></div>}
                       <div className="flex justify-between gap-4 p-3 text-sm"><span className="text-muted-foreground">Questions</span><span className="font-medium">{previewQuestions.length}</span></div>
                       <div className="flex justify-between gap-4 p-3 text-sm"><span className="text-muted-foreground">Time per student</span><span className="font-medium">{durationMinutes} minutes</span></div>
