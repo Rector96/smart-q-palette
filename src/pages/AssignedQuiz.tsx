@@ -469,7 +469,7 @@ const AssignedQuiz = () => {
                         <p className="text-xs text-muted-foreground">AI creates original questions for the selected subject and examination.</p>
                       </div>
                     ) : (
-                      <Alert><AlertDescription>"We’ll check available past-question sources automatically. If there are not enough matching questions, you can use AI-generated questions instead."</AlertDescription></Alert>
+                      <Alert><AlertDescription>We’ll check available past-question sources automatically. If there are not enough matching questions, you can use AI-generated questions instead.</AlertDescription></Alert>
                     )}
                     <div className="space-y-2">
                       <Label htmlFor="assignment-count">Number of questions (1–100)</Label>
