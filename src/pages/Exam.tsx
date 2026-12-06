@@ -22,6 +22,7 @@ import Logo from "@/components/Logo";
 import ExamSubmitOverlay from "@/components/ExamSubmitOverlay";
 import { useOnlinePresence } from "@/hooks/useOnlinePresence";
 import "./Exam.css";
+import CBTExamWorkspace from "@/components/CBTExamWorkspace";
 
 const normalizeSubjectKey = (value?: string | null) =>
   (value || "").trim().toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -1140,7 +1141,7 @@ if (usingSdashApi) {
       </AnimatePresence>
 
       {/* Main Content */}
-      <div className="exam-workspace flex-1">
+      <CBTExamWorkspace>
         <main className="exam-question-main w-full px-3 py-4 sm:px-4 sm:py-6">
           {currentQuestion && (
             <AnimatePresence mode="wait">
@@ -1269,7 +1270,7 @@ if (usingSdashApi) {
             </div>
           </Card>
         </aside>
-      </div>
+      </CBTExamWorkspace>
 
       <div className="exam-desktop-controls">
         <div className="exam-desktop-controls-inner">

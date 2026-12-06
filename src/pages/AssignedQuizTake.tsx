@@ -10,6 +10,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { ArrowLeft, CheckCircle2, Clock3, Flag, Loader2, Send, AlertTriangle } from "lucide-react";
 import ExamSubmitOverlay from "@/components/ExamSubmitOverlay";
 import "./Exam.css";
+import CBTExamWorkspace from "@/components/CBTExamWorkspace";
 import { useToast } from "@/hooks/use-toast";
 
 type AssignmentQuestion = {
@@ -309,7 +310,7 @@ const AssignedQuizTake = () => {
               </CardContent>
               <Progress value={room.questions.length ? ((questionIndex + 1) / room.questions.length) * 100 : 0} className="h-1 rounded-none" />
             </Card>
-            <div className="assigned-exam-workspace">
+            <CBTExamWorkspace className="assigned-exam-workspace">
             <Card className="assigned-question-navigator rounded-2xl">
               <CardContent className="space-y-3 p-4">
                 <div className="flex items-center justify-between"><p className="text-sm font-semibold">Question navigator</p><p className="text-xs text-muted-foreground">{Object.keys(answers).length} answered · {Object.values(flagged).filter(Boolean).length} flagged</p></div>
@@ -344,7 +345,7 @@ const AssignedQuizTake = () => {
                 </CardContent>
               </Card>
             )}
-            </div>
+            </CBTExamWorkspace>
             <div className="assigned-exam-bottom-controls flex flex-wrap items-center gap-2">
               <Button variant="outline" className="h-11 flex-1 sm:flex-none" disabled={questionIndex === 0 || saving || positionSaving} onClick={() => void goToQuestion(questionIndex - 1)}><ArrowLeft className="mr-2 h-4 w-4" /> Previous</Button>
               {questionIndex < room.questions.length - 1 && (
