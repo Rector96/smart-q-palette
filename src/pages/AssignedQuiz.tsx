@@ -288,7 +288,7 @@ const AssignedQuiz = () => {
   return (
     <div className="min-h-screen bg-background">
       <DesktopHeader profileName={null} isPro={false} />
-      <main className="mx-auto w-full max-w-3xl space-y-5 px-4 pb-24 pt-6 sm:px-6">
+      <main className="mx-auto w-full max-w-6xl space-y-5 px-4 pb-24 pt-6 sm:px-6">
         <Button variant="ghost" className="-ml-3" onClick={() => navigate("/live-quiz")}>
           <ArrowLeft className="mr-2 h-4 w-4" /> Back to Live Quiz
         </Button>
@@ -355,7 +355,8 @@ const AssignedQuiz = () => {
           </Card>
         ) : (
           <>
-            <Card className="rounded-2xl">
+            <div className="assigned-setup-layout">
+            <Card className="rounded-2xl assigned-setup-form">
               <CardHeader className="space-y-4">
                 <div className="flex items-center justify-between gap-2">
                   <div>
@@ -570,6 +571,25 @@ const AssignedQuiz = () => {
                 </div>
               </CardContent>
             </Card>
+            <aside className="assigned-setup-preview">
+              <Card className="rounded-2xl border-dashed">
+                <CardContent className="flex min-h-[250px] flex-col items-center justify-center p-6 text-center">
+                  <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 text-primary"><BookOpenCheck className="h-6 w-6" /></div>
+                  <h2 className="text-lg font-bold">Assignment preview</h2>
+                  <p className="mt-1 max-w-sm text-sm text-muted-foreground">Review your exam setup as you move through the steps. Students will receive their own timed attempt.</p>
+                  <div className="mt-5 w-full space-y-2 rounded-xl bg-muted/40 p-4 text-left text-sm">
+                    <div className="flex justify-between gap-3"><span className="text-muted-foreground">Title</span><span className="max-w-[65%] truncate font-medium">{title || "Not set yet"}</span></div>
+                    <div className="flex justify-between gap-3"><span className="text-muted-foreground">Exam</span><span className="font-medium">{board} · {year}</span></div>
+                    <div className="flex justify-between gap-3"><span className="text-muted-foreground">Subject</span><span className="font-medium">{subject || "Not selected"}</span></div>
+                    <div className="flex justify-between gap-3"><span className="text-muted-foreground">Questions</span><span className="font-medium">{previewQuestions.length || questionCount}</span></div>
+                    <div className="flex justify-between gap-3"><span className="text-muted-foreground">Time per student</span><span className="font-medium">{durationMinutes} min</span></div>
+                    <div className="flex justify-between gap-3"><span className="text-muted-foreground">Question source</span><span className="font-medium">{questionSource === "past" ? "Past questions" : "AI-generated"}</span></div>
+                  </div>
+                  <p className="mt-4 text-xs text-muted-foreground">Step {step} of 5 · {Math.round(step / 5 * 100)}% complete</p>
+                </CardContent>
+              </Card>
+            </aside>
+            </div>
 
             <details className="rounded-2xl border bg-card p-4">
               <summary className="cursor-pointer list-none font-semibold">Class management <span className="ml-1 text-xs font-normal text-muted-foreground">· Create classes, invite students and view your roster</span></summary>
