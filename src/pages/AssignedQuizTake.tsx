@@ -14,6 +14,7 @@ import { useToast } from "@/hooks/use-toast";
 
 type AssignmentQuestion = {
   question_text: string;
+  topic?: string | null;
   passage?: string | null;
   option_a: string;
   option_b: string;
@@ -341,13 +342,12 @@ const AssignedQuizTake = () => {
                 </CardContent>
               </Card>
             )}
-            <div className="grid grid-cols-2 gap-3">
-              <Button variant="outline" className="h-11" disabled={questionIndex === 0 || saving || positionSaving} onClick={() => void goToQuestion(questionIndex - 1)}>Previous</Button>
-              {questionIndex < room.questions.length - 1 ? (
-                <Button className="h-11" disabled={saving || positionSaving} onClick={() => void goToQuestion(questionIndex + 1)}>Next question</Button>
-              ) : (
-                <Button className="h-11" disabled={saving || finalizing} onClick={() => setShowConfirmSubmit(true)}>{finalizing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />} Submit exam</Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button variant="outline" className="h-11 flex-1 sm:flex-none" disabled={questionIndex === 0 || saving || positionSaving} onClick={() => void goToQuestion(questionIndex - 1)}><ArrowLeft className="mr-2 h-4 w-4" /> Previous</Button>
+              {questionIndex < room.questions.length - 1 && (
+                <Button className="h-11 flex-1 sm:flex-none" disabled={saving || positionSaving} onClick={() => void goToQuestion(questionIndex + 1)}>Next question</Button>
               )}
+              <Button className="h-11 flex-1 bg-red-600 text-white hover:bg-red-700 sm:ml-auto sm:flex-none" disabled={saving || finalizing} onClick={() => setShowConfirmSubmit(true)}>{finalizing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />} Submit exam</Button>
             </div>
             <p className="text-center text-xs text-muted-foreground">{Object.keys(answers).length} of {room.questions.length} questions answered</p>
           </>
