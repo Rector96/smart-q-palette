@@ -448,3 +448,33 @@
     min-height: 2.45rem;
   }
 }
+
+
+/* Teacher assignment creation: two-column form and live setup summary. */
+.assigned-setup-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.assigned-setup-form,
+.assigned-setup-preview {
+  min-width: 0;
+}
+
+@media (min-width: 1024px) {
+  .assigned-setup-layout {
+    grid-template-columns: minmax(0, 1.35fr) minmax(300px, 0.75fr);
+    gap: 1.25rem;
+  }
+
+  .assigned-setup-preview {
+    position: sticky;
+    top: 5.5rem;
+  }
+
+  .assigned-setup-preview > [data-slot="card"] {
+    min-height: 19rem;
+  }
+}
