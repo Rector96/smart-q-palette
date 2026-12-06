@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { motion } from "framer-motion";
 import { useNavigate, useParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import DesktopHeader from "@/components/DesktopHeader";
@@ -6,7 +7,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { ArrowLeft, CheckCircle2, Clock3, Flag, Loader2, Send } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Clock3, Flag, Loader2, Send, AlertTriangle } from "lucide-react";
+import ExamSubmitOverlay from "@/components/ExamSubmitOverlay";
+import "./Exam.css";
 import { useToast } from "@/hooks/use-toast";
 
 type AssignmentQuestion = {
@@ -59,6 +62,8 @@ const AssignedQuizTake = () => {
   const [result, setResult] = useState<{ score: number; total: number; status: string } | null>(null);
   const [now, setNow] = useState(Date.now());
   const finalized = useRef(false);
+  const [showConfirmSubmit, setShowConfirmSubmit] = useState(false);
+  const oneMinuteWarningShown = useRef(false);
 
   const load = useCallback(async () => {
     if (!roomCode) return;
@@ -139,6 +144,13 @@ const AssignedQuizTake = () => {
       setFinalizing(false);
     }
   }, [attempt, finalizing, toast]);
+
+  useEffect(() => {
+    if (attempt?.status === "in_progress" && secondsLeft <= 60 && secondsLeft > 0 && !oneMinuteWarningShown.current) {
+      oneMinuteWarningShown.current = true;
+      toast({ title: "One minute remaining", description: "Review your answers and submit before time runs out." });
+    }
+  }, [attempt?.status, secondsLeft, toast]);
 
   useEffect(() => {
     if (attempt?.status === "in_progress" && secondsLeft === 0 && !result) {
@@ -249,7 +261,9 @@ const AssignedQuizTake = () => {
   if (!room) return <div className="min-h-screen bg-background"><DesktopHeader profileName={null} isPro={false} /><main className="mx-auto max-w-xl space-y-4 p-5"><Alert variant="destructive"><AlertDescription>Assignment could not be loaded. If this exam is restricted to a class, join that class using the invitation code first.</AlertDescription></Alert><Button className="w-full" onClick={() => navigate("/assigned-quiz")}>Open class access</Button></main></div>;
 
   return (
-    <div className="min-h-screen bg-background">
+    <>
+      {finalizing && <ExamSubmitOverlay isComplete={Boolean(result)} />}
+    <div className="exam-page min-h-screen bg-background">
       <DesktopHeader profileName={null} isPro={false} />
       <main className="mx-auto w-full max-w-3xl space-y-5 px-4 pb-24 pt-6 sm:px-6">
         <Button variant="ghost" className="-ml-3" onClick={() => navigate("/live-quiz")}><ArrowLeft className="mr-2 h-4 w-4" /> Back</Button>
@@ -332,14 +346,30 @@ const AssignedQuizTake = () => {
               {questionIndex < room.questions.length - 1 ? (
                 <Button className="h-11" disabled={saving || positionSaving} onClick={() => void goToQuestion(questionIndex + 1)}>Next question</Button>
               ) : (
-                <Button className="h-11" disabled={saving || finalizing} onClick={() => { if (window.confirm("Submit your exam now? You cannot change your answers afterwards.")) void finalize(); }}>{finalizing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />} Submit exam</Button>
+                <Button className="h-11" disabled={saving || finalizing} onClick={() => setShowConfirmSubmit(true)}>{finalizing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Send className="mr-2 h-4 w-4" />} Submit exam</Button>
               )}
             </div>
             <p className="text-center text-xs text-muted-foreground">{Object.keys(answers).length} of {room.questions.length} questions answered</p>
           </>
         )}
       </main>
+      {showConfirmSubmit && attempt?.status === "in_progress" && (
+        <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="assigned-submit-title">
+          <motion.div initial={{ scale: 0.96, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="w-full max-w-sm rounded-2xl border border-border bg-card p-6 shadow-2xl">
+            <div className="space-y-3 text-center">
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary"><AlertTriangle className="h-5 w-5" /></div>
+              <h2 id="assigned-submit-title" className="text-base font-bold">Submit Exam?</h2>
+              <p className="text-sm text-muted-foreground">You have {Object.keys(answers).length} of {room.questions.length} questions answered. {room.questions.length - Object.keys(answers).length} remain unanswered. You cannot change your answers after submission.</p>
+              <div className="flex gap-3 pt-2">
+                <Button variant="outline" className="h-10 flex-1 rounded-xl" onClick={() => setShowConfirmSubmit(false)} disabled={finalizing}>Review answers</Button>
+                <Button className="h-10 flex-1 rounded-xl" onClick={() => { setShowConfirmSubmit(false); void finalize(); }} disabled={finalizing || saving}>{finalizing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}Yes, Submit</Button>
+              </div>
+            </div>
+          </motion.div>
+        </div>
+      )}
     </div>
+    </>
   );
 };
 
