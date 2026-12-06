@@ -1,4 +1,4 @@
-import { createClient } from "npm:@supabase/supabase-js@2";
+﻿import { createClient } from "npm:@supabase/supabase-js@2";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -161,7 +161,7 @@ Deno.serve(async (req: Request) => {
                   const opts = q.options ?? q.option; const o = opts && typeof opts === "object" ? opts as Record<string, unknown> : {};
                   const opt = (l: string) => String(o[l] ?? o[l.toLowerCase()] ?? "").trim();
                   return { question_text: String(q.question ?? "").trim(), passage: typeof q.passage === "string" ? q.passage : null, option_a: opt("A"), option_b: opt("B"), option_c: opt("C"), option_d: opt("D"), option_e: opt("E") || null, diagram_url: typeof q.image === "string" ? q.image : null, topic: typeof q.topic === "string" ? q.topic : null, correct_answer: String(q.answer ?? "").trim().toUpperCase(), explanation: String(q.solution ?? "").trim(), exam_hint: "", provider_id: String(q.id ?? "") };
-                }).filter(q => { const id = q.provider_id ?? ""; if (!/^\\d+$/.test(id) || seen.has(id) || !q.question_text || !q.option_a || !q.option_b || !q.option_c || !q.option_d || !["A","B","C","D","E"].includes(q.correct_answer) || (q.correct_answer === "E" && !q.option_e)) return false; seen.add(id); return true; });
+                }).filter(q => { const id = q.provider_id ?? ""; if (!/^\d+$/.test(id) || seen.has(id) || !q.question_text || !q.option_a || !q.option_b || !q.option_c || !q.option_d || !["A","B","C","D","E"].includes(q.correct_answer) || (q.correct_answer === "E" && !q.option_e)) return false; seen.add(id); return true; });
                 if (questions.length < count) providerNote = `Only ${questions.length} matching valid past questions were found.`;
               } else providerNote = "The selected subject is not listed in the active catalogue.";
             } else providerNote = "The past-question catalogue could not be reached.";
@@ -172,7 +172,7 @@ Deno.serve(async (req: Request) => {
           if (localError) { console.error("Assigned quiz local question fallback failed:", localError); return respond({ error: "The local past-question bank could not be checked. Try again.", code: "LOCAL_BANK_ERROR" }, 500); }
           const local = normalize((localRows ?? []).map((row: Record<string, unknown>) => {
             let diagram_url: string | null = null;
-            if (typeof row.diagram_file === "string" && row.diagram_file.trim()) { const file = row.diagram_file.trim(); diagram_url = /^https?:\\/\\//i.test(file) ? file : admin.storage.from("question-diagrams").getPublicUrl(`question-bank/${file.split(/[\\\\/]/).pop()!.toLowerCase()}`).data.publicUrl; }
+            if (typeof row.diagram_file === "string" && row.diagram_file.trim()) { const file = row.diagram_file.trim(); diagram_url = /^https?:\/\//i.test(file) ? file : admin.storage.from("question-diagrams").getPublicUrl(`question-bank/${file.split(/[\\\\/]/).pop()!.toLowerCase()}`).data.publicUrl; }
             return { ...row, diagram_url, provider_id: String(row.id ?? "") };
           }));
           if (local.length < count) return respond({ error: `Not enough matching published past questions are available. ${providerNote} The local bank has ${local.length} valid questions; ${count} are required. Choose AI-generated questions instead.`, code: "PAST_QUESTIONS_UNAVAILABLE" }, 422);
@@ -217,7 +217,7 @@ Deno.serve(async (req: Request) => {
         class_id: string;
         display_name: string | null;
         joined_at: string;
-        quiz_classes: { id: string; name: string; description: string | null; invite_code: string; owner_id: string } | null;
+        quiz_classes: Array<{ id: string; name: string; description: string | null; invite_code: string; owner_id: string }> | null;
       }> = [];
       for (let offset = 0; ; offset += 1000) {
         const { data: page, error } = await admin.from("quiz_class_members")
@@ -227,12 +227,12 @@ Deno.serve(async (req: Request) => {
           .order("class_id", { ascending: true })
           .range(offset, offset + 999);
         if (error) throw error;
-        memberships.push(...(page ?? []) as typeof memberships);
+        memberships.push(...(page ?? []));
         if (!page || page.length < 1000) break;
       }
       return respond({
         owned_classes: owned,
-        joined_classes: memberships.map(m => ({ ...(m.quiz_classes ?? {}), joined_at: m.joined_at })),
+        joined_classes: memberships.flatMap(m => (m.quiz_classes ?? []).map(c => ({ ...c, joined_at: m.joined_at }))),
       });
     }
 
@@ -591,3 +591,5 @@ Deno.serve(async (req: Request) => {
     }, statusFor(message));
   }
 });
+
+
