@@ -267,7 +267,7 @@ const AssignedQuizTake = () => {
       {finalizing && <ExamSubmitOverlay isComplete={Boolean(result)} />}
     <div className="exam-page min-h-screen bg-background">
       <DesktopHeader profileName={null} isPro={false} />
-      <main className="mx-auto w-full max-w-[1440px] space-y-5 px-4 pb-24 pt-6 sm:px-6 lg:px-8">
+      <main className="assigned-take-main mx-auto w-full max-w-[1440px] space-y-5 px-4 pb-24 pt-6 sm:px-6 lg:px-8">
         <Button variant="ghost" className="-ml-3" onClick={() => navigate("/live-quiz")}><ArrowLeft className="mr-2 h-4 w-4" /> Back</Button>
         <div>
           <p className="text-xs font-semibold uppercase tracking-wider text-primary">Assigned exam · {room.subject}</p>
@@ -319,7 +319,7 @@ const AssignedQuizTake = () => {
               </CardContent>
             </Card>
             {question && (
-              <Card className="exam-question-card rounded-2xl">
+              <Card className={"exam-question-card rounded-2xl" + (question.passage ? " has-comprehension" : "")}>
                 <CardHeader><div className="flex items-center justify-between gap-2"><CardDescription>{question.topic || room.subject}</CardDescription><Button type="button" size="sm" variant={flagged[questionIndex] ? "secondary" : "outline"} onClick={() => void toggleFlag()} disabled={saving || finalizing}><Flag className="mr-2 h-4 w-4" />{flagged[questionIndex] ? "Flagged" : "Flag question"}</Button></div><CardTitle className="text-base leading-relaxed">{questionIndex + 1}. {question.question_text}</CardTitle>{question.passage && <div className="exam-comprehension-panel rounded-xl bg-muted/50 p-3"><div className="mb-2 flex items-center justify-between gap-2"><span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Comprehension passage</span><span className="flex gap-1"><button type="button" onClick={() => setPassageFontSize(size => Math.max(14, size - 1))} disabled={passageFontSize <= 14} className="rounded border px-2 py-1 text-xs disabled:opacity-40" aria-label="Decrease passage text size">A−</button><button type="button" onClick={() => setPassageFontSize(size => Math.min(22, size + 1))} disabled={passageFontSize >= 22} className="rounded border px-2 py-1 text-xs disabled:opacity-40" aria-label="Increase passage text size">A+</button></span></div><p className="whitespace-pre-wrap leading-7" style={{ fontSize: passageFontSize }}>{question.passage}</p></div>}</CardHeader>
                 {question.diagram_url && (
                   <div className="px-6">
@@ -345,7 +345,7 @@ const AssignedQuizTake = () => {
               </Card>
             )}
             </div>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="assigned-exam-bottom-controls flex flex-wrap items-center gap-2">
               <Button variant="outline" className="h-11 flex-1 sm:flex-none" disabled={questionIndex === 0 || saving || positionSaving} onClick={() => void goToQuestion(questionIndex - 1)}><ArrowLeft className="mr-2 h-4 w-4" /> Previous</Button>
               {questionIndex < room.questions.length - 1 && (
                 <Button className="h-11 flex-1 sm:flex-none" disabled={saving || positionSaving} onClick={() => void goToQuestion(questionIndex + 1)}>Next question</Button>
