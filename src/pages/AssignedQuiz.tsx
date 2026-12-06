@@ -91,6 +91,13 @@ const AssignedQuiz = () => {
     }));
   }, [loadTeacherAssignments, toast]);
 
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (!document.hidden) void loadTeacherAssignments().catch(() => {});
+    }, 15000);
+    return () => window.clearInterval(timer);
+  }, [loadTeacherAssignments]);
+
   const years = useMemo(() => Array.from({ length: new Date().getFullYear() - 1999 + 1 }, (_, i) => String(new Date().getFullYear() - i)), []);
 
 
@@ -317,6 +324,25 @@ const AssignedQuiz = () => {
                 }}><Share2 className="mr-2 h-4 w-4" /> Share on WhatsApp</Button>
               </div>
               <Alert><AlertDescription>Students sign in, open this link, and start their own attempt. Their personal timer begins only when they press Start exam. Keep the answer key private.</AlertDescription></Alert>
+              <div className="space-y-3 rounded-xl border p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div><p className="font-semibold">Live class monitor</p><p className="text-xs text-muted-foreground">Progress refreshes automatically every 15 seconds.</p></div>
+                  <Button size="sm" variant="outline" disabled={assignmentsBusy} onClick={() => void loadTeacherAssignments()}>{assignmentsBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : "Refresh results"}</Button>
+                </div>
+                {(() => {
+                  const monitored = teacherAssignments.find(item => item.room_code === created.code);
+                  if (!monitored) return <p className="text-sm text-muted-foreground">Waiting for the assignment report to load…</p>;
+                  return <>
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                      <div className="rounded-lg bg-muted/50 p-3"><p className="text-xs text-muted-foreground">Joined / started</p><p className="text-xl font-bold tabular-nums">{monitored.attempt_count}</p></div>
+                      <div className="rounded-lg bg-muted/50 p-3"><p className="text-xs text-muted-foreground">Submitted</p><p className="text-xl font-bold tabular-nums">{monitored.submitted_count}</p></div>
+                      <div className="rounded-lg bg-muted/50 p-3"><p className="text-xs text-muted-foreground">Awaiting submission</p><p className="text-xl font-bold tabular-nums">{Math.max(0, monitored.attempt_count - monitored.submitted_count)}</p></div>
+                    </div>
+                    {monitored.attempts.length ? <div className="divide-y rounded-lg border">{monitored.attempts.map(attempt => <div key={attempt.user_id} className="flex items-center justify-between gap-3 px-3 py-2 text-sm"><div className="min-w-0"><p className="truncate font-medium">{attempt.display_name}</p><p className="text-xs capitalize text-muted-foreground">{attempt.status.replaceAll("_", " ")}</p></div><div className="shrink-0 text-right">{attempt.status === "submitted" || attempt.status === "expired" ? <p className="font-semibold tabular-nums">{attempt.score ?? 0}/{attempt.total_questions * 10}</p> : <p className="text-xs text-muted-foreground">In progress</p>}{attempt.submitted_at && <p className="text-xs text-muted-foreground">{new Date(attempt.submitted_at).toLocaleString()}</p>}</div></div>)}</div> : <p className="text-sm text-muted-foreground">No students have started yet. Their attempts will appear here.</p>}
+                  </>;
+                })()}
+              </div>
+
               <Button variant="outline" className="w-full" onClick={() => {
                 setCreated(null);
                 setTitle("");
