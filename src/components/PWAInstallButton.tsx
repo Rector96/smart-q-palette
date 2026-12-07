@@ -24,12 +24,11 @@ const isAppleMobile = () =>
 
 const PWAInstallButton = () => {
   const [installPrompt, setInstallPrompt] = useState<InstallPromptEvent | null>(null);
-  const [installed, setInstalled] = useState(false);
+  const [installed, setInstalled] = useState(() => typeof window !== "undefined" && isStandalone());
   const [showGuide, setShowGuide] = useState(false);
   const [isApple, setIsApple] = useState(false);
 
   useEffect(() => {
-    setInstalled(isStandalone());
     setIsApple(isAppleMobile());
 
     const handleBeforeInstall = (event: Event) => {
@@ -68,24 +67,21 @@ const PWAInstallButton = () => {
     setShowGuide(true);
   };
 
+  if (installed) return null;
+
   return (
     <>
       <Button
         type="button"
         variant="default"
-        className="group h-12 gap-3 rounded-full border border-primary/20 bg-gradient-to-r from-primary to-blue-600 px-6 text-sm font-semibold text-primary-foreground shadow-lg shadow-primary/25 transition-all duration-200 hover:-translate-y-0.5 hover:from-primary/90 hover:to-blue-700 hover:shadow-xl hover:shadow-primary/30 active:translate-y-0 disabled:cursor-default disabled:opacity-100"
+        className="group h-11 gap-2 rounded-xl border border-primary/20 bg-gradient-to-r from-primary to-blue-600 px-3 text-xs font-semibold text-primary-foreground shadow-lg shadow-primary/25 transition-all duration-200 hover:-translate-y-0.5 hover:from-primary/90 hover:to-blue-700 hover:shadow-xl hover:shadow-primary/30 active:translate-y-0 sm:h-12 sm:gap-3 sm:rounded-full sm:px-6 sm:text-sm"
         onClick={handleInstall}
-        disabled={installed}
-        aria-label={installed ? "ROCKCBT is installed" : "Install ROCKCBT app"}
+        aria-label="Install ROCKCBT app"
       >
-        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white/20 ring-1 ring-white/25">
-          {installed ? (
-            <CheckCircle2 className="h-4 w-4" />
-          ) : (
-            <Download className="h-4 w-4 transition-transform duration-200 group-hover:translate-y-0.5" />
-          )}
+        <span className="flex h-7 w-7 items-center justify-center rounded-full bg-white/20 ring-1 ring-white/25 sm:h-8 sm:w-8">
+          <Download className="h-4 w-4 transition-transform duration-200 group-hover:translate-y-0.5" />
         </span>
-        <span>{installed ? "ROCKCBT Installed" : "Install App"}</span>
+        <span>Install App</span>
       </Button>
 
       <Dialog open={showGuide} onOpenChange={setShowGuide}>

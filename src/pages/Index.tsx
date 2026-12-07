@@ -75,12 +75,12 @@ const Index = () => {
   ];
 
   return (
-    <div className="min-h-screen overflow-x-clip bg-background">
+    <div className="min-h-screen overflow-x-clip bg-gradient-to-br from-background via-background to-primary/[0.04]">
       <SEOHead title="ROCKCBT | JAMB, WAEC & NECO CBT Practice Online" description="Prepare for JAMB, WAEC and NECO with ROCKCBT. Practise online with CBT-style questions, instant AI explanations, three free exam sessions and progress tracking." path="/" />
       <MotivationalModal />
 
       {/* Nav */}
-      <header className="max-w-6xl mx-auto px-4 py-4 flex items-center justify-between sticky top-0 bg-background/80 backdrop-blur-sm z-20">
+      <header className="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between sticky top-0 border-b border-border/60 bg-background/85 backdrop-blur-xl z-20">
         <Link to="/"><Logo size="sm" showText /></Link>
         <nav className="hidden md:flex items-center gap-6 text-xs text-muted-foreground">
           <a href="#features" className="hover:text-foreground transition-colors">Features</a>
@@ -119,25 +119,23 @@ const Index = () => {
             <p className="mt-4 text-sm sm:text-base text-muted-foreground max-w-lg mx-auto lg:mx-0 leading-relaxed">
               Practice with real CBT questions for JAMB, WAEC, NECO & more. Get instant AI explanations and track your progress. Start preparing smarter with ROCKCBT.
             </p>
-            <div className="mt-6 flex items-center justify-center lg:justify-start gap-3">
+            <div className="mt-6 flex flex-wrap items-center justify-center gap-2 sm:gap-3 lg:justify-start">
               {isLoggedIn ? (
                 <>
-                  <Button className="h-11 px-6 text-sm rounded-xl" onClick={() => navigate("/dashboard")}>
+                  <Button className="h-11 px-4 text-xs rounded-xl sm:px-6 sm:text-sm" onClick={() => navigate("/dashboard")}>
                     Dashboard <ArrowRight className="h-4 w-4 ml-1" />
                   </Button>
-                  <Button variant="outline" className="h-11 px-6 text-sm rounded-xl" onClick={() => navigate("/select-subjects?mode=practice")}>
+                  <Button variant="outline" className="h-11 px-4 text-xs rounded-xl sm:px-6 sm:text-sm" onClick={() => navigate("/select-subjects?mode=practice")}>
                     Continue
                   </Button>
                 </>
               ) : (
                 <>
-                  <Button className="h-11 px-6 text-sm rounded-xl" onClick={() => navigate({ pathname: "/auth", search: window.location.search })}>
+                  <Button className="h-11 px-4 text-xs rounded-xl sm:px-6 sm:text-sm" onClick={() => navigate({ pathname: "/auth", search: window.location.search })}>
                     Get Started <ArrowRight className="h-4 w-4 ml-1" />
                   </Button>
                 </>
               )}
-            </div>
-            <div className="mt-4 flex justify-center lg:justify-start">
               <PWAInstallButton />
             </div>
             {!isLoggedIn && (
@@ -153,7 +151,7 @@ const Index = () => {
               <img
                 src={studentReading}
                 alt="Student reading and preparing for exams with ROCKCBT"
-                className="w-full max-w-md mx-auto"
+                className="w-full max-w-md mx-auto drop-shadow-xl"
                 width={800}
                 height={800}
               />
@@ -162,7 +160,7 @@ const Index = () => {
         </div>
       </section>
 
-      <section className="bg-primary text-primary-foreground py-10">
+      <section className="bg-gradient-to-r from-primary to-blue-700 text-primary-foreground py-10">
         <div className="max-w-6xl mx-auto px-4 grid grid-cols-2 sm:grid-cols-4 gap-6 text-center">
           {stats.map((s) => (
             <motion.div key={s.label} initial={{ opacity: 0, y: 10 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}>
@@ -185,7 +183,7 @@ const Index = () => {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
           {features.map((f, i) => (
             <motion.div key={f.title} initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: i * 0.1 }}>
-              <Card className="border-border/50 hover:border-primary/20 transition-all shadow-sm hover:shadow-md h-full">
+              <Card className="h-full border-border/50 shadow-sm transition-all hover:-translate-y-1 hover:border-primary/20 hover:shadow-md">
                 <CardContent className="p-6">
                   <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center mb-4">
                     <f.icon className="h-5 w-5 text-primary" />
