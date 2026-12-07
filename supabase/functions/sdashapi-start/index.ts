@@ -209,10 +209,12 @@ Deno.serve(async (req: Request) => {
     }
 
     const providerType = examination === "JAMB" ? "utme" : examination === "NECO" ? "neco" : "wassce";
+    // Sandbox access is limited to V1; production continues using V2.
+    const questionApiVersion = providerEnvironment === "sandbox" ? "v1" : "v2";
     const questions: NormalizedQuestion[] = [];
 
     for (const subject of subjects) {
-      const url = new URL("https://sdashapi.com/api/v2/q");
+      const url = new URL(`https://sdashapi.com/api/${questionApiVersion}/q`);
       url.searchParams.set("subject", subject);
       url.searchParams.set("type", providerType);
       url.searchParams.set("year", String(year));
