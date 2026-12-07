@@ -12,6 +12,7 @@ import { ArrowLeft, Users, Plus, LogIn, Loader2, Copy, Share2, Crown, CheckCircl
 import { useToast } from "@/hooks/use-toast";
 import { motion } from "framer-motion";
 import { SUBJECTS } from "@/lib/subjects";
+import { SDASHAPI_SUBJECTS } from "@/lib/sdashapi";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 
 import "./LiveQuiz.css";
@@ -31,6 +32,11 @@ type LiveQuizQuestionInput = {
   explanation?: string;
   exam_hint?: string;
 };
+
+const AI_LIVE_QUIZ_SUBJECTS = [...new Set([
+  ...SUBJECTS.map((subject) => subject.name),
+  ...SDASHAPI_SUBJECTS.map((subject) => subject.name),
+])];
 
 async function getFunctionErrorMessage(
   error: { message: string; context?: Response },
@@ -77,6 +83,12 @@ const LiveQuiz = () => {
   const [aiTopic, setAiTopic] = useState("");
   const [generatedQuestions, setGeneratedQuestions] = useState<LiveQuizQuestionInput[] | null>(null);
   const gameMode = "group";
+  const questionBankSubjectUnavailable = questionSource === "bank" && (
+    !subject ||
+    (availableSubjects !== null && !availableSubjects.some(name =>
+      name.trim().toLowerCase() === subject.trim().toLowerCase()
+    ))
+  );
 
   // Join form
   const [roomCode, setRoomCode] = useState("");
@@ -317,20 +329,27 @@ const LiveQuiz = () => {
               </div>
 
               <div className="min-w-0 space-y-2">
-                <Label>Subject</Label>
+                <div className="flex items-center justify-between gap-2">
+                  <Label>Subject</Label>
+                  {questionSource === "ai" && !subject && <span className="text-xs text-muted-foreground">Required for AI</span>}
+                </div>
                 <Select value={subject} onValueChange={setSubject}>
                   <SelectTrigger className="h-12 rounded-xl"><SelectValue placeholder="Select subject" /></SelectTrigger>
                   <SelectContent>
-                    {SUBJECTS.filter(s =>
-                      questionSource === "ai" ||
-                      availableSubjects === null ||
-                      availableSubjects.some(name =>
-                        name.trim().toLowerCase() === s.name.trim().toLowerCase() ||
-                        name.trim().toLowerCase() === s.id.replace(/_/g, " ").toLowerCase()
-                      )
-                    ).map(s => <SelectItem key={s.id} value={s.name}>{s.name}</SelectItem>)}
+                    {questionSource === "ai"
+                      ? AI_LIVE_QUIZ_SUBJECTS.map(name => <SelectItem key={name} value={name}>{name}</SelectItem>)
+                      : SUBJECTS.filter(s =>
+                          availableSubjects === null ||
+                          availableSubjects.some(name =>
+                            name.trim().toLowerCase() === s.name.trim().toLowerCase() ||
+                            name.trim().toLowerCase() === s.id.replace(/_/g, " ").toLowerCase()
+                          )
+                        ).map(s => <SelectItem key={s.id} value={s.name}>{s.name}</SelectItem>)}
                   </SelectContent>
                 </Select>
+                {questionSource === "ai" && !subject && (
+                  <p className="text-sm text-muted-foreground">Select a subject before generating. Your questions will appear below for review before you create the room.</p>
+                )}
                 {questionSource === "bank" && availableSubjects !== null && availableSubjects.length === 0 && (
                   <p className="break-words text-sm text-destructive">No published questions are available for this examination, year and subject. Choose AI generation instead.</p>
                 )}
@@ -339,7 +358,11 @@ const LiveQuiz = () => {
               <div className="min-w-0 space-y-2">
                 <Label>Question source</Label>
                 <div className="grid grid-cols-2 gap-2">
-                  <Button type="button" variant={questionSource === "bank" ? "default" : "outline"} className="h-11 min-w-0 rounded-xl px-2 text-xs sm:text-sm" onClick={() => { setQuestionSource("bank"); setGeneratedQuestions(null); }}>Question Bank</Button>
+                  <Button type="button" variant={questionSource === "bank" ? "default" : "outline"} className="h-11 min-w-0 rounded-xl px-2 text-xs sm:text-sm" onClick={() => {
+                    setQuestionSource("bank");
+                    setGeneratedQuestions(null);
+                    if (!SUBJECTS.some(s => s.name.trim().toLowerCase() === subject.trim().toLowerCase())) setSubject("");
+                  }}>Question Bank</Button>
                   <Button type="button" variant={questionSource === "ai" ? "default" : "outline"} className="h-11 min-w-0 rounded-xl px-2 text-xs sm:text-sm" onClick={() => { setQuestionSource("ai"); setGeneratedQuestions(null); }}>Generate with AI</Button>
                 </div>
                 {questionSource === "ai" && <div className="space-y-2">
@@ -362,8 +385,14 @@ const LiveQuiz = () => {
               </div>
 
               {generatedQuestions && questionSource === "ai" && <div className="min-w-0 space-y-3 rounded-xl border bg-muted/30 p-3 sm:col-span-2 sm:p-4">
-                <div className="flex items-center justify-between gap-2"><p className="font-semibold">Question preview</p><span className="text-sm text-muted-foreground">{generatedQuestions.length} questions</span></div>
-                <div className="max-h-[50dvh] space-y-3 overflow-y-auto pr-1 sm:max-h-[420px]">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="font-semibold">Review generated questions</p>
+                    <p className="text-sm text-muted-foreground">{subject} · {examination} · {examYear}</p>
+                  </div>
+                  <span className="text-sm text-muted-foreground">{generatedQuestions.length} questions</span>
+                </div>
+                <div className="max-h-[50dvh] space-y-3 overflow-y-auto pr-1 sm:max-h-[420px] lg:max-h-[520px]">
                   {generatedQuestions.map((question, index) => <div key={index} className="rounded-lg border bg-card p-3 space-y-2">
                     <p className="break-words text-sm font-semibold">{index + 1}. {question.question_text}</p>
                     {(["a", "b", "c", "d", "e"] as const).map(option => { const value = question[`option_${option}` as keyof LiveQuizQuestionInput]; return value ? <p key={option} className="break-words text-sm text-muted-foreground">{option.toUpperCase()}. {value}</p> : null; })}
@@ -373,12 +402,7 @@ const LiveQuiz = () => {
                 <Button type="button" variant="outline" className="w-full rounded-xl" onClick={() => setGeneratedQuestions(null)}>Regenerate questions</Button>
               </div>}
 
-              <Button className="h-12 w-full rounded-xl text-base font-semibold sm:col-span-2" onClick={handleCreate} disabled={
-                loading || !subject ||
-                (questionSource === "bank" && availableSubjects !== null && !availableSubjects.some(name =>
-                  name.trim().toLowerCase() === subject.trim().toLowerCase()
-                ))
-              }>
+              <Button className="h-12 w-full rounded-xl text-base font-semibold sm:col-span-2" onClick={handleCreate} disabled={loading || questionBankSubjectUnavailable}>
                 {loading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> {questionSource === "ai" && !generatedQuestions ? "Generating questions..." : "Creating room..."}</> : questionSource === "ai" && !generatedQuestions ? "Generate questions" : "Create Quiz Room"}
               </Button>
             </section>
