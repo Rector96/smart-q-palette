@@ -243,8 +243,8 @@ const LiveQuiz = () => {
 
       <main className="w-full max-w-6xl mx-auto px-3 pb-28 pt-5 sm:px-5 sm:py-8 md:px-6 space-y-5">
         {view === "menu" && (
-          <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="mx-auto w-full max-w-2xl space-y-4">
-            <div className="text-center space-y-3 mb-6 px-2">
+          <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="mx-auto grid w-full min-w-0 max-w-5xl grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="col-span-full mb-2 space-y-3 px-2 text-center">
               <div className="h-16 w-16 bg-gradient-to-br from-primary/15 to-primary/5 rounded-3xl flex items-center justify-center mx-auto shadow-sm">
                 <Users className="h-7 w-7 text-primary" />
               </div>
@@ -253,7 +253,7 @@ const LiveQuiz = () => {
             </div>
 
             <Card className="cursor-pointer border-border/50 hover:border-primary/30 transition-all shadow-sm hover:shadow-md rounded-2xl active:scale-[0.99]" onClick={() => setView("create")}>
-              <CardContent className="p-5 flex items-center gap-4 min-h-[104px]">
+              <CardContent className="flex min-h-[104px] items-center gap-4 p-4 sm:p-5">
                 <div className="h-12 w-12 rounded-2xl bg-primary/10 flex items-center justify-center shrink-0">
                   <Plus className="h-5 w-5 text-primary" />
                 </div>
@@ -265,7 +265,7 @@ const LiveQuiz = () => {
             </Card>
 
             <Card className="cursor-pointer border-border/50 hover:border-primary/30 transition-all shadow-sm hover:shadow-md rounded-2xl active:scale-[0.99]" onClick={() => setView("join")}>
-              <CardContent className="p-4 flex items-center gap-4">
+              <CardContent className="flex items-center gap-4 p-4">
                 <div className="h-11 w-11 rounded-xl bg-primary/10 flex items-center justify-center shrink-0">
                   <LogIn className="h-5 w-5 text-primary" />
                 </div>
@@ -278,15 +278,15 @@ const LiveQuiz = () => {
           </motion.div>
         )}
 
-                {view === "create" && (
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mx-auto w-full max-w-2xl space-y-5">
-            <div>
+        {view === "create" && (
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mx-auto grid w-full min-w-0 max-w-5xl grid-cols-1 gap-5 lg:grid-cols-2">
+            <div className="lg:col-span-2">
               <h2 className="text-xl font-extrabold">Create a Group Quiz</h2>
               <p className="mt-1 text-sm text-muted-foreground">Choose your examination and questions, then create a room to share.</p>
             </div>
 
-            <section className="space-y-4 rounded-2xl border bg-card p-4 sm:p-5">
-              <div className="space-y-2">
+            <section className="grid min-w-0 grid-cols-1 gap-4 rounded-2xl border bg-card p-3 sm:grid-cols-2 sm:gap-5 sm:p-5 lg:col-span-2">
+              <div className="min-w-0 space-y-2">
                 <Label>Examination</Label>
                 <Select value={examination} onValueChange={(v) => {
                   if (["JAMB", "WAEC", "NECO"].includes(v)) {
@@ -303,7 +303,7 @@ const LiveQuiz = () => {
                 </Select>
               </div>
 
-              <div className="space-y-2">
+              <div className="min-w-0 space-y-2">
                 <Label>Exam year</Label>
                 <Select value={examYear} onValueChange={(v) => {
                   setExamYear(v);
@@ -316,7 +316,7 @@ const LiveQuiz = () => {
                 </Select>
               </div>
 
-              <div className="space-y-2">
+              <div className="min-w-0 space-y-2">
                 <Label>Subject</Label>
                 <Select value={subject} onValueChange={setSubject}>
                   <SelectTrigger className="h-12 rounded-xl"><SelectValue placeholder="Select subject" /></SelectTrigger>
@@ -332,15 +332,15 @@ const LiveQuiz = () => {
                   </SelectContent>
                 </Select>
                 {questionSource === "bank" && availableSubjects !== null && availableSubjects.length === 0 && (
-                  <p className="text-sm text-destructive">No published questions are available for this examination, year and subject. Choose AI generation instead.</p>
+                  <p className="break-words text-sm text-destructive">No published questions are available for this examination, year and subject. Choose AI generation instead.</p>
                 )}
               </div>
 
-              <div className="space-y-2">
+              <div className="min-w-0 space-y-2">
                 <Label>Question source</Label>
                 <div className="grid grid-cols-2 gap-2">
-                  <Button type="button" variant={questionSource === "bank" ? "default" : "outline"} className="h-11 rounded-xl" onClick={() => { setQuestionSource("bank"); setGeneratedQuestions(null); }}>Question Bank</Button>
-                  <Button type="button" variant={questionSource === "ai" ? "default" : "outline"} className="h-11 rounded-xl" onClick={() => { setQuestionSource("ai"); setGeneratedQuestions(null); }}>Generate with AI</Button>
+                  <Button type="button" variant={questionSource === "bank" ? "default" : "outline"} className="h-11 min-w-0 rounded-xl px-2 text-xs sm:text-sm" onClick={() => { setQuestionSource("bank"); setGeneratedQuestions(null); }}>Question Bank</Button>
+                  <Button type="button" variant={questionSource === "ai" ? "default" : "outline"} className="h-11 min-w-0 rounded-xl px-2 text-xs sm:text-sm" onClick={() => { setQuestionSource("ai"); setGeneratedQuestions(null); }}>Generate with AI</Button>
                 </div>
                 {questionSource === "ai" && <div className="space-y-2">
                   <Label htmlFor="quiz-ai-topic">What topic should the questions cover?</Label>
@@ -349,7 +349,7 @@ const LiveQuiz = () => {
                 </div>}
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid min-w-0 grid-cols-1 gap-3 sm:col-span-2 sm:grid-cols-2">
                 <div className="space-y-2">
                   <Label>Number of questions</Label>
                   <Input type="number" min={5} max={50} value={numQuestions} onChange={e => { setNumQuestions(e.target.value); setGeneratedQuestions(null); }} className="h-12 rounded-xl" />
@@ -361,19 +361,19 @@ const LiveQuiz = () => {
                 </div>
               </div>
 
-              {generatedQuestions && questionSource === "ai" && <div className="space-y-3 rounded-xl border bg-muted/30 p-3 sm:p-4">
+              {generatedQuestions && questionSource === "ai" && <div className="min-w-0 space-y-3 rounded-xl border bg-muted/30 p-3 sm:col-span-2 sm:p-4">
                 <div className="flex items-center justify-between gap-2"><p className="font-semibold">Question preview</p><span className="text-sm text-muted-foreground">{generatedQuestions.length} questions</span></div>
-                <div className="max-h-[420px] space-y-3 overflow-y-auto pr-1">
+                <div className="max-h-[50dvh] space-y-3 overflow-y-auto pr-1 sm:max-h-[420px]">
                   {generatedQuestions.map((question, index) => <div key={index} className="rounded-lg border bg-card p-3 space-y-2">
-                    <p className="text-sm font-semibold">{index + 1}. {question.question_text}</p>
-                    {(["a", "b", "c", "d", "e"] as const).map(option => { const value = question[`option_${option}` as keyof LiveQuizQuestionInput]; return value ? <p key={option} className="text-sm text-muted-foreground">{option.toUpperCase()}. {value}</p> : null; })}
-                    <p className="text-sm text-primary">Answer: {question.correct_answer}</p>
+                    <p className="break-words text-sm font-semibold">{index + 1}. {question.question_text}</p>
+                    {(["a", "b", "c", "d", "e"] as const).map(option => { const value = question[`option_${option}` as keyof LiveQuizQuestionInput]; return value ? <p key={option} className="break-words text-sm text-muted-foreground">{option.toUpperCase()}. {value}</p> : null; })}
+                    <p className="break-words text-sm text-primary">Answer: {question.correct_answer}</p>
                   </div>)}
                 </div>
                 <Button type="button" variant="outline" className="w-full rounded-xl" onClick={() => setGeneratedQuestions(null)}>Regenerate questions</Button>
               </div>}
 
-              <Button className="h-12 w-full rounded-xl text-base font-semibold" onClick={handleCreate} disabled={
+              <Button className="h-12 w-full rounded-xl text-base font-semibold sm:col-span-2" onClick={handleCreate} disabled={
                 loading || !subject ||
                 (questionSource === "bank" && availableSubjects !== null && !availableSubjects.some(name =>
                   name.trim().toLowerCase() === subject.trim().toLowerCase()
@@ -386,13 +386,16 @@ const LiveQuiz = () => {
         )}
 
         {view === "join" && (
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mx-auto w-full max-w-2xl space-y-4">
-            <h2 className="text-xl font-extrabold">Join a quiz</h2>
-            <div className="space-y-2">
-              <Label className="text-sm font-semibold">Room Code</Label>
-              <Input value={roomCode} onChange={e => setRoomCode(e.target.value.toUpperCase())} placeholder="Enter room code" className="h-14 rounded-xl text-center text-2xl tracking-[0.3em] font-bold" maxLength={6} />
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mx-auto grid w-full min-w-0 max-w-3xl grid-cols-1 gap-4 sm:grid-cols-[minmax(0,1fr)_10rem] sm:items-end">
+            <div className="sm:col-span-2">
+              <h2 className="text-xl font-extrabold">Join a quiz</h2>
+              <p className="mt-1 text-sm text-muted-foreground">Enter the room code shared by the host.</p>
             </div>
-            <Button className="w-full h-12 rounded-xl text-base font-semibold" onClick={handleJoin} disabled={loading || !roomCode.trim()}>
+            <div className="min-w-0 space-y-2">
+              <Label className="text-sm font-semibold">Room Code</Label>
+              <Input value={roomCode} onChange={e => setRoomCode(e.target.value.toUpperCase())} placeholder="Enter room code" className="h-14 min-w-0 rounded-xl text-center text-xl font-bold tracking-[0.2em] sm:text-2xl sm:tracking-[0.3em]" maxLength={6} />
+            </div>
+            <Button className="h-12 w-full rounded-xl text-base font-semibold" onClick={handleJoin} disabled={loading || !roomCode.trim()}>
               {loading ? <><Loader2 className="h-4 w-4 animate-spin mr-2" /> Joining...</> : "Join Room"}
             </Button>
           </motion.div>
