@@ -707,18 +707,20 @@ const Exam = () => {
 
   if (!instructionsAccepted && !sessionId && !trialBlocked && !startImmediately) {
     return (
-      <div className="min-h-[calc(100svh+5rem)] sm:min-h-[100dvh] bg-background flex items-start sm:items-center justify-center overflow-y-auto px-3 py-4 sm:px-4 sm:py-8">
-        <Card className="my-auto min-h-[calc(100svh+5rem)] sm:min-h-0 w-full max-w-3xl overflow-hidden border-border/60 shadow-xl">
-          <CardContent className="grid grid-cols-1 gap-4 p-4 sm:gap-5 sm:p-8 [@media(orientation:landscape)_and_(max-width:767px)]:grid-cols-2 [@media(orientation:landscape)_and_(max-width:767px)]:content-start">
-            <div className="col-span-full text-center space-y-2">
-              <Logo size="lg" showText />
-              <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-primary">Official Computer-Based Examination</p>
-              <h1 className="text-xl sm:text-2xl font-bold">Welcome to your ROCKCBT {mode === "practice" ? "Practice" : mode === "mock" ? "Mock Examination" : "CBT Examination"}</h1>
-              <p className="text-sm text-muted-foreground">You are about to begin. Take a moment to read these instructions.</p>
+      <div className="min-h-[100svh] bg-background flex items-center justify-center overflow-y-auto px-3 py-3 sm:min-h-[100dvh] sm:px-4 sm:py-6 [@media(orientation:landscape)_and_(max-height:500px)]:px-2 [@media(orientation:landscape)_and_(max-height:500px)]:py-1">
+        <Card className="my-auto w-full max-w-4xl overflow-hidden border-border/60 shadow-xl">
+          <CardContent className="grid grid-cols-1 gap-3 p-3 sm:grid-cols-2 sm:gap-4 sm:p-6 [@media(orientation:landscape)_and_(max-width:767px)]:grid-cols-2 [@media(orientation:landscape)_and_(max-width:767px)]:content-center [@media(orientation:landscape)_and_(max-height:500px)]:gap-2 [@media(orientation:landscape)_and_(max-height:500px)]:p-2">
+            <div className="col-span-full grid gap-1.5 text-center [@media(orientation:landscape)]:grid-cols-[auto_minmax(0,1fr)] [@media(orientation:landscape)]:items-center [@media(orientation:landscape)]:gap-3 [@media(orientation:landscape)]:text-left">
+              <Logo size="md" showText className="justify-center [@media(orientation:landscape)]:justify-start" />
+              <div className="space-y-1">
+                <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-primary">Official Computer-Based Examination</p>
+                <h1 className="text-lg font-bold leading-tight sm:text-2xl [@media(orientation:landscape)_and_(max-height:500px)]:text-base">Welcome to your ROCKCBT {mode === "practice" ? "Practice" : mode === "mock" ? "Mock Examination" : "CBT Examination"}</h1>
+                <p className="text-xs leading-snug text-muted-foreground sm:text-sm [@media(orientation:landscape)_and_(max-height:500px)]:text-[11px]">You are about to begin. Take a moment to read these instructions.</p>
+              </div>
             </div>
-            <div className="rounded-2xl border border-border/60 bg-card p-4 space-y-3">
-              <h2 className="text-sm font-semibold">Before you proceed</h2>
-              <ol className="list-decimal pl-5 space-y-2 text-sm leading-relaxed text-muted-foreground">
+            <div className="rounded-2xl border border-border/60 bg-card p-3 sm:p-4 space-y-2 [@media(orientation:landscape)_and_(max-height:500px)]:space-y-1 [@media(orientation:landscape)_and_(max-height:500px)]:p-2">
+              <h2 className="text-sm font-semibold [@media(orientation:landscape)_and_(max-height:500px)]:text-xs">Before you proceed</h2>
+              <ol className="list-decimal pl-5 space-y-1 text-xs leading-snug text-muted-foreground sm:space-y-2 sm:text-sm sm:leading-relaxed [@media(orientation:landscape)_and_(max-height:500px)]:space-y-0.5 [@media(orientation:landscape)_and_(max-height:500px)]:text-[11px] [@media(orientation:landscape)_and_(max-height:500px)]:leading-tight">
                 <li>Read every question carefully and select the best answer.</li>
                 <li>Use the question navigator to move between questions.</li>
                 {hasMultipleSubjects && <li>Use the subject tabs to switch between your selected subjects.</li>}
@@ -726,15 +728,15 @@ const Exam = () => {
                 <li>Review your answers before submitting your examination.</li>
               </ol>
             </div>
-            <div className="rounded-2xl bg-primary/5 border border-primary/15 p-4 text-center flex flex-col justify-center">
+            <div className="rounded-2xl bg-primary/5 border border-primary/15 p-3 text-center flex flex-col justify-center sm:p-4 [@media(orientation:landscape)_and_(max-height:500px)]:p-2">
               <p className="text-sm font-semibold text-primary">Your preparation starts here.</p>
-              <p className="mt-1 text-sm font-medium">If you can beat it here, you can beat it on examination day.</p>
+              <p className="mt-1 text-xs font-medium leading-snug sm:text-sm [@media(orientation:landscape)_and_(max-height:500px)]:text-[11px]">If you can beat it here, you can beat it on examination day.</p>
             </div>
-            <div className="col-span-full space-y-2 pt-1">
-              <Button className="h-12 w-full text-sm font-semibold touch-manipulation" disabled={loading} onClick={() => { setInstructionsAccepted(true); void loadQuestions(); }}>
+            <div className="col-span-full grid grid-cols-1 gap-2 pt-0.5 sm:grid-cols-2">
+              <Button className="h-11 w-full text-sm font-semibold touch-manipulation [@media(orientation:landscape)_and_(max-height:500px)]:h-9" disabled={loading} onClick={() => { setInstructionsAccepted(true); void loadQuestions(); }}>
                 Proceed to Examination
               </Button>
-              <Button variant="ghost" className="h-11 w-full touch-manipulation" onClick={() => navigate("/dashboard")}>Return to Dashboard</Button>
+              <Button variant="ghost" className="h-10 w-full touch-manipulation sm:h-11 [@media(orientation:landscape)_and_(max-height:500px)]:h-9" onClick={() => navigate("/dashboard")}>Return to Dashboard</Button>
             </div>
           </CardContent>
         </Card>

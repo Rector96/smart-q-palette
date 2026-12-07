@@ -264,18 +264,6 @@ const LiveQuiz = () => {
               </CardContent>
             </Card>
 
-            <Card className="cursor-pointer border-primary/20 hover:border-primary/40 transition-all shadow-sm hover:shadow-md rounded-2xl active:scale-[0.99]" onClick={() => navigate("/assigned-quiz")}>
-              <CardContent className="p-4 flex items-center gap-4">
-                <div className="h-11 w-11 rounded-xl bg-primary/10 flex items-center justify-center shrink-0">
-                  <CheckCircle2 className="h-5 w-5 text-primary" />
-                </div>
-                <div className="flex-1">
-                  <p className="font-bold text-base">Create an assigned exam</p>
-                  <p className="text-sm text-muted-foreground">Set a deadline and let each student take the exam on their own schedule.</p>
-                </div>
-              </CardContent>
-            </Card>
-
             <Card className="cursor-pointer border-border/50 hover:border-primary/30 transition-all shadow-sm hover:shadow-md rounded-2xl active:scale-[0.99]" onClick={() => setView("join")}>
               <CardContent className="p-4 flex items-center gap-4">
                 <div className="h-11 w-11 rounded-xl bg-primary/10 flex items-center justify-center shrink-0">

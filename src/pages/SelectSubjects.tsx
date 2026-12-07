@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ArrowLeft, Check, Clock, Hash, GraduationCap, CalendarDays, BookOpen, Loader2 } from "lucide-react";
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import { cn } from "@/lib/utils";
 import Logo from "@/components/Logo";
 import { useToast } from "@/hooks/use-toast";
@@ -33,6 +33,7 @@ const SelectSubjects = () => {
   const preselected = searchParams.get("subject");
   const navigate = useNavigate();
   const { toast } = useToast();
+  const shouldReduceMotion = useReducedMotion();
 
   const [catalog, setCatalog] = useState<CatalogItem[]>([]);
   const [catalogProvider, setCatalogProvider] = useState<"local" | "sdashapi">("local");
@@ -203,7 +204,7 @@ const SelectSubjects = () => {
           <Button variant="ghost" size="icon" className="h-10 w-10" onClick={() => navigate("/dashboard")}>
             <ArrowLeft className="h-4 w-4" />
           </Button>
-          <Logo size="sm" showText={false} />
+          <Logo size="md" showText={false} />
           <span className="font-bold text-sm">Select {isMock ? "4 Subjects" : "Subjects"}</span>
         </div>
       </header>
@@ -218,11 +219,15 @@ const SelectSubjects = () => {
         </p>
 
         {catalogLoading ? (
-          <Card className="border-border/50"><CardContent className="p-6 flex items-center justify-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Loading available examinations…</CardContent></Card>
+          <Card role="status" aria-live="polite" className="border-border/50"><CardContent className="p-6 flex items-center justify-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Loading available examinations…</CardContent></Card>
         ) : catalogError ? (
           <Card className="border-destructive/30"><CardContent className="p-4 text-sm text-destructive">{catalogError}</CardContent></Card>
         ) : (
-          <>
+          <motion.div
+            initial={shouldReduceMotion ? false : { opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.22, ease: "easeOut" }}
+          >
             <div className="grid grid-cols-3 gap-3 mb-5">
               {examOptions.map((exam) => {
                 const isSelected = examination === exam;
@@ -240,7 +245,9 @@ const SelectSubjects = () => {
                       <CardContent className="min-h-[88px] p-4 text-center flex flex-col items-center justify-center">
                         <GraduationCap className="h-6 w-6 mx-auto mb-2 text-primary" />
                         <p className="text-sm font-semibold">{exam}</p>
-                        <p className="text-[11px] text-muted-foreground mt-1">{hasContent ? (catalogProvider === "sdashapi" ? "SdashAPI catalog" : "ROCKCBT bank ready") : "No questions yet"}</p>
+                        {catalogProvider !== "sdashapi" && (
+                          <p className="text-[11px] text-muted-foreground mt-1">{hasContent ? "ROCKCBT bank ready" : "No questions yet"}</p>
+                        )}
                       </CardContent>
                     </Card>
                   </motion.div>
@@ -293,7 +300,13 @@ const SelectSubjects = () => {
             )}
 
             {examination && selectedYear && (
-              <div ref={subjectSectionRef} className="scroll-mt-24">
+              <motion.div
+                ref={subjectSectionRef}
+                className="scroll-mt-24"
+                initial={shouldReduceMotion ? false : { opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.2, ease: "easeOut" }}
+              >
                 <div className="flex items-center justify-between mb-3">
                   <div>
                     <h2 className="text-sm font-bold">Select {isMock ? "4 Subjects" : "Subjects"}</h2>
@@ -333,9 +346,9 @@ const SelectSubjects = () => {
                     })}
                   </div>
                 )}
-              </div>
+              </motion.div>
             )}
-          </>
+          </motion.div>
         )}
 
         {selected.length > 0 && (
