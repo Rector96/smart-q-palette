@@ -151,6 +151,10 @@ serve(async (req) => {
 
     if (action !== "save_account") return json({ error: "Unsupported bank action." }, 400);
 
+    const serviceClient = createClient(supabaseUrl, serviceKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+
     // Re-resolve server-side before creating a Paystack recipient. The account number
     // is never written to the database; only the Paystack recipient code and masked
     // account number are retained.

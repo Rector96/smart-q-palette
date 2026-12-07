@@ -130,13 +130,25 @@ const Referral = () => {
       if (!active) return;
       if (error) {
         console.error("Could not load bank list:", error);
+        toast({
+          title: "Bank list unavailable",
+          description: "We couldn't load Nigerian banks right now. Please refresh and try again.",
+          variant: "destructive",
+        });
         return;
       }
       setBanks(data?.banks || []);
       setTestModeEnabled(data?.test_mode_enabled === true);
+      if (!Array.isArray(data?.banks) || data.banks.length === 0) {
+        toast({
+          title: "Bank list unavailable",
+          description: "Paystack did not return any banks. Please try again shortly.",
+          variant: "destructive",
+        });
+      }
     });
     return () => { active = false; };
-  }, []);
+  }, [toast]);
 
   const shareReceipt = async (receipt: { type: string; amount: number; status: string; date: string; reference: string; description?: string }) => {
     try {
@@ -379,7 +391,6 @@ const Referral = () => {
                     </div>
                   ))}
                   {showBankSetup && <>
-                  <p className="text-xs text-muted-foreground">The verified bank account holder name must match your ROCKCBT signup name: <span className="font-semibold text-foreground">{user?.user_metadata?.full_name || "your registered full name"}</span>.</p>
                   {testModeEnabled && <div className="space-y-2 rounded-xl border border-amber-500/40 bg-amber-500/5 p-3">
                     <p className="text-sm font-semibold">Paystack test mode</p>
                     <p className="text-xs text-muted-foreground">Add a clearly marked test recipient to check the bank-setup screen without using your real account. No payout can be made to this test recipient.</p>
@@ -390,7 +401,7 @@ const Referral = () => {
                   <div className="grid gap-3 sm:grid-cols-2">
                     <div className="space-y-1.5"><Label htmlFor="referral-bank">Bank</Label>
                       <select id="referral-bank" value={bankCode} onChange={(event) => { const selected = banks.find((item) => item.code === event.target.value); setBankCode(event.target.value); setBankName(selected?.name || ""); setVerifiedAccountName(""); }} className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm">
-                        <option value="">Select your bank</option>{banks.map((bank) => <option key={bank.code} value={bank.code}>{bank.name}</option>)}
+                        <option value="">Select your bank</option>{banks.map((bank, index) => <option key={`${bank.code}-${bank.name}-${index}`} value={bank.code}>{bank.name}</option>)}
                       </select>
                     </div>
                     <div className="space-y-1.5"><Label htmlFor="referral-account-number">10-digit account number</Label><Input id="referral-account-number" inputMode="numeric" maxLength={10} value={accountNumber} onChange={(event) => { setAccountNumber(event.target.value.replace(/\D/g, "").slice(0, 10)); setVerifiedAccountName(""); }} placeholder="Enter account number" /></div>
