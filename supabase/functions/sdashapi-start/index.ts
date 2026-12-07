@@ -1,5 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { reserveExamStart } from "../_shared/exam-start-idempotency.ts";
+import { failExamStartReservation, reserveExamStart } from "../_shared/exam-start-idempotency.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -208,115 +208,130 @@ Deno.serve(async (req: Request) => {
       return respond({ ok: false, message: "Could not safely prepare this exam." }, reservation.status);
     }
 
-    const providerType = examination === "JAMB" ? "utme" : examination === "NECO" ? "neco" : "wassce";
-    // Sandbox access is limited to V1; production continues using V2.
-    const questionApiVersion = providerEnvironment === "sandbox" ? "v1" : "v2";
-    const questions: NormalizedQuestion[] = [];
+    let examStartCompleted = false;
+    try {
+      const providerType = examination === "JAMB" ? "utme" : examination === "NECO" ? "neco" : "wassce";
+      // Sandbox access is limited to V1; production continues using V2.
+      const questionApiVersion = providerEnvironment === "sandbox" ? "v1" : "v2";
+      const questions: NormalizedQuestion[] = [];
 
-    for (const subject of subjects) {
-      const url = new URL(`https://sdashapi.com/api/${questionApiVersion}/q`);
-      url.searchParams.set("subject", subject);
-      url.searchParams.set("type", providerType);
-      url.searchParams.set("year", String(year));
-      url.searchParams.set("limit", String(allocations[subject]));
+      for (const subject of subjects) {
+        const url = new URL(`https://sdashapi.com/api/${questionApiVersion}/q`);
+        url.searchParams.set("subject", subject);
+        url.searchParams.set("type", providerType);
+        url.searchParams.set("year", String(year));
+        url.searchParams.set("limit", String(allocations[subject]));
 
-      let upstream: Response;
-      try {
-        upstream = await fetch(url, {
-          method: "GET",
-          headers: { AccessToken: accessToken, Accept: "application/json" },
-          signal: AbortSignal.timeout(20000),
-        });
-      } catch {
-        return respond({
-          ok: false, code: "PROVIDER_UNAVAILABLE",
-          message: "The question provider could not be reached. Please try again.",
-        }, 503);
+        let upstream: Response;
+        try {
+          upstream = await fetch(url, {
+            method: "GET",
+            headers: { AccessToken: accessToken, Accept: "application/json" },
+            signal: AbortSignal.timeout(20000),
+          });
+        } catch {
+          return respond({
+            ok: false, code: "PROVIDER_UNAVAILABLE",
+            message: "The question provider could not be reached. Please try again.",
+          }, 503);
+        }
+
+        const raw = await upstream.text();
+        let result: unknown;
+        try {
+          result = JSON.parse(raw);
+        } catch {
+          return respond({ ok: false, message: "The question provider returned an invalid response." }, 502);
+        }
+
+        if (!upstream.ok) {
+          if (upstream.status === 401) {
+            return respond({ ok: false, code: "PROVIDER_TOKEN_INVALID", message: "The provider token is invalid." }, 503);
+          }
+          if (upstream.status === 403) {
+            return respond({ ok: false, code: "PROVIDER_ACCESS_RESTRICTED", message: "This exam selection is not available on the active provider plan." }, 403);
+          }
+          if (upstream.status === 404) {
+            return respond({ ok: false, code: "NO_QUESTIONS_FOUND", message: "No questions were found for " + subject + " in " + year + "." }, 404);
+          }
+          if (upstream.status === 429) {
+            return respond({ ok: false, code: "PROVIDER_QUOTA_EXCEEDED", message: "The provider request limit has been reached. Try again later." }, 429);
+          }
+          console.error("SdashAPI upstream status:", upstream.status);
+          return respond({ ok: false, message: "Unable to fetch questions right now." }, 502);
+        }
+
+        const normalized = normalizeQuestions(getSourceQuestions(result), subject);
+        if (normalized.length !== allocations[subject]) {
+          return respond({
+            ok: false,
+            code: "INSUFFICIENT_QUESTIONS",
+            message: "The provider returned " + normalized.length + " valid questions for " +
+              subject + ", but " + allocations[subject] + " were requested. Reduce the count or choose another year.",
+          }, 422);
+        }
+        questions.push(...normalized);
       }
 
-      const raw = await upstream.text();
-      let result: unknown;
-      try {
-        result = JSON.parse(raw);
-      } catch {
-        return respond({ ok: false, message: "The question provider returned an invalid response." }, 502);
-      }
+      const responseTemplate = {
+        ok: true,
+        mode,
+        examination,
+        subjects,
+        subjectQuestionCounts: allocations,
+        year,
+        total: questions.length,
+        durationSeconds,
+        questions: questions.map((q, index) => ({
+          position: index + 1,
+          subject: q.subject,
+          question: q.question,
+          passage: q.passage,
+          options: q.options,
+          image: q.image,
+          topic: q.topic,
+        })),
+      };
 
-      if (!upstream.ok) {
-        if (upstream.status === 401) {
-          return respond({ ok: false, code: "PROVIDER_TOKEN_INVALID", message: "The provider token is invalid." }, 503);
-        }
-        if (upstream.status === 403) {
-          return respond({ ok: false, code: "PROVIDER_ACCESS_RESTRICTED", message: "This exam selection is not available on the active provider plan." }, 403);
-        }
-        if (upstream.status === 404) {
-          return respond({ ok: false, code: "NO_QUESTIONS_FOUND", message: "No questions were found for " + subject + " in " + year + "." }, 404);
-        }
-        if (upstream.status === 429) {
-          return respond({ ok: false, code: "PROVIDER_QUOTA_EXCEEDED", message: "The provider request limit has been reached. Try again later." }, 429);
-        }
-        console.error("SdashAPI upstream status:", upstream.status);
-        return respond({ ok: false, message: "Unable to fetch questions right now." }, 502);
-      }
+      const { data: responsePayload, error: sessionError } = await admin.rpc(
+        "create_idempotent_sdashapi_exam_session",
+        {
+          p_user_id: userData.user.id,
+          p_request_id: reservation.requestId,
+          p_claim_token: reservation.claimToken,
+          p_mode: mode,
+          p_examination: examination,
+          p_exam_year: year,
+          p_subjects: subjects,
+          p_subject_question_counts: allocations,
+          p_questions: questions,
+          p_duration_seconds: durationSeconds,
+          p_response_template: responseTemplate,
+        },
+      );
 
-      const normalized = normalizeQuestions(getSourceQuestions(result), subject);
-      if (normalized.length !== allocations[subject]) {
+      if (sessionError || !responsePayload?.sessionId) {
+        console.error("SdashAPI atomic session creation failed:", sessionError);
         return respond({
           ok: false,
-          code: "INSUFFICIENT_QUESTIONS",
-          message: "The provider returned " + normalized.length + " valid questions for " +
-            subject + ", but " + allocations[subject] + " were requested. Reduce the count or choose another year.",
-        }, 422);
+          message: "Questions were fetched, but the exam session could not be saved.",
+        }, 500);
       }
-      questions.push(...normalized);
+
+      examStartCompleted = true;
+      return respond(responsePayload);
+    } finally {
+      if (!examStartCompleted) {
+        await failExamStartReservation(
+          admin,
+          userData.user.id,
+          "sdashapi",
+          reservation.requestId,
+          reservation.claimToken,
+          "Provider or session preparation failed; reservation released for retry.",
+        );
+      }
     }
-
-    const responseTemplate = {
-      ok: true,
-      mode,
-      examination,
-      subjects,
-      subjectQuestionCounts: allocations,
-      year,
-      total: questions.length,
-      durationSeconds,
-      questions: questions.map((q, index) => ({
-        position: index + 1,
-        subject: q.subject,
-        question: q.question,
-        passage: q.passage,
-        options: q.options,
-        image: q.image,
-        topic: q.topic,
-      })),
-    };
-
-    const { data: responsePayload, error: sessionError } = await admin.rpc(
-      "create_idempotent_sdashapi_exam_session",
-      {
-        p_user_id: userData.user.id,
-        p_request_id: reservation.requestId,
-      p_claim_token: reservation.claimToken,
-        p_mode: mode,
-        p_examination: examination,
-        p_exam_year: year,
-        p_subjects: subjects,
-        p_subject_question_counts: allocations,
-        p_questions: questions,
-        p_duration_seconds: durationSeconds,
-        p_response_template: responseTemplate,
-      },
-    );
-
-    if (sessionError || !responsePayload?.sessionId) {
-      console.error("SdashAPI atomic session creation failed:", sessionError);
-      return respond({
-        ok: false,
-        message: "Questions were fetched, but the exam session could not be saved.",
-      }, 500);
-    }
-
-    return respond(responsePayload);
   } catch (error) {
     console.error("sdashapi-start error:", error);
     return respond({ ok: false, message: "An unexpected server error occurred." }, 500);
