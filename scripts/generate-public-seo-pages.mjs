@@ -2,7 +2,6 @@ import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { MemoryRouter } from "react-router-dom";
 import { createServer } from "vite";
 
 const outputDir = path.resolve("dist");
@@ -25,19 +24,16 @@ const vite = await createServer({
   server: { middlewareMode: true },
   appType: "custom",
   logLevel: "error",
+  resolve: {
+    alias: [{ find: /^react-router-dom$/, replacement: path.resolve("scripts/ssr-router-shim.mjs") }],
+  },
 });
 
 try {
   for (const page of pages) {
     const module = await vite.ssrLoadModule(page.component);
     const Page = module.default;
-    const rendered = renderToStaticMarkup(
-      createElement(
-        MemoryRouter,
-        { initialEntries: [page.path] },
-        createElement(Page),
-      ),
-    );
+    const rendered = renderToStaticMarkup(createElement(Page));
 
     const canonical = "https://rockcbt.com" + page.path;
     const title = escapeAttribute(page.title);
