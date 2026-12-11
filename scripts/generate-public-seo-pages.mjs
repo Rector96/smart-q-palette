@@ -24,6 +24,10 @@ const vite = await createServer({
   server: { middlewareMode: true },
   appType: "custom",
   logLevel: "error",
+  // The prerenderer loads individual public pages, not the full client entry.
+  // Disable Vite dependency discovery so its background scanner cannot race
+  // with the short-lived middleware server shutting down.
+  optimizeDeps: { noDiscovery: true, include: [], entries: [] },
   resolve: {
     alias: [{ find: /^react-router-dom$/, replacement: path.resolve("scripts/ssr-router-shim.mjs") }],
   },
