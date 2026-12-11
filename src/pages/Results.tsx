@@ -13,6 +13,8 @@ import {
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
+import ReactMarkdown from "react-markdown";
+import { cleanQuestionExplanation, summarizeQuestionExplanation } from "@/lib/questionExplanation";
 import type { Database } from "@/integrations/supabase/types";
 import CBTResultSharePanel from "@/components/CBTResultSharePanel";
 import ExamSubmitOverlay from "@/components/ExamSubmitOverlay";
@@ -56,10 +58,6 @@ const getSessionShareSubject = (
   return [exam, subjects].filter(Boolean).join(" — ") || "Practice";
 };
 
-const cleanExplanation = (value: string) =>
-  value
-    .replace(/^\s*(?:(?:matches\s+pdf\s+answer\s+key|independently\s+verified)[^:]*):\s*/i, "")
-    .trim();
 const Results = () => {
   const { toast } = useToast();
   const { sessionId } = useParams();
@@ -73,6 +71,7 @@ const Results = () => {
   const [history, setHistory] = useState<HistoryRow[]>([]);
   const [historyLoadError, setHistoryLoadError] = useState("");
   const [answerFilter, setAnswerFilter] = useState<AnswerFilter>("all");
+  const [expandedExplanationIds, setExpandedExplanationIds] = useState<Set<string>>(new Set());
   const [resultsPassageFontSize, setResultsPassageFontSize] = useState(16);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
@@ -86,6 +85,7 @@ const Results = () => {
     setResultsPassageFontSize(16);
     setHistory([]);
     setHistoryLoadError("");
+    setExpandedExplanationIds(new Set());
     setTopicBreakdown({});
     setProfileName("");
     setReferralCode("");
@@ -487,6 +487,10 @@ const Results = () => {
                 const correctText = question && correctAnswer
                   ? question[`option_${correctAnswer.toLowerCase()}`]
                   : null;
+                const explanation = cleanQuestionExplanation(question?.explanation);
+                const conciseExplanation = summarizeQuestionExplanation(explanation);
+                const isExplanationExpanded = expandedExplanationIds.has(answer.id);
+                const explanationContentId = `cbt-explanation-${answer.id}`;
 
                 return (
                   <article className="cbt-results-answer-card" key={answer.id}>
@@ -514,7 +518,36 @@ const Results = () => {
                     </div>
                     <div className="cbt-results-explanation">
                       <h4>Explanation</h4>
-                      <p>{question?.explanation?.trim() ? cleanExplanation(question.explanation) : "An explanation is not available for this question yet."}</p>
+                      {explanation ? (
+                        <>
+                          <div
+                            id={explanationContentId}
+                            className={cn("cbt-results-explanation-content", isExplanationExpanded && "is-expanded")}
+                          >
+                            <ReactMarkdown>
+                              {isExplanationExpanded ? explanation : conciseExplanation}
+                            </ReactMarkdown>
+                          </div>
+                          {explanation !== conciseExplanation && (
+                            <button
+                              type="button"
+                              aria-expanded={isExplanationExpanded}
+                              aria-controls={explanationContentId}
+                              className="cbt-results-explanation-toggle"
+                              onClick={() => setExpandedExplanationIds((current) => {
+                                const next = new Set(current);
+                                if (next.has(answer.id)) next.delete(answer.id);
+                                else next.add(answer.id);
+                                return next;
+                              })}
+                            >
+                              {isExplanationExpanded ? "Show less" : "Show full explanation"}
+                            </button>
+                          )}
+                        </>
+                      ) : (
+                        <p className="cbt-results-explanation-empty">An explanation is not available for this question yet.</p>
+                      )}
                     </div>
                   </article>
                 );

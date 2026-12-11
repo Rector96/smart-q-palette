@@ -479,12 +479,96 @@
   font-weight: 750;
 }
 
-.cbt-results-explanation p {
+.cbt-results-explanation-content {
   color: #303b48;
-  font-size: 10px;
-  line-height: 1.45;
+  font-size: 12px;
+  line-height: 1.55;
   overflow-wrap: anywhere;
-  white-space: pre-wrap;
+}
+
+.cbt-results-explanation-content > :first-child {
+  margin-top: 0;
+}
+
+.cbt-results-explanation-content > :last-child {
+  margin-bottom: 0;
+}
+
+.cbt-results-explanation-content p {
+  margin: 0.35rem 0;
+}
+
+.cbt-results-explanation-content h1,
+.cbt-results-explanation-content h2,
+.cbt-results-explanation-content h3,
+.cbt-results-explanation-content h4 {
+  margin: 0.65rem 0 0.3rem;
+  color: #202a35;
+  font-size: 1.05em;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.cbt-results-explanation-content ol,
+.cbt-results-explanation-content ul {
+  margin: 0.4rem 0;
+  padding-left: 1.3rem;
+}
+
+.cbt-results-explanation-content ol {
+  list-style: decimal;
+}
+
+.cbt-results-explanation-content ul {
+  list-style: disc;
+}
+
+.cbt-results-explanation-content li {
+  margin: 0.2rem 0;
+  padding-left: 0.1rem;
+}
+
+.cbt-results-explanation-content li > ol,
+.cbt-results-explanation-content li > ul {
+  margin: 0.25rem 0;
+}
+
+.cbt-results-explanation-content strong {
+  color: #202a35;
+  font-weight: 700;
+}
+
+.cbt-results-explanation-content.is-expanded {
+  max-height: 55vh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: 4px;
+}
+
+.cbt-results-explanation-toggle {
+  margin-top: 0.5rem;
+  color: hsl(var(--primary));
+  font-size: 12px;
+  font-weight: 700;
+  text-align: left;
+}
+
+.cbt-results-explanation-toggle:hover {
+  text-decoration: underline;
+}
+
+.cbt-results-explanation-toggle:focus-visible {
+  border-radius: 3px;
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: 2px;
+}
+
+.cbt-results-explanation-empty {
+  margin: 0;
+  color: #303b48;
+  font-size: 12px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
 }
 
 .cbt-results-review-warning {
@@ -750,7 +834,13 @@
     font-size: 12px;
   }
 
-  .cbt-results-explanation p {
+  .cbt-results-explanation-content,
+  .cbt-results-explanation-empty {
+    font-size: 13px;
+  }
+
+  .cbt-results-explanation-toggle {
+    min-height: 40px;
     font-size: 13px;
   }
 }

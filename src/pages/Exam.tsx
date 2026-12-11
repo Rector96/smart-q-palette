@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { type QuestionWithShuffledOptions, getMotivationalMessage, getLearningTip, shouldShowTip } from "@/lib/questionEngine";
+import { cleanQuestionExplanation, summarizeQuestionExplanation } from "@/lib/questionExplanation";
 import { SUBJECTS } from "@/lib/subjects";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -11,11 +12,12 @@ import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import {
   ArrowLeft, ArrowRight, Flag, Clock, Check, CheckCircle2, XCircle,
-  BookOpen, Send, Loader2, Share2, X, Shuffle, MoreHorizontal, ChevronDown
+  BookOpen, Send, Loader2, Share2, X, Shuffle, MoreHorizontal, ChevronDown, ListOrdered
 } from "lucide-react";
 import ScientificCalculator from "@/components/ScientificCalculator";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { motion, AnimatePresence } from "framer-motion";
+import ReactMarkdown from "react-markdown";
 import OnboardingTour, { CBT_TOUR_STEPS, CBT_TOUR_STORAGE_KEY, useOnboardingTour } from "@/components/OnboardingTour";
 import SubscriptionModal from "@/components/SubscriptionModal";
 import Logo from "@/components/Logo";
@@ -25,28 +27,6 @@ import "./Exam.css";
 
 const normalizeSubjectKey = (value?: string | null) =>
   (value || "").trim().toLowerCase().replace(/[^a-z0-9]/g, "");
-
-const cleanQuestionExplanation = (value?: string | null) => {
-  const text = (value || "")
-    .replace(/^\s*(?:(?:matches\s+pdf\s+answer\s+key|independently\s+verified)[^:]*):\s*/i, "")
-    .replace(/\r/g, "")
-    .split("\n")
-    .map((line) => line
-      .replace(/^\s*(?:[-*•]|\d+[.)])\s*/, "")
-      .replace(/^#{1,6}\s*/, "")
-      .replace(/\*\*/g, "")
-      .replace(/\*/g, "")
-      .replace(/__|_/g, "")
-      .trim())
-    .filter((line) => line && !/^(why .+|basic .+|key .+|explanation|answer|summary)[:.]?$/i.test(line))
-    .join(" ")
-    .replace(/\s+/g, " ")
-    .trim();
-
-  if (!text) return "";
-  const firstSentence = text.match(/^.{1,240}?[.!?](?=\s|$)/)?.[0];
-  return (firstSentence || text.slice(0, 220).trim()).trim();
-};
 
 const Exam = () => {
   const [searchParams] = useSearchParams();
@@ -96,6 +76,7 @@ const Exam = () => {
   const [submitting, setSubmitting] = useState(false);
   const [submissionComplete, setSubmissionComplete] = useState(false);
   const [showResult, setShowResult] = useState(false);
+  const [expandedExplanationId, setExpandedExplanationId] = useState<string | null>(null);
   const [timeLeft, setTimeLeft] = useState(customDuration);
   const [passageFontSize, setPassageFontSize] = useState(16);
   const [sessionId, setSessionId] = useState<string | null>(null);
@@ -417,6 +398,9 @@ const Exam = () => {
   const correctOption = currentQuestion?.options.find(
     (option) => option.label.toUpperCase() === currentCorrectAnswer,
   );
+  const fullExplanation = cleanQuestionExplanation(currentQuestion?.explanation);
+  const conciseExplanation = summarizeQuestionExplanation(fullExplanation);
+  const isExplanationExpanded = expandedExplanationId === currentQuestion?.id;
   const activeQuestionIdRef = useRef<string | null>(null);
   const questionTimeSpentRef = useRef<Record<string, number>>({});
   const activeQuestionTimingRef = useRef<{ id: string | null; startedAt: number }>({ id: null, startedAt: Date.now() });
@@ -894,20 +878,22 @@ const Exam = () => {
     <div className="exam-page min-h-[100dvh] overflow-x-clip bg-background flex flex-col">
       {/* Header */}
       <header data-tour="exam-tools" className="exam-mobile-header border-b border-border bg-card/80 backdrop-blur-sm sticky top-0 z-20 lg:hidden">
-        <div className="max-w-4xl mx-auto w-full px-3 sm:px-4 py-2 flex items-center justify-between safe-area-top">
-          <div className="flex items-center gap-2">
-            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => navigate("/dashboard")} aria-label="Back to dashboard">
+        <div className="max-w-4xl mx-auto w-full px-3 sm:px-4 py-1.5 flex items-center justify-between gap-2 safe-area-top">
+          <div className="flex min-w-0 items-center gap-1.5">
+            <Button variant="ghost" size="icon" className="h-11 w-11 shrink-0" onClick={() => navigate("/dashboard")} aria-label="Back to dashboard">
               <ArrowLeft className="h-4 w-4" />
             </Button>
-            <Logo size="sm" showText />
+            <div className="min-w-0 overflow-hidden">
+              <Logo size="sm" showText />
+            </div>
           </div>
-          <div className="flex shrink-0 items-center gap-1.5">
+          <div className="flex shrink-0 items-center gap-1">
             <div data-tour="exam-calculator" className="shrink-0">
-              <ScientificCalculator compact />
+              <ScientificCalculator mobile />
             </div>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button type="button" variant="outline" size="icon" className="h-9 w-9 rounded-xl" aria-label="More exam actions">
+                <Button type="button" variant="outline" size="icon" className="h-11 w-11 rounded-xl" aria-label="More exam actions">
                   <MoreHorizontal className="h-4 w-4" />
                 </Button>
               </DropdownMenuTrigger>
@@ -931,9 +917,9 @@ const Exam = () => {
               <BookOpen className="h-3.5 w-3.5 shrink-0 text-primary" />
               <span className="truncate capitalize">{mode} · {examination}{selectedYear ? ` ${selectedYear}` : " · All years"}</span>
             </span>
-            <div className="flex shrink-0 items-center gap-1.5">
+            <div className="flex min-w-0 shrink-0 items-center gap-1.5">
               {isTimed && (
-                <span role="timer" aria-live={timeLeft <= 60 ? "assertive" : "off"} className={cn("flex h-8 items-center gap-1 rounded-full bg-secondary px-2.5 font-mono text-[10px] font-bold", timeLeft <= 60 && "text-destructive")}>
+                <span role="timer" aria-live={timeLeft <= 60 ? "assertive" : "off"} className={cn("flex h-11 items-center gap-1 rounded-xl bg-secondary px-2.5 font-mono text-[11px] font-bold", timeLeft <= 60 && "text-destructive")}>
                   <Clock className="h-3.5 w-3.5" />{formatTime(timeLeft)}
                 </span>
               )}
@@ -942,11 +928,14 @@ const Exam = () => {
                 data-tour="exam-question-picker"
                 aria-expanded={showNav}
                 aria-controls="exam-mobile-nav"
-                aria-label={`Question ${currentIndex + 1} of ${totalQuestions}. Toggle question navigator`}
-                className="flex h-8 items-center gap-1 rounded-full bg-secondary px-2.5 text-[10px] font-semibold"
+                aria-label={`Open question navigator. Question ${currentIndex + 1} of ${totalQuestions}`}
+                className="flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-xl bg-secondary px-2.5 text-xs font-semibold"
                 onClick={() => setShowNav(!showNav)}
               >
-                {currentIndex + 1}/{totalQuestions}<ChevronDown className="h-3 w-3" />
+                <ListOrdered className="h-3.5 w-3.5 shrink-0 text-primary" />
+                <span>Questions</span>
+                <span className="tabular-nums">{currentIndex + 1}/{totalQuestions}</span>
+                <ChevronDown className="h-3.5 w-3.5 shrink-0" />
               </button>
             </div>
           </div>
@@ -1137,7 +1126,30 @@ const Exam = () => {
                 <motion.div ref={explanationRef} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="mt-3 p-3 bg-secondary/50 rounded-lg scroll-mt-24">
                   <p className="mb-1 text-sm font-semibold">Correct answer: {correctOption.label}) {correctOption.text}</p>
                   <p className="text-xs uppercase tracking-wider text-muted-foreground font-semibold mb-1">Explanation</p>
-                  <p className="text-sm leading-relaxed">{cleanQuestionExplanation(currentQuestion.explanation) || "An explanation is not available for this question yet."}</p>
+                  {fullExplanation ? (
+                    <div className={cn(
+                      "prose prose-sm max-w-none dark:prose-invert",
+                      "[&>*:first-child]:mt-0 [&>*:last-child]:mb-0",
+                      "[&_ol]:my-2 [&_ul]:my-2 [&_li]:my-1",
+                      isExplanationExpanded && "max-h-[55vh] overflow-y-auto overscroll-contain pr-2",
+                    )}>
+                      <ReactMarkdown>
+                        {isExplanationExpanded ? fullExplanation : conciseExplanation}
+                      </ReactMarkdown>
+                    </div>
+                  ) : (
+                    <p className="text-sm leading-relaxed">An explanation is not available for this question yet.</p>
+                  )}
+                  {fullExplanation && fullExplanation !== conciseExplanation && (
+                    <button
+                      type="button"
+                      aria-expanded={isExplanationExpanded}
+                      onClick={() => setExpandedExplanationId(isExplanationExpanded ? null : currentQuestion.id)}
+                      className="mt-2 text-sm font-semibold text-primary hover:underline"
+                    >
+                      {isExplanationExpanded ? "Show less" : "Show full explanation"}
+                    </button>
+                  )}
                 </motion.div>
               )}
               {isPractice && showResult && correctOption && (

@@ -39,7 +39,7 @@ const calculate = (expression: string) => {
   return Number(result.toPrecision(12)).toString();
 };
 
-export default function ScientificCalculator({ compact = false }: { compact?: boolean }) {
+export default function ScientificCalculator({ compact = false, mobile = false }: { compact?: boolean; mobile?: boolean }) {
   const [open, setOpen] = useState(false);
   const [expression, setExpression] = useState("");
   const [result, setResult] = useState("");
@@ -68,7 +68,11 @@ export default function ScientificCalculator({ compact = false }: { compact?: bo
           type="button"
           variant={open ? "default" : "outline"}
           size={compact ? "icon" : "sm"}
-          className={compact ? "h-9 w-9 shrink-0 rounded-xl p-0" : "h-9 shrink-0 gap-2 rounded-xl px-3"}
+          className={compact
+            ? "h-9 w-9 shrink-0 rounded-xl p-0"
+            : mobile
+              ? "h-11 shrink-0 gap-2 rounded-xl px-2.5"
+              : "h-9 shrink-0 gap-2 rounded-xl px-3"}
           aria-expanded={open}
           aria-label={open ? "Close calculator" : "Open scientific calculator"}
           title="Open scientific calculator"
