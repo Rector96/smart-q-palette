@@ -14,6 +14,8 @@ import {
   LockKeyhole,
   Mail,
   UserRound,
+  GraduationCap,
+  ClipboardList,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { supabase } from "@/integrations/supabase/client";
@@ -132,15 +134,15 @@ const Auth = () => {
   const isForgot = mode === "forgot";
 
   return (
-    <main className="auth-shell grid w-full grid-cols-1 bg-[#fbfaff] md:grid-cols-2">
-      <aside className="auth-brand relative flex h-full overflow-hidden bg-gradient-to-br from-[#2b1052] via-[#4b1b8c] to-[#7737dc] text-white">
+    <main className="auth-shell grid w-full grid-cols-1 bg-[#f8fafc] lg:grid-cols-2">
+      <aside className="auth-brand relative flex h-full overflow-hidden bg-gradient-to-br from-[#1E40AF] via-[#1D4ED8] to-[#2563EB] text-white">
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
           <div className="absolute -right-28 -top-36 h-[34rem] w-[34rem] rounded-full border border-white/[0.08]" />
           <div className="absolute -bottom-40 -left-28 h-[40rem] w-[40rem] rounded-full border border-white/[0.08]" />
-          <div className="absolute inset-0 bg-gradient-to-tr from-[#8b4cf0]/35 via-transparent to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-tr from-[#60a5fa]/20 via-transparent to-transparent" />
         </div>
         <div className="auth-brand-logo relative z-10 flex items-center gap-3">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white text-xl font-extrabold text-[#7225e8] shadow-lg">R</span>
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white text-xl font-extrabold text-[#1d4ed8] shadow-lg">R</span>
           <span className="text-lg font-bold tracking-tight">ROCKCBT</span>
         </div>
 
@@ -153,13 +155,19 @@ const Auth = () => {
             Practice JAMB, WAEC and NECO questions, track your progress, and study with confidence.
           </p>
         </div>
+        <div className="auth-brand-art" aria-hidden="true">
+          <GraduationCap className="auth-graduation-cap" strokeWidth={1.5} />
+          <div className="auth-checklist">
+            <ClipboardList strokeWidth={1.5} />
+          </div>
+        </div>
         <p className="auth-brand-footer relative z-10 text-sm font-medium text-white/65">
           Your exam journey, all in one place.
         </p>
       </aside>
 
-      <section className="auth-panel relative flex h-full min-h-0 items-center justify-center overflow-hidden bg-[#fbfaff]">
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_100%_0%,rgba(142,91,255,0.13),transparent_42%),radial-gradient(ellipse_at_0%_100%,rgba(142,91,255,0.08),transparent_42%)]" />
+      <section className="auth-panel relative flex h-full min-h-0 items-center justify-center overflow-hidden bg-[#f8fafc]">
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_100%_0%,rgba(37,99,235,0.10),transparent_42%),radial-gradient(ellipse_at_0%_100%,rgba(37,99,235,0.06),transparent_42%)]" />
         <motion.div
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
@@ -240,13 +248,13 @@ const Auth = () => {
                         className="auth-input pl-12 pr-11"
                       />
                       <LockKeyhole aria-hidden="true" className="auth-field-icon absolute left-3.5 top-1/2 h-[17px] w-[17px] -translate-y-1/2" />
-                      <button type="button" aria-label={showPassword ? "Hide password" : "Show password"} onClick={() => setShowPassword(!showPassword)} className="absolute right-1 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full text-[#8b9ab4] transition-colors hover:bg-[#f1edfc] hover:text-[#7225e8]">
+                      <button type="button" aria-label={showPassword ? "Hide password" : "Show password"} onClick={() => setShowPassword(!showPassword)} className="absolute right-1 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full text-[#8b9ab4] transition-colors hover:bg-blue-50 hover:text-[#1d4ed8]">
                         {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                       </button>
                     </div>
                     {mode === "login" && (
                       <div className="flex justify-end pt-0.5">
-                        <button type="button" onClick={() => setMode("forgot")} className="text-xs font-semibold text-[#7225e8] hover:underline">
+                        <button type="button" onClick={() => setMode("forgot")} className="text-xs font-semibold text-[#1d4ed8] hover:underline">
                           Forgot password?
                         </button>
                       </div>
@@ -254,7 +262,7 @@ const Auth = () => {
                   </div>
                 )}
 
-                <Button type="submit" className="auth-submit app-tap mt-1 h-11 w-full rounded-full bg-gradient-to-r from-[#7521e8] to-[#8a20f5] text-sm font-bold text-white shadow-[0_8px_20px_rgba(123,32,248,0.22)] hover:brightness-105" disabled={loading || googleLoading}>
+                <Button type="submit" className="auth-submit app-tap mt-1 h-11 w-full rounded-full bg-gradient-to-r from-[#1d4ed8] to-[#2563eb] text-sm font-bold text-white shadow-[0_8px_20px_rgba(37,99,235,0.22)] hover:brightness-105" disabled={loading || googleLoading}>
                   {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
                   {mode === "login" ? "Log in" : mode === "signup" ? "Create account" : "Send reset link"}
                   {!loading && <ArrowRight className="ml-1 h-4 w-4" />}
@@ -272,7 +280,7 @@ const Auth = () => {
                     type="button"
                     onClick={handleGoogleSignIn}
                     disabled={loading || googleLoading}
-                    className="auth-google mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-full border border-[#dedee8] bg-white text-sm font-semibold text-[#293247] shadow-[0_1px_2px_rgba(28,36,64,0.03)] transition-colors hover:bg-[#f8f7fc] disabled:cursor-not-allowed disabled:opacity-60"
+                    className="auth-google mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-full border border-[#dedee8] bg-white text-sm font-semibold text-[#293247] shadow-[0_1px_2px_rgba(28,36,64,0.03)] transition-colors hover:bg-[#f8fafc] disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     {googleLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : (
                       <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5">
@@ -289,7 +297,7 @@ const Auth = () => {
 
               <div className="auth-account mt-3 text-center">
                 {isForgot ? (
-                  <button type="button" onClick={() => setMode("login")} className="inline-flex items-center gap-1 text-sm font-semibold text-[#7225e8]">
+                  <button type="button" onClick={() => setMode("login")} className="inline-flex items-center gap-1 text-sm font-semibold text-[#1d4ed8]">
                     <ArrowLeft className="h-3.5 w-3.5" /> Back to sign in
                   </button>
                 ) : (
@@ -298,7 +306,7 @@ const Auth = () => {
                     <button
                       type="button"
                       onClick={() => setMode(mode === "login" ? "signup" : "login")}
-                      className="font-bold text-[#7225e8] hover:underline"
+                      className="font-bold text-[#1d4ed8] hover:underline"
                     >
                       {mode === "login" ? "Sign up" : "Log in"}
                     </button>
@@ -309,9 +317,9 @@ const Auth = () => {
               {mode === "signup" && (
                 <p className="auth-terms mt-2 text-center text-xs leading-4 text-[#8794a7]">
                   By signing up, you agree to our{" "}
-                  <Link to="/terms" className="font-semibold text-[#7225e8] hover:underline">Terms</Link>
+                  <Link to="/terms" className="font-semibold text-[#1d4ed8] hover:underline">Terms</Link>
                   {" "}and{" "}
-                  <Link to="/privacy" className="font-semibold text-[#7225e8] hover:underline">Privacy Policy</Link>.
+                  <Link to="/privacy" className="font-semibold text-[#1d4ed8] hover:underline">Privacy Policy</Link>.
                 </p>
               )}
             </motion.div>

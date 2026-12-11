@@ -12,7 +12,6 @@ import { motion } from "framer-motion";
 import { useState } from "react";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import SubscriptionModal from "@/components/SubscriptionModal";
-import MotivationalModal from "@/components/MotivationalModal";
 import Logo from "@/components/Logo";
 import SEOHead from "@/components/SEOHead";
 import PWAInstallButton from "@/components/PWAInstallButton";
@@ -77,7 +76,6 @@ const Index = () => {
   return (
     <div className="min-h-screen overflow-x-clip bg-gradient-to-br from-background via-background to-primary/[0.04]">
       <SEOHead title="ROCKCBT | JAMB, WAEC & NECO CBT Practice Online" description="Prepare for JAMB, WAEC and NECO with ROCKCBT. Practise online with CBT-style questions, instant AI explanations, three free exam sessions and progress tracking." path="/" />
-      <MotivationalModal />
 
       {/* Nav */}
       <header className="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between sticky top-0 border-b border-border/60 bg-background/85 backdrop-blur-xl z-20">
@@ -183,9 +181,9 @@ const Index = () => {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
           {features.map((f, i) => (
             <motion.div key={f.title} initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: i * 0.1 }}>
-              <Card className="h-full border-border/50 shadow-sm transition-all hover:-translate-y-1 hover:border-primary/20 hover:shadow-md">
+              <Card className="group h-full rounded-2xl border-border/60 bg-card shadow-sm transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-1 hover:border-primary/25 hover:shadow-lg">
                 <CardContent className="p-6">
-                  <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center mb-4">
+                  <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-primary/10 transition-colors group-hover:bg-primary/15">
                     <f.icon className="h-5 w-5 text-primary" />
                   </div>
                   <h3 className="text-sm font-semibold mb-1">{f.title}</h3>
@@ -200,7 +198,7 @@ const Index = () => {
       {/* Paystack Payment Section */}
       <section className="max-w-5xl mx-auto px-4 py-10">
         <motion.div initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}>
-          <Card className="border-border/50 overflow-hidden shadow-lg">
+          <Card className="overflow-hidden rounded-2xl border-border/60 shadow-lg shadow-slate-900/5">
             <CardContent className="p-0">
               <div className="grid md:grid-cols-2 items-center">
                 <div className="p-6 md:p-8 space-y-3">
@@ -238,7 +236,7 @@ const Index = () => {
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 max-w-3xl mx-auto">
             <motion.div initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}>
-               <Card className="border-border/50 h-full shadow-sm">
+               <Card className="h-full rounded-2xl border-border/60 bg-card shadow-sm">
                 <CardContent className="p-6">
                   <h3 className="text-sm font-semibold mb-1">Free Trial</h3>
                   <div className="flex items-baseline gap-1 mb-4">
@@ -260,7 +258,7 @@ const Index = () => {
               </Card>
             </motion.div>
             <motion.div initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: 0.1 }}>
-              <Card className="border-primary/30 bg-primary/5 h-full relative overflow-hidden shadow-md">
+              <Card className="relative h-full overflow-hidden rounded-2xl border-primary/30 bg-gradient-to-br from-primary/10 via-primary/5 to-card shadow-lg shadow-primary/10">
                 <div className="absolute top-0 right-0 bg-primary text-primary-foreground text-[10px] px-3 py-0.5 rounded-bl-lg font-medium">Popular</div>
                 <CardContent className="p-6">
                   <div className="flex items-center gap-2 mb-1">
@@ -309,7 +307,7 @@ const Index = () => {
               </ul>
             </motion.div>
             <motion.div initial={{ opacity: 0, x: 20 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true }}>
-              <Card className="border-border/50 overflow-hidden shadow-md">
+              <Card className="overflow-hidden rounded-2xl border-border/60 shadow-md shadow-slate-900/5">
                 <div className="bg-primary/5 px-4 py-2 border-b border-border/50 flex items-center gap-2">
                   <Bot className="h-4 w-4 text-primary" />
                   <span className="text-xs font-semibold">ROCKCBT AI Tutor</span>
@@ -347,7 +345,7 @@ const Index = () => {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
             {steps.map((s, i) => (
               <motion.div key={s.step} initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: i * 0.1 }} className="text-center">
-                <div className="text-3xl font-bold text-primary/20 mb-2">{s.step}</div>
+                <div className="mx-auto mb-3 grid h-12 w-12 place-items-center rounded-2xl bg-primary/10 text-sm font-bold text-primary">{s.step}</div>
                 <h3 className="text-sm font-semibold mb-1">{s.title}</h3>
                 <p className="text-sm text-muted-foreground">{s.desc}</p>
               </motion.div>
@@ -366,7 +364,7 @@ const Index = () => {
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
             {testimonials.map((t, i) => (
               <motion.div key={t.name} initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: i * 0.1 }}>
-                <Card className="border-border/50 h-full shadow-sm">
+                <Card className="h-full rounded-2xl border-border/60 bg-card shadow-sm transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-1 hover:border-primary/20 hover:shadow-md">
                   <CardContent className="p-5">
                     <div className="flex gap-0.5 mb-3">
                       {[...Array(5)].map((_, j) => (

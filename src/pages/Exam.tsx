@@ -396,6 +396,10 @@ const Exam = () => {
   }, [isTimed, loading, trialBlocked, sessionId]);
 
   const currentQuestion = hasMultipleSubjects ? displayedQuestions[currentIndex] : questions[currentIndex];
+  const currentCorrectAnswer = currentQuestion?.correct_answer?.trim().toUpperCase();
+  const correctOption = currentQuestion?.options.find(
+    (option) => option.label.toUpperCase() === currentCorrectAnswer,
+  );
   const activeQuestionIdRef = useRef<string | null>(null);
   const questionTimeSpentRef = useRef<Record<string, number>>({});
   const activeQuestionTimingRef = useRef<{ id: string | null; startedAt: number }>({ id: null, startedAt: Date.now() });
@@ -459,23 +463,51 @@ const Exam = () => {
       void supabase.functions.invoke("sdashapi-practice-feedback", {
         body: { sessionId, position, selectedAnswer: label },
       }).then(({ data, error }) => {
-        if (error || !data?.feedback) {
-          toast({ title: "Answer saved", description: "Explanation could not be loaded. You can continue practising." });
-          if (activeQuestionIdRef.current === questionId) setShowResult(true);
+        const feedback = data?.feedback;
+        const returnedCorrectAnswer = typeof feedback?.correct_answer === "string"
+          ? feedback.correct_answer.trim().toUpperCase()
+          : "";
+        const answeredQuestion = questions.find((question) => question.id === questionId);
+        const hasValidCorrectAnswer = answeredQuestion?.options.some(
+          (option) => option.label.toUpperCase() === returnedCorrectAnswer,
+        );
+        if (error || data?.ok !== true || !feedback || !hasValidCorrectAnswer) {
+          toast({
+            title: "Feedback unavailable",
+            description: data?.message || "Your selection remains visible, but the correct answer and explanation could not be loaded. Select your answer again to retry.",
+          });
           return;
         }
         setQuestions((current) => current.map((question) => question.id === questionId
-          ? { ...question, correct_answer: data.feedback.correct_answer, explanation: data.feedback.solution || null }
+          ? {
+              ...question,
+              correct_answer: returnedCorrectAnswer,
+              explanation: typeof feedback.solution === "string" ? feedback.solution : null,
+            }
           : question));
         if (activeQuestionIdRef.current === questionId) setShowResult(true);
       }).catch(() => {
-        toast({ title: "Answer saved", description: "Explanation could not be loaded. You can continue practising." });
-        if (activeQuestionIdRef.current === questionId) setShowResult(true);
+        toast({
+          title: "Feedback unavailable",
+          description: "Your selection remains visible, but the correct answer and explanation could not be loaded. Select your answer again to retry.",
+        });
       }).finally(() => {
         practiceFeedbackPendingRef.current.delete(questionId);
       });
     } else if (isPractice) {
-      setShowResult(true);
+      const answeredQuestion = questions.find((question) => question.id === questionId);
+      const correctAnswer = answeredQuestion?.correct_answer?.trim().toUpperCase();
+      const hasValidCorrectAnswer = answeredQuestion?.options.some(
+        (option) => option.label.toUpperCase() === correctAnswer,
+      );
+      if (hasValidCorrectAnswer) {
+        setShowResult(true);
+      } else {
+        toast({
+          title: "Feedback unavailable",
+          description: "The correct answer is missing for this question, so your response could not be checked.",
+        });
+      }
     }
   };
 
@@ -1048,7 +1080,7 @@ const Exam = () => {
               )}
               <div className="mb-5 rounded-2xl border border-border/60 bg-card p-4 sm:mb-4 sm:border-0 sm:bg-transparent sm:p-0">
                 <div className="flex items-start justify-between gap-2 mb-1">
-                  <span className="text-xs text-muted-foreground">Q{currentIndex + 1} · {currentQuestion.topic} · {currentQuestion.difficulty}</span>
+                  <span className="min-w-0 text-[13px] font-medium leading-5 text-foreground/70">Q{currentIndex + 1} · {currentQuestion.topic} · {currentQuestion.difficulty}</span>
                   <button type="button" aria-label={flagged.has(currentQuestion.id) ? "Remove question flag" : "Flag question for review"} onClick={toggleFlag} className="shrink-0 rounded-lg p-2 hover:bg-secondary">
                     <Flag className={cn("h-3.5 w-3.5", flagged.has(currentQuestion.id) ? "text-warning fill-warning" : "text-muted-foreground")} />
                   </button>
@@ -1058,8 +1090,8 @@ const Exam = () => {
               <div className="exam-answer-list space-y-2">
                 {currentQuestion.options.map((option) => {
                   const isSelected = answers[currentQuestion.id] === option.label;
-                  const isCorrect = option.label === currentQuestion.correct_answer;
-                  const showFeedback = isPractice && showResult;
+                  const isCorrect = option.label.toUpperCase() === currentCorrectAnswer;
+                  const showFeedback = isPractice && showResult && Boolean(correctOption);
                   return (
                     <div key={option.label}>
                       <motion.button aria-pressed={isSelected} whileTap={{ scale: 0.99 }} onClick={() => selectAnswer(currentQuestion.id, option.label)}
@@ -1073,7 +1105,7 @@ const Exam = () => {
                         {showFeedback && isCorrect && <CheckCircle2 className="h-4 w-4 text-[hsl(var(--success))] shrink-0" />}
                         {showFeedback && isSelected && !isCorrect && <XCircle className="h-4 w-4 text-destructive shrink-0" />}
                       </motion.button>
-                      {showFeedback && (
+                      {showFeedback && isSelected && (
                         <motion.p ref={feedbackRef} initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} className={cn("text-xs mt-1 ml-9 leading-relaxed scroll-mt-24", isCorrect ? "text-[hsl(var(--success))]" : "text-muted-foreground")}>
                           {isCorrect
                             ? `✅ Correct! ${currentQuestion.exam_hint || "Well done!"}`
@@ -1084,13 +1116,14 @@ const Exam = () => {
                   );
                 })}
               </div>
-              {isPractice && showResult && (
+              {isPractice && showResult && correctOption && (
                 <motion.div ref={explanationRef} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="mt-3 p-3 bg-secondary/50 rounded-lg scroll-mt-24">
+                  <p className="mb-1 text-sm font-semibold">Correct answer: {correctOption.label}) {correctOption.text}</p>
                   <p className="text-xs uppercase tracking-wider text-muted-foreground font-semibold mb-1">Explanation</p>
                   <p className="text-sm leading-relaxed">{cleanQuestionExplanation(currentQuestion.explanation) || "An explanation is not available for this question yet."}</p>
                 </motion.div>
               )}
-              {isPractice && showResult && (
+              {isPractice && showResult && correctOption && (
                 <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }} className="mt-2">
                   <p className="text-xs font-medium text-primary">{getMotivationalMessage()}</p>
                   {shouldShowTip() && (

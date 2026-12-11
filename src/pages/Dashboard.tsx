@@ -253,7 +253,7 @@ const Dashboard = () => {
         <div className="dashboard-content-grid">
           <div className="dashboard-primary">
             <section data-tour="exam-modes" className="mt-6">
-              <div className="mb-3 flex items-center justify-between"><h2 className="text-base font-extrabold tracking-tight text-slate-900">Exam Modes</h2><span className="text-[11px] font-medium text-slate-400">Choose how to study</span></div>
+              <div className="mb-3 flex items-center justify-between"><h2 className="text-base font-extrabold tracking-tight text-slate-900">Exam Modes</h2><span className="text-xs font-medium text-slate-600">Choose how to study</span></div>
               <div className="dashboard-mode-grid">
                 {allModeCards.map((mode, index) => {
                   const Icon = mode.icon;
@@ -266,7 +266,7 @@ const Dashboard = () => {
                           <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${iconColors[index % iconColors.length]}`}><Icon className="h-5 w-5" /></span>
                           <span className="min-w-0">
                             <span className="flex items-center gap-1 text-[13px] font-bold text-slate-900">{mode.name}{locked ? <Lock className="h-3 w-3 text-slate-400" /> : null}</span>
-                            <span className="mt-1 block text-xs leading-4 text-slate-500">{mode.description}</span>
+                            <span className="mt-1 block text-xs leading-4 text-slate-600">{mode.description}</span>
                           </span>
                         </CardContent>
                       </Card>
@@ -284,8 +284,8 @@ const Dashboard = () => {
                 </div>
                 <label className="dashboard-subject-search relative block w-full sm:max-w-[260px]">
                   <span className="sr-only">Search subjects</span>
-                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                  <Input value={subjectSearch} onChange={(event) => setSubjectSearch(event.target.value)} placeholder="Search subjects" className="h-11 rounded-xl border-slate-200 bg-white pl-9 text-xs sm:h-9" />
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+                  <Input value={subjectSearch} onChange={(event) => setSubjectSearch(event.target.value)} placeholder="Search subjects" className="h-11 rounded-xl border-slate-200 bg-white pl-9 text-sm sm:h-9" />
                 </label>
               </div>
               {filteredSubjects.length > 0 ? (
@@ -297,9 +297,9 @@ const Dashboard = () => {
                           <span className={`dashboard-subject-icon flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${["bg-blue-50 text-blue-600","bg-indigo-50 text-indigo-600","bg-cyan-50 text-cyan-700","bg-violet-50 text-violet-600","bg-emerald-50 text-emerald-600"][index % 5]}`}><subject.icon className="h-4 w-4" /></span>
                           <span className="min-w-0 flex-1">
                             <span className="dashboard-subject-name block truncate text-[13px] font-bold text-slate-800">{subject.name}</span>
-                            <span className="mt-0.5 block truncate text-[11px] text-slate-500">Explore questions</span>
+                            <span className="mt-0.5 block truncate text-xs text-slate-600">Practice</span>
                           </span>
-                          <ChevronRight className="dashboard-subject-arrow h-3.5 w-3.5 shrink-0 text-slate-300" />
+                          <ChevronRight className="dashboard-subject-arrow h-3.5 w-3.5 shrink-0 text-slate-400" />
                         </CardContent>
                       </Card>
                     </motion.div>

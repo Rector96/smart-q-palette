@@ -250,3 +250,22 @@
     touch-action: manipulation;
   }
 }
+
+@media (max-width: 1023px) {
+  .exam-workspace {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .exam-question-main {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+  }
+
+  .exam-question-card {
+    width: 100%;
+    max-width: 760px;
+    margin: auto;
+  }
+}
