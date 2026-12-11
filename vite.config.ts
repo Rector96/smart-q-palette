@@ -57,6 +57,10 @@ export default defineConfig(({ mode }) => ({
       },
     }),
   ].filter(Boolean),
+  ssr: {
+    // Bundle React Router during the SEO prerender step so Vite can load its ESM exports.
+    noExternal: ["react-router-dom"],
+  },
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),
