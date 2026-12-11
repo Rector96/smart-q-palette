@@ -30,6 +30,7 @@ const AdminLibrary = () => {
   const { toast } = useToast();
   const [items, setItems] = useState<LibraryItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<LibraryItem | null>(null);
   const [saving, setSaving] = useState(false);
@@ -48,9 +49,17 @@ const AdminLibrary = () => {
   const [targetLevel, setTargetLevel] = useState("");
 
   const fetchItems = async () => {
-    const { data } = await supabase.from("digital_library").select("*").order("created_at", { ascending: false });
-    if (data) setItems(data);
-    setLoading(false);
+    setLoading(true);
+    setLoadError(null);
+    try {
+      const { data, error } = await supabase.from("digital_library").select("*").order("created_at", { ascending: false });
+      if (error) throw error;
+      setItems(data || []);
+    } catch (error) {
+      setLoadError(error instanceof Error ? error.message : "Could not load library items.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   useEffect(() => { fetchItems(); }, []);
@@ -265,7 +274,13 @@ const AdminLibrary = () => {
         </AnimatePresence>
 
         {/* Items List */}
-        {loading ? (
+        {loadError ? (
+          <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-center text-sm text-destructive">
+            <p>Library items could not be loaded.</p>
+            <p className="mt-1 text-xs">{loadError}</p>
+            <Button size="sm" variant="outline" className="mt-3" onClick={() => void fetchItems()}>Try again</Button>
+          </div>
+        ) : loading ? (
           <p className="text-sm text-muted-foreground text-center py-8">Loading...</p>
         ) : items.length === 0 ? (
           <div className="text-center py-12 space-y-2">

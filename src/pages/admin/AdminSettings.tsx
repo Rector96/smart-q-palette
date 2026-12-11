@@ -1,21 +1,9 @@
-import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Shield, ArrowLeft, Save } from "lucide-react";
-import { useToast } from "@/hooks/use-toast";
+import { Shield, ArrowLeft, Info } from "lucide-react";
+import { FREE_EXAM_TRIAL_LIMIT, LIFETIME_PRO_PRICE_NGN } from "@/lib/accessPolicy";
 
 const AdminSettings = () => {
-  const { toast } = useToast();
-  const [pricing, setPricing] = useState("2500");
-  const [trialLimit, setTrialLimit] = useState("2");
-
-  const handleSave = () => {
-    toast({ title: "Settings saved", description: `Price: ₦${pricing}, Trials: ${trialLimit}` });
-  };
-
   return (
     <div className="min-h-screen bg-background">
       <header className="border-b border-border bg-card/80 backdrop-blur-sm sticky top-0 z-10">
@@ -29,20 +17,21 @@ const AdminSettings = () => {
       <main className="max-w-2xl mx-auto px-4 py-6 space-y-4">
         <Card className="border-border/50">
           <CardHeader className="pb-3">
-            <CardTitle className="text-sm">Pricing & Access</CardTitle>
+            <CardTitle className="text-sm">Active pricing & access policy</CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
-            <div>
-              <Label className="text-xs">Subscription Price (₦)</Label>
-              <Input value={pricing} onChange={(e) => setPricing(e.target.value)} className="h-9 text-sm" type="number" />
+            <div className="flex items-center justify-between gap-4 rounded-lg border p-3">
+              <span className="text-sm text-muted-foreground">Lifetime subscription price</span>
+              <span className="text-sm font-semibold">₦{LIFETIME_PRO_PRICE_NGN.toLocaleString()}</span>
             </div>
-            <div>
-              <Label className="text-xs">Free Trial Limit</Label>
-              <Input value={trialLimit} onChange={(e) => setTrialLimit(e.target.value)} className="h-9 text-sm" type="number" />
+            <div className="flex items-center justify-between gap-4 rounded-lg border p-3">
+              <span className="text-sm text-muted-foreground">Free exam sessions per account</span>
+              <span className="text-sm font-semibold">{FREE_EXAM_TRIAL_LIMIT}</span>
             </div>
-            <Button size="sm" className="h-8 text-xs" onClick={handleSave}>
-              <Save className="h-3.5 w-3.5 mr-1" /> Save Settings
-            </Button>
+            <div className="flex gap-2 rounded-lg border border-primary/20 bg-primary/[0.04] p-3 text-xs leading-5 text-muted-foreground">
+              <Info className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+              <p>These values are enforced by the payment and exam services. They are shown here for reference and cannot be changed from this page.</p>
+            </div>
           </CardContent>
         </Card>
       </main>

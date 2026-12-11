@@ -19,6 +19,7 @@ import DesktopHeader from "@/components/DesktopHeader";
 import OnboardingTour, { useOnboardingTour } from "@/components/OnboardingTour";
 import { useOnlinePresence } from "@/hooks/useOnlinePresence";
 import SEOHead from "@/components/SEOHead";
+import { FREE_EXAM_TRIAL_LIMIT } from "@/lib/accessPolicy";
 import "./Dashboard.css";
 import type { LucideIcon } from "lucide-react";
 
@@ -116,7 +117,7 @@ const Dashboard = () => {
     return () => { active = false; };
   }, [user]);
 
-  const attemptsLeft = Math.max(0, 10 - profile.trial_count);
+  const attemptsLeft = Math.max(0, FREE_EXAM_TRIAL_LIMIT - profile.trial_count);
   const isPro = profile.is_subscribed;
 
   const handleStartTest = () => {
@@ -198,7 +199,7 @@ const Dashboard = () => {
             <div className="pointer-events-none absolute right-16 top-20 h-40 w-40 rounded-full border border-white/10 bg-white/[0.04]" />
             <div className="relative z-10 flex h-full flex-col items-start">
               <div className="mb-3 inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/15 px-3 py-1 text-[11px] font-semibold text-blue-50 backdrop-blur-md">
-                {isPro ? <><Crown className="h-3.5 w-3.5" /> Pro Member</> : <><Shield className="h-3.5 w-3.5" /> Free Plan · {attemptsLeft}/10 attempts</>}
+                {isPro ? <><Crown className="h-3.5 w-3.5" /> Pro Member</> : <><Shield className="h-3.5 w-3.5" /> Free Plan · {attemptsLeft}/{FREE_EXAM_TRIAL_LIMIT} attempts</>}
               </div>
               <h1 className="text-[22px] font-extrabold leading-tight tracking-tight sm:text-3xl">Welcome back{getSurname(profile.full_name) ? `, ${getSurname(profile.full_name)}` : ""} 👋</h1>
               <p className="mt-2 max-w-lg text-[13px] leading-relaxed text-blue-100 sm:text-sm">

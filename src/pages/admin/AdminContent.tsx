@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from "react";
+import { useCallback, useEffect, useState, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Link } from "react-router-dom";
 import { Card, CardContent } from "@/components/ui/card";
@@ -19,6 +19,8 @@ const normalizeDiagramFileName = (name: string) =>
 
 const AdminContent = () => {
   const [subjectCounts, setSubjectCounts] = useState<Record<string, { total: number; byYear: Record<string, number> }>>({});
+  const [countsLoading, setCountsLoading] = useState(true);
+  const [countsError, setCountsError] = useState<string | null>(null);
   const [showAdd, setShowAdd] = useState(false);
   const [showCSV, setShowCSV] = useState(false);
   const [form, setForm] = useState({ subject: "", examination: "JAMB", year: "", topic: "", question_text: "", option_a: "", option_b: "", option_c: "", option_d: "", option_e: "", correct_answer: "A", explanation: "", diagram_url: "", difficulty: "medium" });
@@ -42,33 +44,32 @@ const AdminContent = () => {
     !diagramFiles.some((file) => normalizeDiagramFileName(file.name) === normalizeDiagramFileName(name)),
   );
 
-  const fetchCounts = async () => {
+  const fetchCounts = useCallback(async () => {
+    setCountsLoading(true);
+    setCountsError(null);
     const counts: Record<string, { total: number; byYear: Record<string, number> }> = {};
     SUBJECTS.forEach((subject) => { counts[subject.id] = { total: 0, byYear: {} }; });
-    const pageSize = 1000;
-    for (let offset = 0; ; offset += pageSize) {
-      const { data, error } = await supabase
-        .from("questions")
-        .select("subject,year,examination")
-        .order("subject")
-        .range(offset, offset + pageSize - 1);
-      if (error) {
-        toast({ title: "Could not load question counts", description: error.message, variant: "destructive" });
-        break;
-      }
+    try {
+      const { data, error } = await supabase.rpc("admin_question_counts");
+      if (error) throw error;
       (data || []).forEach((question) => {
         const subject = String(question.subject || "").toLowerCase();
         if (!counts[subject]) counts[subject] = { total: 0, byYear: {} };
-        counts[subject].total += 1;
+        counts[subject].total += Number(question.total || 0);
         const yearKey = question.year ? `${question.examination || "Other"} · ${question.year}` : "Year not set";
-        counts[subject].byYear[yearKey] = (counts[subject].byYear[yearKey] || 0) + 1;
+        counts[subject].byYear[yearKey] = (counts[subject].byYear[yearKey] || 0) + Number(question.total || 0);
       });
-      if (!data || data.length < pageSize) break;
+      setSubjectCounts(counts);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Could not load question counts.";
+      setCountsError(message);
+      toast({ title: "Could not load question counts", description: message, variant: "destructive" });
+    } finally {
+      setCountsLoading(false);
     }
-    setSubjectCounts(counts);
-  };
+  }, [toast]);
 
-  useEffect(() => { fetchCounts(); }, []);
+  useEffect(() => { void fetchCounts(); }, [fetchCounts]);
 
   const handleAdd = async () => {
     const questionYear = Number(form.year);
@@ -466,6 +467,15 @@ const AdminContent = () => {
             <h2 className="text-sm font-bold">Question Bank by Subject and Year</h2>
             <p className="text-sm leading-relaxed text-muted-foreground">Track how many questions are available for each examination year. Counts include all questions in the admin bank.</p>
           </div>
+          {countsError && (
+            <div role="alert" className="flex flex-col gap-2 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive sm:flex-row sm:items-center sm:justify-between">
+              <span>Question counts could not be loaded: {countsError}</span>
+              <Button size="sm" variant="outline" onClick={() => void fetchCounts()}>Try again</Button>
+            </div>
+          )}
+          {countsLoading ? (
+            <p role="status" className="py-8 text-center text-sm text-muted-foreground">Loading question counts…</p>
+          ) : !countsError && (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {SUBJECTS.map((s) => {
               const summary = subjectCounts[s.id] || { total: 0, byYear: {} };
@@ -497,6 +507,7 @@ const AdminContent = () => {
               );
             })}
           </div>
+          )}
         </section>
       </main>
     </div>

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Link } from "react-router-dom";
 import { Card, CardContent } from "@/components/ui/card";
@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { ArrowLeft, Search, UserCheck, UserX, Crown, Headset, Loader2, Trash2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useAdmin } from "@/hooks/useAdmin";
+import { FREE_EXAM_TRIAL_LIMIT } from "@/lib/accessPolicy";
 
 interface Profile {
   id: string; user_id: string; full_name: string | null; email: string | null;
@@ -22,35 +23,71 @@ const AdminUsers = () => {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const fetchVersion = useRef(0);
   const { toast } = useToast();
   const { isAdmin, isSupportAgent } = useAdmin();
 
-  const fetchUsers = async () => {
+  const fetchUsers = useCallback(async (term: string) => {
+    const requestVersion = ++fetchVersion.current;
     setLoading(true);
-    const term = search.trim();
-    const [byName, byEmail] = term ? await Promise.all([
-      supabase.from("profiles").select("*").is("anonymized_at", null).ilike("full_name", "%" + term + "%").order("created_at", { ascending: false }).limit(60),
-      supabase.from("profiles").select("*").is("anonymized_at", null).ilike("email", "%" + term + "%").order("created_at", { ascending: false }).limit(60),
-    ]) : [await supabase.from("profiles").select("*").is("anonymized_at", null).order("created_at", { ascending: false }).limit(60), { data: [], error: null }];
-    const error = byName.error || byEmail.error;
-    if (error) {
-      setLoadError("Could not load customers. Please check your access and try again.");
-      setUsers([]);
-    } else {
-      setLoadError(null);
-      const unique = new Map<string, Profile>();
-      [...(byName.data || []), ...(byEmail.data || [])].forEach((p) => unique.set(p.user_id, p as Profile));
-      setUsers(Array.from(unique.values()).sort((a,b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()));
-    }
-    if (isAdmin) {
-      const { data: roles } = await supabase.from("user_roles").select("user_id, role").in("role", ["admin", "moderator"]);
-      setSupportIds((roles || []).filter((r) => r.role === "moderator").map((r) => r.user_id));
-      setAdminIds((roles || []).filter((r) => r.role === "admin").map((r) => r.user_id));
-    }
-    setLoading(false);
-  };
+    setLoadError(null);
+    const profileFields = "id,user_id,full_name,email,is_subscribed,trial_count,created_at,anonymized_at";
 
-  useEffect(() => { void fetchUsers(); }, [search, isAdmin]);
+    try {
+      const profileQueries = term ? [
+        supabase.from("profiles").select(profileFields).is("anonymized_at", null).ilike("full_name", `%${term}%`).order("created_at", { ascending: false }).limit(60),
+        supabase.from("profiles").select(profileFields).is("anonymized_at", null).ilike("email", `%${term}%`).order("created_at", { ascending: false }).limit(60),
+      ] : [
+        supabase.from("profiles").select(profileFields).is("anonymized_at", null).order("created_at", { ascending: false }).limit(60),
+      ];
+      const [profileResults, rolesResult] = await Promise.all([
+        Promise.all(profileQueries),
+        isAdmin
+          ? supabase.from("user_roles").select("user_id, role").in("role", ["admin", "moderator"])
+          : Promise.resolve({ data: [], error: null }),
+      ]);
+      if (requestVersion !== fetchVersion.current) return;
+
+      const profileError = profileResults.find((result) => result.error)?.error;
+      if (profileError) {
+        setLoadError("Could not load customers. Please check your access and try again.");
+        setUsers([]);
+      } else {
+        const byName = profileResults[0];
+        const byEmail = profileResults[1];
+        const unique = new Map<string, Profile>();
+        [...(byName?.data || []), ...(byEmail?.data || [])].forEach((p) => unique.set(p.user_id, p as Profile));
+        setUsers(Array.from(unique.values()).sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()));
+      }
+
+      if (isAdmin) {
+        if (rolesResult.error) {
+          setLoadError("Customer records loaded, but staff access details could not be loaded. Please refresh.");
+        } else {
+          setSupportIds(rolesResult.data.filter((role) => role.role === "moderator").map((role) => role.user_id));
+          setAdminIds(rolesResult.data.filter((role) => role.role === "admin").map((role) => role.user_id));
+        }
+      } else {
+        setSupportIds([]);
+        setAdminIds([]);
+      }
+    } catch (error) {
+      if (requestVersion === fetchVersion.current) {
+        setLoadError(error instanceof Error ? error.message : "Could not load customers. Please try again.");
+        setUsers([]);
+      }
+    } finally {
+      if (requestVersion === fetchVersion.current) setLoading(false);
+    }
+  }, [isAdmin]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => { void fetchUsers(search.trim()); }, search.trim() ? 250 : 0);
+    return () => {
+      window.clearTimeout(timer);
+      fetchVersion.current += 1;
+    };
+  }, [fetchUsers, search]);
 
   const toggleSubscription = async (userId: string, current: boolean) => {
     const next = !current;
@@ -60,7 +97,7 @@ const AdminUsers = () => {
     setBusyId(null);
     if (error) { toast({ title: "Action failed", description: error.message, variant: "destructive" }); return; }
     toast({ title: next ? "Paid access granted" : "Paid access removed" });
-    await fetchUsers();
+    await fetchUsers(search.trim());
   };
 
   const toggleSupportRole = async (userId: string) => {
@@ -72,7 +109,7 @@ const AdminUsers = () => {
     setBusyId(null);
     if (error) { toast({ title: "Could not update staff access", description: error.message, variant: "destructive" }); return; }
     toast({ title: enabled ? "Customer-care access enabled" : "Customer-care access removed" });
-    await fetchUsers();
+    await fetchUsers(search.trim());
   };
 
   const resetTrials = async (userId: string) => {
@@ -82,7 +119,7 @@ const AdminUsers = () => {
     setBusyId(null);
     if (error) { toast({ title: "Action failed", description: error.message, variant: "destructive" }); return; }
     toast({ title: "Trial counter reset" });
-    await fetchUsers();
+    await fetchUsers(search.trim());
   };
 
   const anonymizeStudent = async (user: Profile) => {
@@ -108,12 +145,12 @@ const AdminUsers = () => {
         description: data?.error || error?.message || "The account was not confirmed as fully removed.",
         variant: "destructive",
       });
-      await fetchUsers();
+      await fetchUsers(search.trim());
       return;
     }
 
     toast({ title: "Student account anonymized", description: "Login disabled. Exam statistics and required financial records were retained." });
-    await fetchUsers();
+    await fetchUsers(search.trim());
   };
 
   return (
@@ -148,7 +185,7 @@ const AdminUsers = () => {
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2"><p className="truncate text-sm font-semibold">{u.full_name || "Unnamed customer"}</p><Badge variant={u.is_subscribed ? "default" : "secondary"}>{u.is_subscribed ? "Paid access" : "Free account"}</Badge>{isAdminAccount && <Badge variant="outline" className="border-primary/30 text-primary">Administrator</Badge>}{isSupport && <Badge variant="outline" className="border-primary/30 text-primary"><Headset className="mr-1 h-3 w-3" /> Customer care</Badge>}</div>
                   <p className="mt-1 break-all text-sm text-muted-foreground">{u.email || "No email on profile"}</p>
-                  <p className="mt-1 text-xs text-muted-foreground">Joined {new Date(u.created_at).toLocaleDateString()} · Trial uses: {u.trial_count}/2</p>
+                  <p className="mt-1 text-xs text-muted-foreground">Joined {new Date(u.created_at).toLocaleDateString()} · Trial uses: {u.trial_count}/{FREE_EXAM_TRIAL_LIMIT}</p>
                 </div>
                 {isAdmin && <div className="flex flex-wrap gap-2">
                   <Button variant={u.is_subscribed ? "outline" : "default"} size="sm" onClick={() => void toggleSubscription(u.user_id, u.is_subscribed)} disabled={busyId === u.user_id}>
