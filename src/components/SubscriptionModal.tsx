@@ -6,6 +6,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { motion } from "framer-motion";
+import { LIFETIME_PRO_PRICE_NGN } from "@/lib/accessPolicy";
 
 interface Props {
   open: boolean;
@@ -24,7 +25,7 @@ const SubscriptionModal = ({ open, onOpenChange }: Props) => {
     try {
       const res = await supabase.functions.invoke("paystack-initialize", {
         body: {
-          amount: 250000,
+          amount: LIFETIME_PRO_PRICE_NGN * 100,
           callback_url: `${window.location.origin}/dashboard?payment=verify`,
         },
       });
@@ -90,7 +91,7 @@ const SubscriptionModal = ({ open, onOpenChange }: Props) => {
         {/* Content */}
         <div className="p-8">
           <p className="text-muted-foreground text-center text-sm leading-relaxed mb-6">
-            You've reached your free limit. Unlock unlimited exams, AI Tutor, and advanced features for just <span className="font-bold text-foreground">₦2,500</span> — lifetime access!
+            You've reached your free limit. Unlock unlimited exams, AI Tutor, and advanced features for just <span className="font-bold text-foreground">₦{LIFETIME_PRO_PRICE_NGN.toLocaleString()}</span> — lifetime access!
           </p>
 
           {/* Benefits */}
@@ -115,7 +116,7 @@ const SubscriptionModal = ({ open, onOpenChange }: Props) => {
           <div className="bg-gradient-to-br from-primary/5 to-[hsl(262,83%,58%)]/5 rounded-2xl p-4 mb-8 border border-primary/10">
             <p className="text-muted-foreground text-[10px] font-medium tracking-wide uppercase mb-2">ONE-TIME PAYMENT</p>
             <div className="flex items-baseline gap-2">
-              <span className="text-4xl font-bold">₦2,500</span>
+              <span className="text-4xl font-bold">₦{LIFETIME_PRO_PRICE_NGN.toLocaleString()}</span>
               <span className="text-muted-foreground text-sm font-medium">/lifetime</span>
             </div>
             <p className="text-muted-foreground text-xs mt-2">Pay once. Lifetime access. No recurring charges.</p>

@@ -21,7 +21,9 @@ const PageLoader = () => {
         <motion.img
           src={logoImg}
           alt=""
-          className="h-20 sm:h-24 md:h-28 w-auto object-contain"
+          width={120}
+          height={120}
+          className="h-16 w-16 object-contain md:h-[120px] md:w-[120px]"
           animate={shouldReduceMotion ? { scale: 1 } : { scale: [1, 1.05, 1] }}
           transition={shouldReduceMotion ? { duration: 0 } : { duration: 1.5, repeat: Infinity, ease: "easeInOut" }}
         />

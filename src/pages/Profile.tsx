@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   ArrowLeft, Trophy, Target, Clock, Flame, ChevronRight, LogOut,
-  User, Bell, HelpCircle, Pencil, Award, Camera, Check
+  User, Bell, Pencil, Award, Camera, Check, Headset
 } from "lucide-react";
 import { motion } from "framer-motion";
 import { XAxis, YAxis, CartesianGrid, ResponsiveContainer, Area, AreaChart } from "recharts";
@@ -185,7 +185,6 @@ const Profile = () => {
     { icon: User, label: "Account Settings", action: () => navigate("/account") },
     { icon: Bell, label: "Notification Preferences", action: () => toast({ title: "Coming soon", description: "Notification settings will be available soon." }) },
     { icon: Clock, label: "Replay Dashboard Tour (Mobile)", action: () => { localStorage.removeItem("weblines_tour_completed"); navigate("/dashboard"); toast({ title: "Tour reset!", description: "The onboarding tour will play on your next mobile dashboard visit." }); } },
-    { icon: HelpCircle, label: "Help & Support", action: () => navigate("/contact") },
   ];
 
   const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.replace(/_/g, " ").slice(1);
@@ -350,6 +349,29 @@ const Profile = () => {
                     <ChevronRight aria-hidden="true" className="h-4 w-4 shrink-0 text-[#8a919e]" />
                   </button>
                 ))}
+              </CardContent>
+            </Card>
+          </section>
+
+          <section className="profile-grid-support">
+            <Card className="rounded-[22px] border-[#e7e2f2] bg-white shadow-[0_5px_18px_rgba(27,39,61,0.06)]">
+              <CardContent className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:p-5">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#7435df]/10 text-[#7435df]">
+                  <Headset aria-hidden="true" className="h-5 w-5" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <h2 className="text-sm font-semibold text-[#171b2d]">Need help with ROCKCBT?</h2>
+                  <p className="mt-1 text-sm leading-5 text-[#687386]">
+                    Contact our team about your account, exams, or learning materials.
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  className="min-h-11 w-full shrink-0 rounded-xl bg-[#7435df] px-4 text-white hover:bg-[#6424d7] sm:w-auto"
+                  onClick={() => navigate("/contact")}
+                >
+                  Contact support <ChevronRight aria-hidden="true" className="ml-1 h-4 w-4" />
+                </Button>
               </CardContent>
             </Card>
           </section>

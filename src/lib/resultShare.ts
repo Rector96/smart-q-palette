@@ -230,22 +230,143 @@ async function drawLandscapeResultShareCard(canvas: HTMLCanvasElement, data: Res
 }
 
 export async function drawReferralShareCard(canvas: HTMLCanvasElement, referralCode: string, siteHost: string): Promise<void> {
-  const width = 1200; const height = 675; canvas.width = width; canvas.height = height;
+  const width = 1000; const height = 630; canvas.width = width; canvas.height = height;
   const context = canvas.getContext('2d');
   if (!context) throw new Error('This browser cannot create a share card image.');
+  const cardShape = () => roundedRect(context, 14, 14, width - 28, height - 28, 48);
   const background = context.createLinearGradient(0, 0, width, height);
-  background.addColorStop(0, '#102f82'); background.addColorStop(0.58, '#1754cf'); background.addColorStop(1, '#2877e8');
-  context.fillStyle = background; context.fillRect(0, 0, width, height);
-  context.globalAlpha = 0.11; context.fillStyle = '#ffffff'; context.beginPath(); context.arc(1080, 80, 220, 0, Math.PI * 2); context.fill(); context.beginPath(); context.arc(80, 650, 180, 0, Math.PI * 2); context.fill(); context.globalAlpha = 1;
-  await drawBrandLogo(context, 64, 34, 50);
-  context.fillStyle = '#ffffff'; context.font = '800 48px system-ui, -apple-system, Segoe UI, sans-serif'; context.fillText('ROCKCBT', 124, 92);
-  context.fillStyle = 'rgba(255,255,255,.78)'; context.font = '700 25px system-ui, -apple-system, Segoe UI, sans-serif'; context.fillText('REFER  •  PRACTISE  •  EARN', 68, 142);
-  context.font = '800 86px system-ui, -apple-system, Segoe UI, sans-serif'; context.fillStyle = '#ffffff'; context.fillText('Invite friends. Earn', 64, 280);
-  context.fillStyle = '#8ef0c2'; context.font = '900 142px system-ui, -apple-system, Segoe UI, sans-serif'; context.fillText('₦500', 60, 438);
-  context.fillStyle = '#ffffff'; context.font = '650 38px system-ui, -apple-system, Segoe UI, sans-serif'; context.fillText('for every successful subscription', 66, 496);
-  context.fillStyle = '#ffffff'; roundedRect(context, 64, 540, 1072, 90, 26); context.fill();
-  context.fillStyle = '#18345f'; context.font = '700 29px system-ui, -apple-system, Segoe UI, sans-serif'; context.textAlign = 'center';
-  const codeLine = referralCode ? ('My referral code: ' + referralCode + '  •  ' + siteHost) : siteHost; context.fillText(codeLine, width / 2, 596); context.textAlign = 'start';
+  background.addColorStop(0, '#101a4d');
+  background.addColorStop(0.52, '#1748b8');
+  background.addColorStop(1, '#4338a8');
+  cardShape();
+  context.fillStyle = background;
+  context.fill();
+  context.save();
+  cardShape();
+  context.clip();
+
+  const shine = context.createRadialGradient(830, 80, 20, 830, 80, 420);
+  shine.addColorStop(0, 'rgba(147,197,253,.3)');
+  shine.addColorStop(1, 'rgba(147,197,253,0)');
+  context.fillStyle = shine;
+  context.fillRect(0, 0, width, height);
+
+  context.strokeStyle = 'rgba(255,255,255,.08)';
+  context.lineWidth = 2;
+  context.beginPath();
+  context.arc(945, 420, 270, Math.PI * 1.05, Math.PI * 1.8);
+  context.stroke();
+  context.beginPath();
+  context.arc(945, 420, 310, Math.PI * 1.05, Math.PI * 1.8);
+  context.stroke();
+  context.restore();
+
+  context.strokeStyle = 'rgba(255,255,255,.24)';
+  context.lineWidth = 2;
+  cardShape();
+  context.stroke();
+
+  await drawBrandLogo(context, 58, 46, 54);
+  context.fillStyle = '#ffffff';
+  context.font = '800 38px system-ui, -apple-system, Segoe UI, sans-serif';
+  context.fillText('ROCKCBT', 126, 83);
+  context.fillStyle = 'rgba(255,255,255,.76)';
+  context.font = '600 16px system-ui, -apple-system, Segoe UI, sans-serif';
+  context.fillText('REFER  •  PRACTISE  •  EARN', 128, 109);
+
+  roundedRect(context, 728, 54, 210, 42, 21);
+  context.fillStyle = 'rgba(255,255,255,.12)';
+  context.fill();
+  context.strokeStyle = 'rgba(255,255,255,.2)';
+  context.stroke();
+  context.fillStyle = '#ffffff';
+  context.font = '700 16px system-ui, -apple-system, Segoe UI, sans-serif';
+  context.textAlign = 'center';
+  context.fillText('REFERRAL REWARDS', 833, 81);
+  context.textAlign = 'start';
+
+  const chipX = 756;
+  const chipY = 192;
+  const chipWidth = 132;
+  const chipHeight = 96;
+  const chipGradient = context.createLinearGradient(chipX, chipY, chipX + chipWidth, chipY + chipHeight);
+  chipGradient.addColorStop(0, '#f7e7b5');
+  chipGradient.addColorStop(0.48, '#cfb873');
+  chipGradient.addColorStop(1, '#f3e5b3');
+  roundedRect(context, chipX, chipY, chipWidth, chipHeight, 16);
+  context.fillStyle = chipGradient;
+  context.fill();
+  context.strokeStyle = 'rgba(74,54,10,.5)';
+  context.lineWidth = 2;
+  context.stroke();
+  context.strokeStyle = 'rgba(92,70,25,.45)';
+  context.lineWidth = 2;
+  context.beginPath();
+  context.moveTo(chipX + 44, chipY + 2);
+  context.lineTo(chipX + 44, chipY + chipHeight - 2);
+  context.moveTo(chipX + 88, chipY + 2);
+  context.lineTo(chipX + 88, chipY + chipHeight - 2);
+  context.moveTo(chipX + 2, chipY + 48);
+  context.lineTo(chipX + chipWidth - 2, chipY + 48);
+  context.stroke();
+
+  context.strokeStyle = 'rgba(255,255,255,.9)';
+  context.lineWidth = 6;
+  for (const radius of [18, 35, 52]) {
+    context.beginPath();
+    context.arc(924, 240, radius, -Math.PI / 3, Math.PI / 3);
+    context.stroke();
+  }
+
+  context.fillStyle = 'rgba(255,255,255,.76)';
+  context.font = '700 20px system-ui, -apple-system, Segoe UI, sans-serif';
+  context.fillText('EARN', 70, 223);
+  context.fillStyle = '#ffffff';
+  context.font = '900 138px system-ui, -apple-system, Segoe UI, sans-serif';
+  context.fillText('₦500', 62, 365);
+  context.fillStyle = '#d8e6ff';
+  context.font = '700 27px system-ui, -apple-system, Segoe UI, sans-serif';
+  context.fillText('PER SUCCESSFUL SUBSCRIPTION', 72, 408);
+
+  roundedRect(context, 58, 463, 884, 102, 22);
+  context.fillStyle = 'rgba(5,15,54,.36)';
+  context.fill();
+  context.strokeStyle = 'rgba(255,255,255,.19)';
+  context.lineWidth = 2;
+  context.stroke();
+
+  context.fillStyle = 'rgba(255,255,255,.68)';
+  context.font = '600 15px system-ui, -apple-system, Segoe UI, sans-serif';
+  context.fillText('YOUR REFERRAL CODE', 84, 493);
+  context.fillStyle = '#ffffff';
+  context.font = '800 34px system-ui, -apple-system, Segoe UI, sans-serif';
+  context.fillText(referralCode || 'ROCKCBT', 84, 540);
+
+  context.strokeStyle = 'rgba(255,255,255,.24)';
+  context.lineWidth = 2;
+  context.beginPath();
+  context.moveTo(494, 480);
+  context.lineTo(494, 548);
+  context.stroke();
+
+  context.fillStyle = 'rgba(255,255,255,.68)';
+  context.font = '600 15px system-ui, -apple-system, Segoe UI, sans-serif';
+  context.fillText('INVITE AT', 530, 493);
+  let hostFontSize = 25;
+  context.font = `700 ${hostFontSize}px system-ui, -apple-system, Segoe UI, sans-serif`;
+  while (context.measureText(siteHost).width > 370 && hostFontSize > 16) {
+    hostFontSize -= 1;
+    context.font = `700 ${hostFontSize}px system-ui, -apple-system, Segoe UI, sans-serif`;
+  }
+  context.fillStyle = '#ffffff';
+  context.fillText(siteHost, 530, 540);
+
+  context.fillStyle = 'rgba(255,255,255,.65)';
+  context.font = '600 14px system-ui, -apple-system, Segoe UI, sans-serif';
+  context.fillText('SHARE YOUR LINK TO EARN', 70, 600);
+  context.textAlign = 'right';
+  context.fillText('ROCKCBT  •  LEARN. PRACTISE. SUCCEED.', 930, 600);
+  context.textAlign = 'start';
 }
 async function drawBrandLogo(context: CanvasRenderingContext2D, x: number, y: number, size: number): Promise<void> {
   const image = new Image();

@@ -996,6 +996,14 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      admin_payment_totals: {
+        Args: Record<PropertyKey, never>
+        Returns: { net_revenue: number; refunds: number }[]
+      }
+      admin_question_counts: {
+        Args: Record<PropertyKey, never>
+        Returns: { examination: string; subject: string; total: number; year: number | null }[]
+      }
       create_result_share_card: {
         Args: {
           p_first_name: string

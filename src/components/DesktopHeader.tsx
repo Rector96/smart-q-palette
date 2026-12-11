@@ -1,24 +1,32 @@
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
-import { Crown, ChevronDown, Shield, UserRound, LogOut } from "lucide-react";
+import { Crown, ChevronDown, Shield, UserRound, Headset, LogOut } from "lucide-react";
 import { useAdmin } from "@/hooks/useAdmin";
 import NotificationBell from "@/components/NotificationBell";
 import { Badge } from "@/components/ui/badge";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import Logo from "@/components/Logo";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
 
 interface DesktopHeaderProps { profileName: string | null; isPro: boolean; }
 
-const getSurname = (fullName: string | null) => {
-  const parts = (fullName || "").trim().split(/\s+/).filter(Boolean);
-  return parts.length ? parts[parts.length - 1] : "Student";
-};
-
 const DesktopHeader = ({ profileName, isPro }: DesktopHeaderProps) => {
   const navigate = useNavigate();
   const { signOut, user } = useAuth();
-  const avatarUrl = user?.user_metadata?.avatar_url as string | undefined;
+  const metadataName = user?.user_metadata?.full_name;
+  const displayName = profileName?.trim()
+    || (typeof metadataName === "string" ? metadataName.trim() : "")
+    || user?.email?.split("@")[0]
+    || "Student";
+  const avatarInitials = displayName
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0].toUpperCase())
+    .join("") || "S";
+  const avatarUrl = user?.user_metadata?.avatar_url;
+  const avatarSrc = typeof avatarUrl === "string" && avatarUrl.length > 0 ? avatarUrl : undefined;
   const { isAdmin } = useAdmin();
 
   return (
@@ -33,7 +41,12 @@ const DesktopHeader = ({ profileName, isPro }: DesktopHeaderProps) => {
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" size="icon" aria-label="Open profile menu" aria-haspopup="menu" className="relative h-10 w-10 shrink-0 rounded-full border border-border bg-background p-0 shadow-sm transition hover:border-primary/50 hover:bg-primary/5 focus-visible:ring-2 focus-visible:ring-primary">
-              {avatarUrl ? <img src={avatarUrl} alt="" className="h-full w-full rounded-full object-cover" /> : <span className="flex h-full w-full items-center justify-center rounded-full bg-primary/10 text-sm font-bold text-primary"><UserRound className="h-[18px] w-[18px]" /></span>}
+              <Avatar className="h-full w-full border border-border">
+                {avatarSrc && <AvatarImage src={avatarSrc} alt="" className="object-cover" loading="eager" decoding="async" />}
+                <AvatarFallback className="bg-gradient-to-br from-primary/20 via-primary/10 to-secondary text-sm font-bold text-primary">
+                  {avatarInitials}
+                </AvatarFallback>
+              </Avatar>
               <span className="absolute -bottom-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full border-2 border-background bg-primary text-primary-foreground"><ChevronDown className="h-2.5 w-2.5" /></span>
             </Button>
           </DropdownMenuTrigger>
@@ -44,6 +57,7 @@ const DesktopHeader = ({ profileName, isPro }: DesktopHeaderProps) => {
               </DropdownMenuItem>
             )}
             <DropdownMenuItem className="min-h-10 rounded-lg" onClick={() => navigate("/profile")}><UserRound className="mr-2 h-4 w-4" />Profile & account</DropdownMenuItem>
+            <DropdownMenuItem className="min-h-10 rounded-lg" onClick={() => navigate("/contact")}><Headset className="mr-2 h-4 w-4" />Contact & support</DropdownMenuItem>
             <DropdownMenuItem className="min-h-10 rounded-lg" onClick={() => signOut()}><LogOut className="mr-2 h-4 w-4" />Sign out</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

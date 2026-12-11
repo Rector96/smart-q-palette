@@ -29,7 +29,7 @@ const AdminDashboard = () => {
       const results = await Promise.all([
         supabase.from("profiles").select("*", { count: "exact", head: true }).is("anonymized_at", null),
         supabase.from("profiles").select("*", { count: "exact", head: true }).is("anonymized_at", null).eq("is_subscribed", true),
-        supabase.from("payments").select("amount, refunded_amount_kobo").in("status", ["success", "refunded"]),
+        supabase.rpc("admin_payment_totals"),
         supabase.from("exam_sessions").select("*", { count: "exact", head: true }),
         supabase.from("exam_sessions").select("*", { count: "exact", head: true }).eq("completed", true),
         supabase.from("profiles").select("*", { count: "exact", head: true }).is("anonymized_at", null).gte("created_at", todayIso),
@@ -41,15 +41,15 @@ const AdminDashboard = () => {
       const [
         { count: totalUsers },
         { count: paidUsers },
-        { data: payments },
+        { data: paymentTotals },
         { count: totalSessions },
         { count: completedSessions },
         { count: todaySignups },
         { count: todaySessions },
         { count: totalQuestions },
       ] = results;
-      const refunds = payments?.reduce((sum, payment) => sum + Number(payment.refunded_amount_kobo || 0) / 100, 0) || 0;
-      const revenue = payments?.reduce((sum, payment) => sum + Number(payment.amount || 0) - Number(payment.refunded_amount_kobo || 0) / 100, 0) || 0;
+      const refunds = Number(paymentTotals?.[0]?.refunds || 0);
+      const revenue = Number(paymentTotals?.[0]?.net_revenue || 0);
       if (active) {
         setStats({
           totalUsers: totalUsers || 0,

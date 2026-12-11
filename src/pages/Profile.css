@@ -7,6 +7,7 @@
     "performance"
     "goals"
     "settings"
+    "support"
     "signout";
   gap: 20px;
 }
@@ -35,6 +36,10 @@
   grid-area: settings;
 }
 
+.profile-grid-support {
+  grid-area: support;
+}
+
 .profile-grid-signout {
   grid-area: signout;
 }
@@ -45,7 +50,8 @@
     grid-template-areas:
       "profile stats"
       "settings performance"
-      "signout goals";
+      "support goals"
+      "signout .";
     column-gap: 24px;
     row-gap: 20px;
     align-items: start;

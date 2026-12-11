@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { supabase } from "@/integrations/supabase/client";
+import logoImg from "@/assets/logo.png";
 import { clearSavedReferralAttribution, getSavedReferralAttribution, normalizeReferralCode, saveReferralAttribution } from "@/lib/referral";
 import "./Auth.css";
 
@@ -142,7 +143,7 @@ const Auth = () => {
           <div className="absolute inset-0 bg-gradient-to-tr from-[#60a5fa]/20 via-transparent to-transparent" />
         </div>
         <div className="auth-brand-logo relative z-10 flex items-center gap-3">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white text-xl font-extrabold text-[#1d4ed8] shadow-lg">R</span>
+          <img src={logoImg} alt="ROCKCBT" width={120} height={120} className="shrink-0 rounded-2xl bg-white object-contain shadow-lg" />
           <span className="text-lg font-bold tracking-tight">ROCKCBT</span>
         </div>
 
