@@ -22,23 +22,23 @@ for (const page of pages) {
   const description = escapeAttribute(page.description);
   let html = template;
 
-  html = html.replace(/<title>[\\s\\S]*?<\\/title>/i, "<title>" + title + "</title>");
-  html = html.replace(/<meta\\s+name="description"\\s+content="[^"]*"\\s*\\/?\\s*>/i, '<meta name="description" content="' + description + '" />');
-  html = html.replace(/<link\\s+rel="canonical"\\s+href="[^"]*"\\s*\\/?\\s*>/i, '<link rel="canonical" href="' + canonical + '" />');
-  html = html.replace(/<meta\\s+property="og:url"\\s+content="[^"]*"\\s*\\/?\\s*>/i, '<meta property="og:url" content="' + canonical + '" />');
-  html = html.replace(/<meta\\s+property="og:title"\\s+content="[^"]*"\\s*\\/?\\s*>/i, '<meta property="og:title" content="' + title + '" />');
-  html = html.replace(/<meta\\s+property="og:description"\\s+content="[^"]*"\\s*\\/?\\s*>/i, '<meta property="og:description" content="' + description + '" />');
-  html = html.replace(/<meta\\s+name="twitter:title"\\s+content="[^"]*"\\s*\\/?\\s*>/i, '<meta name="twitter:title" content="' + title + '" />');
-  html = html.replace(/<meta\\s+name="twitter:description"\\s+content="[^"]*"\\s*\\/?\\s*>/i, '<meta name="twitter:description" content="' + description + '" />');
+  html = html.replace(/<title>[\s\S]*?<\/title>/i, "<title>" + title + "</title>");
+  html = html.replace(/<meta\s+name="description"\s+content="[^"]*"\s*\/?\s*>/i, '<meta name="description" content="' + description + '" />');
+  html = html.replace(/<link\s+rel="canonical"\s+href="[^"]*"\s*\/?\s*>/i, '<link rel="canonical" href="' + canonical + '" />');
+  html = html.replace(/<meta\s+property="og:url"\s+content="[^"]*"\s*\/?\s*>/i, '<meta property="og:url" content="' + canonical + '" />');
+  html = html.replace(/<meta\s+property="og:title"\s+content="[^"]*"\s*\/?\s*>/i, '<meta property="og:title" content="' + title + '" />');
+  html = html.replace(/<meta\s+property="og:description"\s+content="[^"]*"\s*\/?\s*>/i, '<meta property="og:description" content="' + description + '" />');
+  html = html.replace(/<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/?\s*>/i, '<meta name="twitter:title" content="' + title + '" />');
+  html = html.replace(/<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/?\s*>/i, '<meta name="twitter:description" content="' + description + '" />');
 
-  if (!/<meta\\s+name="robots"/i.test(html)) {
-    html = html.replace(/(<link\\s+rel="canonical"[^>]*>)/i, '$1\\n    <meta name="robots" content="index, follow" />');
+  if (!/<meta\s+name="robots"/i.test(html)) {
+    html = html.replace(/(<link\s+rel="canonical"[^>]*>)/i, '$1\n    <meta name="robots" content="index, follow" />');
   }
 
   // The homepage's FAQ structured data describes its own quick-FAQ section.
   // Do not copy that schema onto unrelated public pages.
-  html = html.replace(/\\s*<!-- FAQ schema for Google rich results -->[\\s\\S]*?<\\/script>/i, "");
+  html = html.replace(/\s*<!-- FAQ schema for Google rich results -->[\s\S]*?<\/script>/i, "");
 
   await writeFile(path.join(outputDir, page.file), html, "utf8");
-  process.stdout.write("Generated " + page.file + " for " + page.path + "\\n");
+  process.stdout.write("Generated " + page.file + " for " + page.path + "\n");
 }
