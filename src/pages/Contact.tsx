@@ -1,8 +1,9 @@
-import {
+﻿import {
   ArrowLeft,
   ArrowRight,
   ArrowUpRight,
   Clock3,
+  Facebook,
   Instagram,
   Mail,
   MessageCircle,
@@ -19,10 +20,10 @@ const contacts = [
   {
     icon: MessageCircle,
     title: "WhatsApp",
-    value: "09125513765",
+    value: "09032299387",
     sub: "Chat with us instantly",
     action: "Start a chat",
-    href: "https://wa.me/2349125513765",
+    href: "https://wa.me/2349032299387",
     external: true,
     color: "bg-emerald-50 text-emerald-700",
   },
@@ -33,6 +34,16 @@ const contacts = [
     sub: "Call us directly",
     action: "Call ROCKCBT",
     href: "tel:09032299387",
+    external: false,
+    color: "bg-primary/10 text-primary",
+  },
+  {
+    icon: Phone,
+    title: "Second Phone",
+    value: "09050545746",
+    sub: "Call us directly",
+    action: "Call ROCKCBT",
+    href: "tel:09050545746",
     external: false,
     color: "bg-primary/10 text-primary",
   },
@@ -49,16 +60,24 @@ const contacts = [
   {
     icon: Instagram,
     title: "Instagram",
-    value: "@passsmartly",
+    value: "@rockcbt",
     sub: "Follow us for updates",
     action: "Visit Instagram",
-    href: "https://www.instagram.com/passsmartly?igsh=dW9ybzFhazJ5MHcz",
+    href: "https://www.instagram.com/rockcbt",
     external: true,
     color: "bg-fuchsia-50 text-fuchsia-700",
   },
-];
-
-const Contact = () => {
+  {
+    icon: ArrowUpRight,
+    title: "Facebook",
+    value: "@rockcbt",
+    sub: "Follow us for updates",
+    action: "Visit Facebook",
+    href: "https://www.facebook.com/rockcbt",
+    external: true,
+    color: "bg-primary/10 text-primary",
+  },
+];const Contact = () => {
   const navigate = useNavigate();
 
   return (
