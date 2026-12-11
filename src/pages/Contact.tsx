@@ -1,4 +1,4 @@
-import { ArrowLeft, Mail, Phone, MessageCircle, Instagram } from "lucide-react";
+﻿import { ArrowLeft, Mail, Phone, MessageCircle, Instagram, Facebook } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -9,13 +9,13 @@ import SEOHead from "@/components/SEOHead";
 const Contact = () => {
   const navigate = useNavigate();
 
-  const contacts = [
+    const contacts = [
     {
       icon: MessageCircle,
       title: "WhatsApp",
-      value: "09125513765",
+      value: "09032299387",
       sub: "Chat with us instantly",
-      action: () => window.open("https://wa.me/2349125513765", "_blank"),
+      action: () => window.open("https://wa.me/2349032299387", "_blank"),
       color: "bg-[hsl(142,70%,45%)]/10 text-[hsl(142,70%,45%)]",
     },
     {
@@ -24,6 +24,14 @@ const Contact = () => {
       value: "09032299387",
       sub: "Call us directly",
       action: () => window.open("tel:09032299387"),
+      color: "bg-primary/10 text-primary",
+    },
+    {
+      icon: Phone,
+      title: "Second Phone",
+      value: "09050545746",
+      sub: "Call us directly",
+      action: () => window.open("tel:09050545746"),
       color: "bg-primary/10 text-primary",
     },
     {
@@ -37,10 +45,18 @@ const Contact = () => {
     {
       icon: Instagram,
       title: "Instagram",
-      value: "@passsmartly",
+      value: "@rockcbt",
       sub: "Follow us for updates",
-      action: () => window.open("https://www.instagram.com/passsmartly?igsh=dW9ybzFhazJ5MHcz", "_blank"),
+      action: () => window.open("https://www.instagram.com/rockcbt", "_blank"),
       color: "bg-[hsl(330,70%,50%)]/10 text-[hsl(330,70%,50%)]",
+    },
+    {
+      icon: Facebook,
+      title: "Facebook",
+      value: "@rockcbt",
+      sub: "Follow us for updates",
+      action: () => window.open("https://www.facebook.com/rockcbt", "_blank"),
+      color: "bg-primary/10 text-primary",
     },
   ];
 
@@ -99,3 +115,4 @@ const Contact = () => {
 };
 
 export default Contact;
+

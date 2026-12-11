@@ -1,4 +1,4 @@
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile, writeFile, readdir } from "node:fs/promises";
 import path from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -37,7 +37,21 @@ try {
   for (const page of pages) {
     const module = await vite.ssrLoadModule(page.component);
     const Page = module.default;
-    const rendered = renderToStaticMarkup(createElement(Page));
+    const renderedMarkup = renderToStaticMarkup(createElement(Page));
+
+const assetFiles = await readdir(path.join(outputDir, "assets"));
+const logoAsset = assetFiles.find((name) =>
+  /^logo-[\w-]+\.(png|jpe?g|webp|svg)$/i.test(name)
+);
+
+if (!logoAsset) {
+  throw new Error("Could not find the built ROCKCBT logo in dist/assets");
+}
+
+const rendered = renderedMarkup.replaceAll(
+  "/src/assets/logo.png",
+  "/assets/" + logoAsset
+);
 
     const canonical = "https://rockcbt.com" + page.path;
     const title = escapeAttribute(page.title);
