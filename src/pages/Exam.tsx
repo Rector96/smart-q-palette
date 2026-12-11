@@ -26,10 +26,27 @@ import "./Exam.css";
 const normalizeSubjectKey = (value?: string | null) =>
   (value || "").trim().toLowerCase().replace(/[^a-z0-9]/g, "");
 
-const cleanQuestionExplanation = (value?: string | null) =>
-  (value || "")
+const cleanQuestionExplanation = (value?: string | null) => {
+  const text = (value || "")
     .replace(/^\s*(?:(?:matches\s+pdf\s+answer\s+key|independently\s+verified)[^:]*):\s*/i, "")
+    .replace(/\r/g, "")
+    .split("\n")
+    .map((line) => line
+      .replace(/^\s*(?:[-*•]|\d+[.)])\s*/, "")
+      .replace(/^#{1,6}\s*/, "")
+      .replace(/\*\*/g, "")
+      .replace(/\*/g, "")
+      .replace(/__|_/g, "")
+      .trim())
+    .filter((line) => line && !/^(why .+|basic .+|key .+|explanation|answer|summary)[:.]?$/i.test(line))
+    .join(" ")
+    .replace(/\s+/g, " ")
     .trim();
+
+  if (!text) return "";
+  const firstSentence = text.match(/^.{1,240}?[.!?](?=\s|$)/)?.[0];
+  return (firstSentence || text.slice(0, 220).trim()).trim();
+};
 
 const Exam = () => {
   const [searchParams] = useSearchParams();
