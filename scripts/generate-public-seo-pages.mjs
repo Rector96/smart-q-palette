@@ -46,39 +46,39 @@ function escapeAttribute(value) {
 }
 
 for (const page of pages) {
-  const canonical = `https://rockcbt.com${page.path}`;
+  const canonical = \`https://rockcbt.com\${page.path}\`;
   const title = escapeAttribute(page.title);
   const description = escapeAttribute(page.description);
   let html = template;
 
-  html = html.replace(/<title>[\\s\\S]*?<\\/title>/i, `<title>${title}</title>`);
+  html = html.replace(/<title>[\\s\\S]*?<\\/title>/i, \`<title>\${title}</title>\`);
   html = html.replace(
     /<meta\\s+name="description"\\s+content="[^"]*"\\s*\\/?\\s*>/i,
-    `<meta name="description" content="${description}" />`,
+    \`<meta name="description" content="\${description}" />\`,
   );
   html = html.replace(
     /<link\\s+rel="canonical"\\s+href="[^"]*"\\s*\\/?\\s*>/i,
-    `<link rel="canonical" href="${canonical}" />`,
+    \`<link rel="canonical" href="\${canonical}" />\`,
   );
   html = html.replace(
     /<meta\\s+property="og:url"\\s+content="[^"]*"\\s*\\/?\\s*>/i,
-    `<meta property="og:url" content="${canonical}" />`,
+    \`<meta property="og:url" content="\${canonical}" />\`,
   );
   html = html.replace(
     /<meta\\s+property="og:title"\\s+content="[^"]*"\\s*\\/?\\s*>/i,
-    `<meta property="og:title" content="${title}" />`,
+    \`<meta property="og:title" content="\${title}" />\`,
   );
   html = html.replace(
     /<meta\\s+property="og:description"\\s+content="[^"]*"\\s*\\/?\\s*>/i,
-    `<meta property="og:description" content="${description}" />`,
+    \`<meta property="og:description" content="\${description}" />\`,
   );
   html = html.replace(
     /<meta\\s+name="twitter:title"\\s+content="[^"]*"\\s*\\/?\\s*>/i,
-    `<meta name="twitter:title" content="${title}" />`,
+    \`<meta name="twitter:title" content="\${title}" />\`,
   );
   html = html.replace(
     /<meta\\s+name="twitter:description"\\s+content="[^"]*"\\s*\\/?\\s*>/i,
-    `<meta name="twitter:description" content="${description}" />`,
+    \`<meta name="twitter:description" content="\${description}" />\`,
   );
 
   if (!/<meta\\s+name="robots"/i.test(html)) {
@@ -96,5 +96,5 @@ for (const page of pages) {
   );
 
   await writeFile(path.join(outputDir, page.file), html, "utf8");
-  process.stdout.write(`Generated ${page.file} for ${page.path}\\n`);
+  process.stdout.write(\`Generated \${page.file} for \${page.path}\\n\`);
 }
