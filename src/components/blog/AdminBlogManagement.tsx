@@ -166,7 +166,7 @@ export default function AdminBlogManagement({
             </div>
           )}
         </section>
-        <p className="rounded-lg bg-muted/40 p-3 text-xs leading-5 text-muted-foreground">Only published articles appear in the public Learning Hub. Article views count one anonymous browser session per article per day; repeat refreshes in that session do not add more views. No account identity or IP address is stored in these analytics records.</p>
+        <p className="rounded-lg bg-muted/40 p-3 text-xs leading-5 text-muted-foreground">Only published articles appear in the public Learning Hub. Article views count one anonymous browser-tab session per article per day; repeat refreshes in that session do not add more views. No account identity or IP address is stored in these analytics records.</p>
       </div>
     </main>
   );
