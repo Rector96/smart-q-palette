@@ -10,6 +10,9 @@ export default function PublicBlogPage() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    document.title = "ROCKCBT Learning Hub | JAMB, WAEC & NECO Preparation";
+    const description = document.querySelector('meta[name="description"]') as HTMLMetaElement | null;
+    if (description) description.content = "Explore clear JAMB, WAEC and NECO exam guides, subject lessons and practical study strategies from ROCKCBT.";
     let active = true;
     loadPublishedBlogData().then((data) => {
       if (!active) return;
