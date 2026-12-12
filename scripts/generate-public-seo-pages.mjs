@@ -25,7 +25,7 @@ function escapeXml(value) {
 function jsonLd(value) {
   return JSON.stringify(value).replaceAll("<", "\\u003c");
 }
-function buildHtml({ route, title, description, markup, schema, canonicalOverride, robots = "index, follow", image, stripHomepageSchemas = false }) {
+function buildHtml({ route, title, description, markup, schema, canonicalOverride, robots = "index, follow", image, ogType = "website", stripHomepageSchemas = false }) {
   const canonical = canonicalOverride || "https://rockcbt.com" + route;
   const safeTitle = escapeAttribute(title);
   const safeDescription = escapeAttribute(description);
@@ -48,7 +48,7 @@ function buildHtml({ route, title, description, markup, schema, canonicalOverrid
     if (/<meta\s+name="twitter:image"/i.test(html)) html = html.replace(/(<meta\s+name="twitter:image"\s+content=")[^"]*(")/i, "$1" + safeImage + "$2");
     else html = html.replace("</head>", '<meta name="twitter:image" content="' + safeImage + '" />\n</head>');
   }
-  html = html.replace(/<meta\s+property="og:type"\s+content="[^"]*"\s*\/?\s*>/i, '<meta property="og:type" content="' + (image ? "article" : "website") + '" />');
+  html = html.replace(/<meta\s+property="og:type"\s+content="[^"]*"\s*\/?\s*>/i, '<meta property="og:type" content="' + ogType + '" />');
   html = html.replace(/<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/?\s*>/i, '<meta name="twitter:title" content="' + safeTitle + '" />');
   html = html.replace(/<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/?\s*>/i, '<meta name="twitter:description" content="' + safeDescription + '" />');
   if (/<meta\s+name="robots"\s+content="[^"]*"/i.test(html)) {
@@ -140,7 +140,7 @@ try {
         mainEntityOfPage: { "@type": "WebPage", "@id": canonical },
         ...(coverImageUrl ? { image: coverImageUrl } : {}),
       };
-      const articleHtml = buildHtml({ route, title, description, markup: articleMarkup, schema, canonicalOverride: canonical, image: coverImageUrl, stripHomepageSchemas: true });
+      const articleHtml = buildHtml({ route, title, description, markup: articleMarkup, schema, canonicalOverride: canonical, image: coverImageUrl, ogType: "article", stripHomepageSchemas: true });
       const articleDir = path.join(outputDir, "blog", post.slug);
       await mkdir(articleDir, { recursive: true });
       await writeFile(path.join(articleDir, "index.html"), articleHtml, "utf8");
