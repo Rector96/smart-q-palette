@@ -33,6 +33,8 @@ export default function AdminBlogManagement({
   onCreateCategory,
   onToggleCategory,
   onArchivePost,
+  onPublishPost,
+  onUnpublishPost,
 }: AdminBlogManagementProps) {
   const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
@@ -130,7 +132,9 @@ export default function AdminBlogManagement({
                       <p className="mt-1 text-xs text-muted-foreground">/{post.slug} · {post.reading_time_minutes} min read · {post.author_name}</p>
                     </div>
                     <div className="flex shrink-0 flex-wrap gap-2">
-                      {post.status === "published" && <Button asChild size="sm" variant="outline"><Link to={`/blog/${post.slug}`}><BookOpen className="mr-1.5 h-4 w-4" /> View</Link></Button>}\n                      {post.status === "draft" && <Button size="sm" onClick={() => onPublishPost?.(post)} disabled={!onPublishPost}><Send className="mr-1.5 h-4 w-4" /> Publish</Button>}\n                      {post.status === "published" && <Button size="sm" variant="outline" onClick={() => onUnpublishPost?.(post)} disabled={!onUnpublishPost}>Unpublish</Button>}
+                      {post.status === "published" && <Button asChild size="sm" variant="outline"><Link to={`/blog/${post.slug}`}><BookOpen className="mr-1.5 h-4 w-4" /> View</Link></Button>}
+                      {post.status === "draft" && <Button size="sm" onClick={() => onPublishPost?.(post)} disabled={!onPublishPost}><Send className="mr-1.5 h-4 w-4" /> Publish</Button>}
+                      {post.status === "published" && <Button size="sm" variant="outline" onClick={() => onUnpublishPost?.(post)} disabled={!onUnpublishPost}>Unpublish</Button>}
                       <Button asChild size="sm" variant="outline"><Link to={`/admin/blog/${post.id}/edit`}><Pencil className="mr-1.5 h-4 w-4" /> Edit</Link></Button>
                       {post.status !== "archived" && <Button size="sm" variant="ghost" disabled={!onArchivePost} onClick={() => onArchivePost?.(post)}><Archive className="mr-1.5 h-4 w-4" /> Archive</Button>}
                     </div>
