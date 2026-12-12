@@ -7,6 +7,7 @@ import BlogShell from "@/components/blog/BlogShell";
 import { useAuth } from "@/contexts/AuthContext";
 import { isBlogPostBookmarked, loadPublishedBlogPost, toggleBlogBookmark } from "@/lib/blog-admin";
 import type { BlogPostWithCategory } from "@/lib/blog-types";
+import { recordBlogPostView } from "@/lib/blog-analytics";
 
 export default function PublicBlogArticlePage() {
   const { slug = "" } = useParams<{ slug: string }>();
@@ -45,6 +46,13 @@ export default function PublicBlogArticlePage() {
       document.title = "Article not found | ROCKCBT Learning Hub";
     }
   }, [loading, post]);
+
+  useEffect(() => {
+    if (!post) return;
+    void recordBlogPostView(post.id).catch(() => {
+      // Analytics must never interrupt reading if tracking is unavailable.
+    });
+  }, [post?.id]);
 
   useEffect(() => {
     let active = true;
