@@ -1,7 +1,8 @@
 import type { BlogTableOfContentsItem } from "./blog-types";
 
 export function estimateReadingTime(markdown: string): number {
-  const words = markdown
+  const body = markdown.split(/\r?\n/).filter((line) => !/^\\s{0,3}#{1,6}\\s/.test(line)).join(" ");
+  const words = body
     .replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
     .replace(/\[[^\]]*\]\([^)]*\)/g, " ")
     .replace(/<[^>]*>/g, " ")
