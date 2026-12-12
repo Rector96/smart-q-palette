@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { Archive, BookOpen, FolderPlus, Pencil, Plus, Search, Send, Settings2 } from "lucide-react";
+import { Archive, BookOpen, FolderPlus, LayoutDashboard, Pencil, Plus, Search, Send, Settings2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -82,6 +82,7 @@ export default function AdminBlogManagement({
             <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">Manage drafts, publish reviewed articles and organise the topics students can explore.</p>
           </div>
           <div className="flex flex-wrap gap-2">
+            <Button asChild variant="outline"><Link to="/admin"><LayoutDashboard className="mr-2 h-4 w-4" /> Admin workspace</Link></Button>
             <Button variant="outline" onClick={() => setShowCategories((value) => !value)}><Settings2 className="mr-2 h-4 w-4" /> Categories</Button>
             <Button asChild><Link to="/admin/blog/new"><Plus className="mr-2 h-4 w-4" /> New article</Link></Button>
           </div>
