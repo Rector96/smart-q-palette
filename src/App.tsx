@@ -84,6 +84,7 @@ const RouteIndexing = () => {
       "/contact",
       "/privacy",
       "/terms",
+      "/blog",
     ]);
 
     const isBlogPage = /^\/blog\/[^/]+$/.test(location.pathname);
