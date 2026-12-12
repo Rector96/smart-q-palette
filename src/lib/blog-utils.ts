@@ -29,7 +29,14 @@ export function extractTableOfContents(markdown: string): BlogTableOfContentsIte
   const used = new Map<string, number>();
   const items: BlogTableOfContentsItem[] = [];
 
+  let insideFence = false;
   for (const line of markdown.split(/\r?\n/)) {
+    if (/^\s*```/.test(line) || /^\s*~~~/.test(line)) {
+      insideFence = !insideFence;
+      continue;
+    }
+    if (insideFence) continue;
+
     const match = /^(##|###)\s+(.+?)\s*#*\s*$/.exec(line.trim());
     if (!match) continue;
 
