@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import ReactMarkdown from "react-markdown";
 import { ArrowLeft, Bookmark, BookOpen, Check, Clock3, List, Minus, Plus, Share2 } from "lucide-react";
@@ -17,7 +17,8 @@ interface BlogArticlePageProps {
 export default function BlogArticlePage({ post, bookmarked = false, onBookmark }: BlogArticlePageProps) {
   const toc = useMemo(() => extractTableOfContents(post.content_markdown), [post.content_markdown]);
   const [fontSize, setFontSize] = useState(18);
-  const [showContents, setShowContents] = useState(true);
+  const [showContents, setShowContents] = useState(false);
+  const tocId = useId();
   const [progress, setProgress] = useState(0);
   const [copied, setCopied] = useState(false);
 
@@ -55,7 +56,7 @@ export default function BlogArticlePage({ post, bookmarked = false, onBookmark }
 
   return (
     <main className="min-h-screen bg-background">
-      <div className="fixed left-0 right-0 top-0 z-50 h-1 bg-muted"><div className="h-full bg-primary transition-[width] duration-100" style={{ width: `${progress}%` }} /></div>
+      <div role="progressbar" aria-label="Reading progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress)} className="fixed left-0 right-0 top-0 z-50 h-1 bg-muted"><div className="h-full bg-primary transition-[width] duration-100" style={{ width: `${progress}%` }} /></div>
       <div className="container mx-auto max-w-7xl px-4 pb-16 pt-8 sm:pt-12">
         <Link to="/blog" className="inline-flex items-center gap-2 text-sm font-medium text-muted-foreground transition-colors hover:text-primary"><ArrowLeft className="h-4 w-4" /> Back to Learning Hub</Link>
         <header className="mx-auto mt-8 max-w-4xl">
@@ -77,8 +78,8 @@ export default function BlogArticlePage({ post, bookmarked = false, onBookmark }
 
         <div className="mx-auto mt-10 grid max-w-7xl gap-10 lg:grid-cols-[220px_minmax(0,760px)_minmax(0,1fr)] lg:items-start">
           <aside className="lg:sticky lg:top-8">
-            <Button variant="outline" size="sm" className="w-full justify-between lg:hidden" onClick={() => setShowContents((value) => !value)}><span className="inline-flex items-center gap-2"><List className="h-4 w-4" /> On this page</span><span>{showContents ? "Hide" : "Show"}</span></Button>
-            <nav aria-label="Table of contents" className={`${showContents ? "mt-3 block" : "hidden"} rounded-xl border bg-card p-4 lg:mt-0 lg:block lg:border-0 lg:bg-transparent lg:p-0`}>
+            <Button variant="outline" size="sm" className="w-full justify-between lg:hidden" onClick={() => setShowContents((value) => !value)} aria-expanded={showContents} aria-controls={tocId}><span className="inline-flex items-center gap-2"><List className="h-4 w-4" /> On this page</span><span>{showContents ? "Hide" : "Show"}</span></Button>
+            <nav id={tocId} aria-label="Table of contents" className={`${showContents ? "mt-3 block" : "hidden"} rounded-xl border bg-card p-4 lg:mt-0 lg:block lg:border-0 lg:bg-transparent lg:p-0`}>
               <p className="mb-3 text-xs font-semibold uppercase tracking-[.16em] text-muted-foreground">On this page</p>
               {toc.length ? <ul className="space-y-2 border-l pl-3">{toc.map((item) => <li key={item.id} className={item.level === 3 ? "pl-3" : ""}><a href={`#${item.id}`} className="text-sm leading-5 text-muted-foreground transition-colors hover:text-primary">{item.text}</a></li>)}</ul> : <p className="text-sm text-muted-foreground">Contents will appear here.</p>}
             </nav>
