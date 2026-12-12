@@ -17,6 +17,8 @@ export interface BlogEditorDraft {
   seo_title: string;
   seo_description: string;
   author_name: string;
+  reviewer_name: string;
+  reviewed_at: string;
   category_id: string;
   cover_image_path: string;
   cover_image_alt: string;
@@ -25,6 +27,7 @@ export interface BlogEditorDraft {
 export const emptyBlogEditorDraft: BlogEditorDraft = {
   title: "", slug: "", excerpt: "", content_markdown: "",
   seo_title: "", seo_description: "", author_name: "ROCKCBT Editorial Team",
+  reviewer_name: "", reviewed_at: "",
   category_id: "", cover_image_path: "", cover_image_alt: "",
 };
 
@@ -88,6 +91,7 @@ export default function BlogArticleEditor({
             <div className="space-y-2"><Label htmlFor="blog-category">Topic category</Label><select id="blog-category" value={draft.category_id} onChange={(event) => update("category_id", event.target.value)} className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"><option value="">Choose a category (optional)</option>{categories.filter((category) => category.is_active).map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></div>
             <div className="space-y-2"><Label htmlFor="blog-excerpt">Short introduction</Label><Textarea id="blog-excerpt" value={draft.excerpt} onChange={(event) => update("excerpt", event.target.value)} placeholder="Summarise what students will learn in this article." rows={3} maxLength={320} /><p className="text-right text-xs text-muted-foreground">{draft.excerpt.length}/320</p></div>
             <div className="space-y-2"><Label htmlFor="blog-author">Author / editorial team</Label><Input id="blog-author" value={draft.author_name} onChange={(event) => update("author_name", event.target.value)} maxLength={120} /></div>
+            <div className="grid gap-3 sm:grid-cols-2"><div className="space-y-2"><Label htmlFor="blog-reviewer">Reviewed by (optional)</Label><Input id="blog-reviewer" value={draft.reviewer_name} onChange={(event) => update("reviewer_name", event.target.value)} placeholder="Reviewer name" maxLength={120} /></div><div className="space-y-2"><Label htmlFor="blog-reviewed-at">Review date</Label><Input id="blog-reviewed-at" type="date" value={draft.reviewed_at} onChange={(event) => update("reviewed_at", event.target.value)} /></div></div>
           </CardContent></Card>
 
           <Card><CardContent className="space-y-4 p-4 sm:p-6">
