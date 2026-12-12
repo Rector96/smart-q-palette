@@ -27,6 +27,25 @@ export default function PublicBlogArticlePage() {
   }, [slug]);
 
   useEffect(() => {
+    const robots = document.querySelector('meta[name="robots"]') as HTMLMetaElement | null;
+    if (robots) robots.content = loading || post ? "index, follow" : "noindex, nofollow";
+    if (post) {
+      document.title = (post.seo_title || post.title) + " | ROCKCBT Learning Hub";
+      const description = document.querySelector('meta[name="description"]') as HTMLMetaElement | null;
+      if (description) description.content = post.seo_description || post.excerpt;
+      let canonical = document.querySelector('link[rel="canonical"]') as HTMLLinkElement | null;
+      if (!canonical) {
+        canonical = document.createElement("link");
+        canonical.rel = "canonical";
+        document.head.appendChild(canonical);
+      }
+      canonical.href = post.canonical_url || window.location.origin + "/blog/" + post.slug;
+    } else if (!loading) {
+      document.title = "Article not found | ROCKCBT Learning Hub";
+    }
+  }, [loading, post]);
+
+  useEffect(() => {
     let active = true;
     if (!user || !post) { setBookmarked(false); return; }
     isBlogPostBookmarked(post.id, user.id).then((value) => {
