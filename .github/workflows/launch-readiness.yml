@@ -9,6 +9,7 @@ on:
       - "fix/**"
       - "launch/**"
       - "ui-polish-review-*"
+      - "feature/rockcbt-learning-hub-stage-1"
   workflow_dispatch:
 
 permissions:
