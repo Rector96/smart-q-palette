@@ -15,6 +15,21 @@ create table if not exists public.blog_categories (
   constraint blog_categories_slug_format check (slug ~ '^[a-z0-9]+(?:-[a-z0-9]+)*$')
 );
 
+insert into public.blog_categories (name, slug, description, display_order)
+values
+  ('JAMB Preparation', 'jamb-preparation', 'Practical guidance and practice strategies for JAMB candidates.', 1),
+  ('WAEC & NECO', 'waec-neco', 'Preparation guides and subject support for WAEC and NECO candidates.', 2),
+  ('Subject Masterclass', 'subject-masterclass', 'Clear explanations and focused lessons across examination subjects.', 3),
+  ('Study Skills', 'study-skills', 'Study routines, revision methods, memory techniques and exam confidence.', 4),
+  ('Admission & Student Guide', 'admission-student-guide', 'Helpful guidance for admission planning and student life.', 5),
+  ('Free Learning Resources', 'free-learning-resources', 'Downloadable study aids, checklists and revision resources.', 6)
+on conflict (slug) do update
+set
+  name = excluded.name,
+  description = excluded.description,
+  display_order = excluded.display_order,
+  is_active = true;
+
 create table if not exists public.blog_posts (
   id uuid primary key default gen_random_uuid(),
   category_id uuid references public.blog_categories(id) on delete set null,
