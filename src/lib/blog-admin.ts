@@ -3,6 +3,14 @@ import type { BlogCategory, BlogPost, BlogPostWithCategory } from "@/lib/blog-ty
 import type { BlogEditorDraft } from "@/components/blog/BlogArticleEditor";
 import { estimateReadingTime, slugifyHeading } from "@/lib/blog-utils";
 
+function attachCategories(posts: BlogPost[], categories: BlogCategory[]): BlogPostWithCategory[] {
+  const categoryById = new Map(categories.map((category) => [category.id, category]));
+  return posts.map((post) => {
+    const category = post.category_id ? categoryById.get(post.category_id) : undefined;
+    return { ...post, category: category ? { id: category.id, name: category.name, slug: category.slug } : null };
+  });
+}
+
 export async function loadAdminBlogData(): Promise<{ posts: BlogPostWithCategory[]; categories: BlogCategory[] }> {
   const [postsResult, categoriesResult] = await Promise.all([
     supabase.from("blog_posts").select("*").order("updated_at", { ascending: false }),
@@ -11,15 +19,7 @@ export async function loadAdminBlogData(): Promise<{ posts: BlogPostWithCategory
   if (postsResult.error) throw postsResult.error;
   if (categoriesResult.error) throw categoriesResult.error;
   const categories = (categoriesResult.data ?? []) as BlogCategory[];
-  const categoryById = new Map(categories.map((category) => [category.id, category]));
-  const posts = ((postsResult.data ?? []) as BlogPost[]).map((post) => ({
-    ...post,
-    category: post.category_id ? (() => {
-      const category = categoryById.get(post.category_id);
-      return category ? { id: category.id, name: category.name, slug: category.slug } : null;
-    })() : null,
-  }));
-  return { posts, categories };
+  return { posts: attachCategories((postsResult.data ?? []) as BlogPost[], categories), categories };
 }
 
 export async function loadBlogPostForAdmin(id: string): Promise<BlogPost> {
@@ -28,36 +28,46 @@ export async function loadBlogPostForAdmin(id: string): Promise<BlogPost> {
   return data as BlogPost;
 }
 
-export async function saveBlogDraft(
-  draft: BlogEditorDraft,
-  userId: string,
-  postId?: string,
-): Promise<string> {
+export async function saveBlogDraft(draft: BlogEditorDraft, userId: string, postId?: string): Promise<string> {
   const title = draft.title.trim();
   const slug = slugifyHeading(draft.slug || title);
   if (!title || !slug || !draft.content_markdown.trim()) {
     throw new Error("Add an article title, URL slug and article content before saving.");
   }
   const payload = {
-    title,
-    slug,
-    excerpt: draft.excerpt.trim(),
-    content_markdown: draft.content_markdown,
+    title, slug, excerpt: draft.excerpt.trim(), content_markdown: draft.content_markdown,
     author_name: draft.author_name.trim() || "ROCKCBT Editorial Team",
-    seo_title: draft.seo_title.trim() || null,
-    seo_description: draft.seo_description.trim() || null,
+    seo_title: draft.seo_title.trim() || null, seo_description: draft.seo_description.trim() || null,
     reading_time_minutes: estimateReadingTime(draft.content_markdown),
-    status: "draft" as const,
-    updated_by: userId,
+    status: "draft" as const, published_at: null, updated_by: userId,
   };
   if (postId) {
-    const { error } = await supabase.from("blog_posts").update(payload).eq("id", postId);
+    const { data, error } = await supabase.from("blog_posts").update(payload).eq("id", postId).select("id").maybeSingle();
     if (error) throw error;
+    if (!data) throw new Error("The article was not updated. Check your administrator access.");
     return postId;
   }
   const { data, error } = await supabase.from("blog_posts").insert({ ...payload, created_by: userId }).select("id").single();
   if (error) throw error;
   return data.id;
+}
+
+export async function publishBlogPost(post: BlogPostWithCategory): Promise<void> {
+  if (!post.title.trim() || !post.excerpt.trim() || !post.content_markdown.trim()) {
+    throw new Error("Add an article title, introduction and content before publishing.");
+  }
+  const { data, error } = await supabase.from("blog_posts")
+    .update({ status: "published", published_at: post.published_at || new Date().toISOString() })
+    .eq("id", post.id).select("id").maybeSingle();
+  if (error) throw error;
+  if (!data) throw new Error("The article could not be published. Check administrator access.");
+}
+
+export async function unpublishBlogPost(post: BlogPostWithCategory): Promise<void> {
+  const { data, error } = await supabase.from("blog_posts")
+    .update({ status: "draft", published_at: null }).eq("id", post.id).select("id").maybeSingle();
+  if (error) throw error;
+  if (!data) throw new Error("The article could not be moved back to drafts.");
 }
 
 export async function addBlogCategory(name: string): Promise<void> {
@@ -75,4 +85,48 @@ export async function setBlogCategoryActive(category: BlogCategory): Promise<voi
 export async function archiveBlogPost(post: BlogPostWithCategory): Promise<void> {
   const { error } = await supabase.from("blog_posts").update({ status: "archived" }).eq("id", post.id);
   if (error) throw error;
+}
+
+export async function loadPublishedBlogData(): Promise<{ posts: BlogPostWithCategory[]; categories: BlogCategory[] }> {
+  const [postsResult, categoriesResult] = await Promise.all([
+    supabase.from("blog_posts").select("*").eq("status", "published").not("published_at", "is", null)
+      .order("featured", { ascending: false }).order("published_at", { ascending: false }).limit(100),
+    supabase.from("blog_categories").select("*").eq("is_active", true).order("display_order", { ascending: true }),
+  ]);
+  if (postsResult.error) throw postsResult.error;
+  if (categoriesResult.error) throw categoriesResult.error;
+  const categories = (categoriesResult.data ?? []) as BlogCategory[];
+  return { posts: attachCategories((postsResult.data ?? []) as BlogPost[], categories), categories };
+}
+
+export async function loadPublishedBlogPost(slug: string): Promise<BlogPostWithCategory | null> {
+  const { data, error } = await supabase.from("blog_posts").select("*").eq("slug", slug)
+    .eq("status", "published").not("published_at", "is", null).maybeSingle();
+  if (error) throw error;
+  if (!data) return null;
+  let category: BlogPostWithCategory["category"] = null;
+  if (data.category_id) {
+    const result = await supabase.from("blog_categories").select("id,name,slug")
+      .eq("id", data.category_id).eq("is_active", true).maybeSingle();
+    if (result.error) throw result.error;
+    category = result.data;
+  }
+  return { ...(data as BlogPost), category };
+}
+
+export async function isBlogPostBookmarked(postId: string, userId: string): Promise<boolean> {
+  const { data, error } = await supabase.from("blog_bookmarks").select("post_id")
+    .eq("post_id", postId).eq("user_id", userId).maybeSingle();
+  if (error) throw error;
+  return Boolean(data);
+}
+
+export async function toggleBlogBookmark(postId: string, userId: string, bookmarked: boolean): Promise<void> {
+  if (bookmarked) {
+    const { error } = await supabase.from("blog_bookmarks").delete().eq("post_id", postId).eq("user_id", userId);
+    if (error) throw error;
+  } else {
+    const { error } = await supabase.from("blog_bookmarks").insert({ post_id: postId, user_id: userId });
+    if (error) throw error;
+  }
 }
