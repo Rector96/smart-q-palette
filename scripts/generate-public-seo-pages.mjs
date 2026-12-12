@@ -25,11 +25,16 @@ function escapeXml(value) {
 function jsonLd(value) {
   return JSON.stringify(value).replaceAll("<", "\\u003c");
 }
-function buildHtml({ route, title, description, markup, schema, canonicalOverride, robots = "index, follow", image }) {
+function buildHtml({ route, title, description, markup, schema, canonicalOverride, robots = "index, follow", image, stripHomepageSchemas = false }) {
   const canonical = canonicalOverride || "https://rockcbt.com" + route;
   const safeTitle = escapeAttribute(title);
   const safeDescription = escapeAttribute(description);
   let html = template;
+  if (stripHomepageSchemas) {
+    html = html.replace(/<script\\s+type="application\\/ld\\+json">[\\s\\S]*?<\\/script>/gi, (script) =>
+      /"@type"\\s*:\\s*"(?:FAQPage|SoftwareApplication)"/.test(script) ? "" : script,
+    );
+  }
   html = html.replace(/<title>[\s\S]*?<\/title>/i, "<title>" + safeTitle + "</title>");
   html = html.replace(/<meta\s+name="description"\s+content="[^"]*"\s*\/?\s*>/i, '<meta name="description" content="' + safeDescription + '" />');
   html = html.replace(/<link\s+rel="canonical"\s+href="[^"]*"\s*\/?\s*>/i, '<link rel="canonical" href="' + escapeAttribute(canonical) + '" />');
@@ -107,6 +112,7 @@ try {
       markup: homeMarkup,
       schema: { "@context": "https://schema.org", "@type": "CollectionPage", name: "ROCKCBT Learning Hub", description: "Exam preparation guides and subject lessons for JAMB, WAEC and NECO.", url: "https://rockcbt.com/blog", isPartOf: { "@type": "WebSite", name: "ROCKCBT", url: "https://rockcbt.com/" } },
       robots: posts.length ? "index, follow" : "noindex, follow",
+      stripHomepageSchemas: true,
     });
     await mkdir(path.join(outputDir, "blog"), { recursive: true });
     await writeFile(path.join(outputDir, "blog", "index.html"), homeHtml, "utf8");
@@ -134,7 +140,7 @@ try {
         mainEntityOfPage: { "@type": "WebPage", "@id": canonical },
         ...(coverImageUrl ? { image: coverImageUrl } : {}),
       };
-      const articleHtml = buildHtml({ route, title, description, markup: articleMarkup, schema, canonicalOverride: canonical, image: coverImageUrl });
+      const articleHtml = buildHtml({ route, title, description, markup: articleMarkup, schema, canonicalOverride: canonical, image: coverImageUrl, stripHomepageSchemas: true });
       const articleDir = path.join(outputDir, "blog", post.slug);
       await mkdir(articleDir, { recursive: true });
       await writeFile(path.join(articleDir, "index.html"), articleHtml, "utf8");
