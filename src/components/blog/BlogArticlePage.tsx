@@ -76,7 +76,7 @@ export default function BlogArticlePage({ post, bookmarked = false, onBookmark }
         </header>
         {post.cover_image_path && <div className="mx-auto mt-8 max-w-5xl overflow-hidden rounded-2xl border"><img src={getBlogCoverImageUrl(post.cover_image_path)} alt={post.cover_image_alt || post.title} className="max-h-[520px] w-full object-cover" fetchPriority="high" /></div>}
 
-        <div className="mx-auto mt-10 grid max-w-7xl gap-10 lg:grid-cols-[220px_minmax(0,760px)_minmax(0,1fr)] lg:items-start">
+        <div className="mx-auto mt-10 grid max-w-7xl gap-8 lg:grid-cols-[minmax(160px,200px)_minmax(0,1fr)] lg:gap-10 lg:items-start 2xl:grid-cols-[200px_minmax(0,760px)_minmax(180px,1fr)]">
           <aside className="lg:sticky lg:top-8">
             <Button variant="outline" size="sm" className="w-full justify-between lg:hidden" onClick={() => setShowContents((value) => !value)} aria-expanded={showContents} aria-controls={tocId}><span className="inline-flex items-center gap-2"><List className="h-4 w-4" /> On this page</span><span>{showContents ? "Hide" : "Show"}</span></Button>
             <nav id={tocId} aria-label="Table of contents" className={`${showContents ? "mt-3 block" : "hidden"} rounded-xl border bg-card p-4 lg:mt-0 lg:block lg:border-0 lg:bg-transparent lg:p-0`}>
@@ -99,7 +99,7 @@ export default function BlogArticlePage({ post, bookmarked = false, onBookmark }
             <div className="mt-10 rounded-2xl border bg-muted/30 p-6 sm:p-8"><div className="flex items-center gap-2 text-primary"><BookOpen className="h-5 w-5" /><span className="text-xs font-semibold uppercase tracking-[.16em]">Keep practising</span></div><h2 className="mt-3 text-2xl font-bold">Turn what you’ve learned into results.</h2><p className="mt-2 text-sm leading-6 text-muted-foreground">Try exam-style questions and identify the topics to revise next.</p><Button asChild className="mt-5 rounded-xl"><Link to="/select-subjects?mode=practice">Start free practice</Link></Button></div>
           </article>
 
-          <aside className="hidden lg:block"><div className="sticky top-8 rounded-2xl border bg-card p-5"><p className="text-xs font-semibold uppercase tracking-[.16em] text-primary">ROCKCBT</p><h2 className="mt-2 text-lg font-bold">Prepare with purpose</h2><p className="mt-2 text-sm leading-6 text-muted-foreground">Build confidence with focused practice and clear feedback.</p><Button asChild variant="outline" className="mt-4 w-full"><Link to="/select-subjects?mode=practice">Practise now</Link></Button></div></aside>
+          <aside className="hidden 2xl:block"><div className="sticky top-8 rounded-2xl border bg-card p-5"><p className="text-xs font-semibold uppercase tracking-[.16em] text-primary">ROCKCBT</p><h2 className="mt-2 text-lg font-bold">Prepare with purpose</h2><p className="mt-2 text-sm leading-6 text-muted-foreground">Build confidence with focused practice and clear feedback.</p><Button asChild variant="outline" className="mt-4 w-full"><Link to="/select-subjects?mode=practice">Practise now</Link></Button></div></aside>
         </div>
       </div>
     </main>
