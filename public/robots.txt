@@ -1,4 +1,9 @@
-﻿User-agent: *
+User-agent: *
 Allow: /
+Disallow: /admin/
+Disallow: /auth
+Disallow: /dashboard
+Disallow: /profile
+Disallow: /account
 
 Sitemap: https://rockcbt.com/sitemap.xml
