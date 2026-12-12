@@ -76,7 +76,7 @@ export default function BlogArticlePage({ post, bookmarked = false, onBookmark }
         </header>
         {post.cover_image_path && <div className="mx-auto mt-8 max-w-5xl overflow-hidden rounded-2xl border"><img src={getBlogCoverImageUrl(post.cover_image_path)} alt={post.cover_image_alt || post.title} className="max-h-[520px] w-full object-cover" fetchPriority="high" /></div>}
 
-        <div className="mx-auto mt-10 grid max-w-7xl gap-8 lg:grid-cols-[minmax(160px,200px)_minmax(0,1fr)] lg:gap-10 lg:items-start 2xl:grid-cols-[200px_minmax(0,760px)_minmax(180px,1fr)]">
+        <div className="mx-auto mt-10 grid max-w-7xl gap-8 lg:grid-cols-[minmax(160px,200px)_minmax(0,760px)] lg:gap-10 lg:items-start 2xl:grid-cols-[200px_minmax(0,760px)_minmax(180px,1fr)]">
           <aside className="lg:sticky lg:top-8">
             <Button variant="outline" size="sm" className="w-full justify-between lg:hidden" onClick={() => setShowContents((value) => !value)} aria-expanded={showContents} aria-controls={tocId}><span className="inline-flex items-center gap-2"><List className="h-4 w-4" /> On this page</span><span>{showContents ? "Hide" : "Show"}</span></Button>
             <nav id={tocId} aria-label="Table of contents" className={`${showContents ? "mt-3 block" : "hidden"} rounded-xl border bg-card p-4 lg:mt-0 lg:block lg:border-0 lg:bg-transparent lg:p-0`}>
