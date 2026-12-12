@@ -37,6 +37,8 @@ export async function saveBlogDraft(draft: BlogEditorDraft, userId: string, post
   const payload = {
     title, slug, excerpt: draft.excerpt.trim(), content_markdown: draft.content_markdown,
     author_name: draft.author_name.trim() || "ROCKCBT Editorial Team",
+    reviewer_name: draft.reviewer_name.trim() || null,
+    reviewed_at: draft.reviewed_at ? `${draft.reviewed_at}T12:00:00.000Z` : null,
     category_id: draft.category_id || null,
     cover_image_path: draft.cover_image_path || null,
     cover_image_alt: draft.cover_image_alt.trim() || null,
