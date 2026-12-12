@@ -14,6 +14,8 @@ interface AdminBlogManagementProps {
   onCreateCategory?: (name: string) => void;
   onToggleCategory?: (category: BlogCategory) => void;
   onArchivePost?: (post: BlogPostWithCategory) => void;
+  onPublishPost?: (post: BlogPostWithCategory) => void;
+  onUnpublishPost?: (post: BlogPostWithCategory) => void;
 }
 
 type Filter = "all" | BlogPostStatus;
@@ -67,7 +69,7 @@ export default function AdminBlogManagement({
           <div>
             <p className="text-xs font-semibold uppercase tracking-[.18em] text-primary">ROCKCBT Learning Hub</p>
             <h1 className="mt-2 text-3xl font-bold tracking-tight">Blog management</h1>
-            <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">Manage learning articles and organise the topics students can explore.</p>
+            <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">Manage drafts, publish reviewed articles and organise the topics students can explore.</p>
           </div>
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" onClick={() => setShowCategories((value) => !value)}><Settings2 className="mr-2 h-4 w-4" /> Categories</Button>
@@ -128,7 +130,7 @@ export default function AdminBlogManagement({
                       <p className="mt-1 text-xs text-muted-foreground">/{post.slug} · {post.reading_time_minutes} min read · {post.author_name}</p>
                     </div>
                     <div className="flex shrink-0 flex-wrap gap-2">
-                      {post.status === "published" && <Button asChild size="sm" variant="outline"><Link to={`/blog/${post.slug}`}><BookOpen className="mr-1.5 h-4 w-4" /> View</Link></Button>}
+                      {post.status === "published" && <Button asChild size="sm" variant="outline"><Link to={`/blog/${post.slug}`}><BookOpen className="mr-1.5 h-4 w-4" /> View</Link></Button>}\n                      {post.status === "draft" && <Button size="sm" onClick={() => onPublishPost?.(post)} disabled={!onPublishPost}><Send className="mr-1.5 h-4 w-4" /> Publish</Button>}\n                      {post.status === "published" && <Button size="sm" variant="outline" onClick={() => onUnpublishPost?.(post)} disabled={!onUnpublishPost}>Unpublish</Button>}
                       <Button asChild size="sm" variant="outline"><Link to={`/admin/blog/${post.id}/edit`}><Pencil className="mr-1.5 h-4 w-4" /> Edit</Link></Button>
                       {post.status !== "archived" && <Button size="sm" variant="ghost" disabled={!onArchivePost} onClick={() => onArchivePost?.(post)}><Archive className="mr-1.5 h-4 w-4" /> Archive</Button>}
                     </div>
@@ -145,7 +147,7 @@ export default function AdminBlogManagement({
             </div>
           )}
         </section>
-        <p className="flex items-start gap-2 rounded-lg bg-muted/40 p-3 text-xs leading-5 text-muted-foreground"><Send className="mt-0.5 h-4 w-4 shrink-0" /> Publishing, category changes and archiving are intentionally callback-driven. This screen does not write to the database until the secure admin data layer is connected.</p>
+        <p className="rounded-lg bg-muted/40 p-3 text-xs leading-5 text-muted-foreground">Only published articles appear in the public Learning Hub. Publishing is available to administrators; archiving removes an article from public listings.</p>
       </div>
     </main>
   );
