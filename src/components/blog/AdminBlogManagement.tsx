@@ -6,10 +6,12 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import type { BlogCategory, BlogPostWithCategory, BlogPostStatus } from "@/lib/blog-types";
+import type { BlogPostViewCount } from "@/lib/blog-analytics";
 
 interface AdminBlogManagementProps {
   posts: BlogPostWithCategory[];
   categories: BlogCategory[];
+  viewCounts?: BlogPostViewCount[];
   loading?: boolean;
   onCreateCategory?: (name: string) => void;
   onToggleCategory?: (category: BlogCategory) => void;
@@ -29,6 +31,7 @@ const statusLabel: Record<BlogPostStatus, string> = {
 export default function AdminBlogManagement({
   posts,
   categories,
+  viewCounts = [],
   loading = false,
   onCreateCategory,
   onToggleCategory,
@@ -56,6 +59,11 @@ export default function AdminBlogManagement({
     published: posts.filter((post) => post.status === "published").length,
     archived: posts.filter((post) => post.status === "archived").length,
   }), [posts]);
+
+  const viewCountByPostId = useMemo(() => new Map(viewCounts.map((item) => [item.post_id, item])), [viewCounts]);
+  const totalViews = viewCounts.reduce((sum, item) => sum + item.views_total, 0);
+  const viewsLast7Days = viewCounts.reduce((sum, item) => sum + item.views_7d, 0);
+  const viewsLast30Days = viewCounts.reduce((sum, item) => sum + item.views_30d, 0);
 
   const createCategory = () => {
     const name = newCategory.trim();
@@ -86,6 +94,12 @@ export default function AdminBlogManagement({
               <p className="mt-1 text-2xl font-bold tabular-nums">{counts[key]}</p>
             </button>
           ))}
+        </section>
+
+        <section className="grid gap-3 sm:grid-cols-3">
+          <Card><CardContent className="p-4"><p className="text-sm text-muted-foreground">Article views · all time</p><p className="mt-1 text-2xl font-bold tabular-nums">{totalViews.toLocaleString()}</p></CardContent></Card>
+          <Card><CardContent className="p-4"><p className="text-sm text-muted-foreground">Last 7 days</p><p className="mt-1 text-2xl font-bold tabular-nums">{viewsLast7Days.toLocaleString()}</p></CardContent></Card>
+          <Card><CardContent className="p-4"><p className="text-sm text-muted-foreground">Last 30 days</p><p className="mt-1 text-2xl font-bold tabular-nums">{viewsLast30Days.toLocaleString()}</p></CardContent></Card>
         </section>
 
         {showCategories && (
@@ -130,6 +144,7 @@ export default function AdminBlogManagement({
                       </div>
                       <h3 className="truncate font-semibold">{post.title}</h3>
                       <p className="mt-1 text-xs text-muted-foreground">/{post.slug} · {post.reading_time_minutes} min read · {post.author_name}</p>
+                      <p className="mt-2 text-xs text-muted-foreground">Views: <span className="font-semibold text-foreground">{(viewCountByPostId.get(post.id)?.views_total ?? 0).toLocaleString()}</span> total · {(viewCountByPostId.get(post.id)?.views_7d ?? 0).toLocaleString()} in 7d · {(viewCountByPostId.get(post.id)?.views_30d ?? 0).toLocaleString()} in 30d</p>
                     </div>
                     <div className="flex shrink-0 flex-wrap gap-2">
                       {post.status === "published" && <Button asChild size="sm" variant="outline"><Link to={`/blog/${post.slug}`}><BookOpen className="mr-1.5 h-4 w-4" /> View</Link></Button>}
@@ -151,7 +166,7 @@ export default function AdminBlogManagement({
             </div>
           )}
         </section>
-        <p className="rounded-lg bg-muted/40 p-3 text-xs leading-5 text-muted-foreground">Only published articles appear in the public Learning Hub. Publishing is available to administrators; archiving removes an article from public listings.</p>
+        <p className="rounded-lg bg-muted/40 p-3 text-xs leading-5 text-muted-foreground">Only published articles appear in the public Learning Hub. Article views count one anonymous browser session per article per day; repeat refreshes in that session do not add more views. No account identity or IP address is stored in these analytics records.</p>
       </div>
     </main>
   );
