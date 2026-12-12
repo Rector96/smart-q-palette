@@ -1,0 +1,201 @@
+import { useMemo, useState } from "react";
+import ReactMarkdown from "react-markdown";
+import { BookOpen, Eye, FileText, PencilLine, Search } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { estimateReadingTime, slugifyHeading } from "@/lib/blog-utils";
+
+export interface BlogEditorDraft {
+  title: string;
+  slug: string;
+  excerpt: string;
+  content_markdown: string;
+  seo_title: string;
+  seo_description: string;
+  author_name: string;
+}
+
+export const emptyBlogEditorDraft: BlogEditorDraft = {
+  title: "",
+  slug: "",
+  excerpt: "",
+  content_markdown: "",
+  seo_title: "",
+  seo_description: "",
+  author_name: "ROCKCBT Editorial Team",
+};
+
+interface BlogArticleEditorProps {
+  initialDraft?: Partial<BlogEditorDraft>;
+  onDraftChange?: (draft: BlogEditorDraft) => void;
+  onSave?: (draft: BlogEditorDraft) => void;
+  saving?: boolean;
+}
+
+type EditorView = "write" | "preview";
+
+export default function BlogArticleEditor({
+  initialDraft,
+  onDraftChange,
+  onSave,
+  saving = false,
+}: BlogArticleEditorProps) {
+  const [draft, setDraft] = useState<BlogEditorDraft>({
+    ...emptyBlogEditorDraft,
+    ...initialDraft,
+  });
+  const [view, setView] = useState<EditorView>("write");
+  const readingTime = useMemo(
+    () => estimateReadingTime(draft.content_markdown),
+    [draft.content_markdown],
+  );
+
+  const update = <K extends keyof BlogEditorDraft>(key: K, value: BlogEditorDraft[K]) => {
+    setDraft((current) => {
+      const next = { ...current, [key]: value };
+      onDraftChange?.(next);
+      return next;
+    });
+  };
+
+  const updateTitle = (value: string) => {
+    setDraft((current) => {
+      const next = {
+        ...current,
+        title: value,
+        slug: current.slug || slugifyHeading(value),
+      };
+      onDraftChange?.(next);
+      return next;
+    });
+  };
+
+  const canSave = Boolean(draft.title.trim() && draft.slug.trim() && draft.content_markdown.trim());
+
+  return (
+    <div className="mx-auto w-full max-w-7xl space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">ROCKCBT Learning Hub</p>
+          <h1 className="mt-1 text-2xl font-bold tracking-tight">Article editor</h1>
+          <p className="mt-1 text-sm text-muted-foreground">Write useful lessons, then preview the reader experience before publishing.</p>
+        </div>
+        <div className="flex items-center gap-2 rounded-full border bg-card px-3 py-2 text-xs text-muted-foreground">
+          <BookOpen className="h-4 w-4 text-primary" />
+          {readingTime} min read
+        </div>
+      </div>
+
+      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_300px]">
+        <div className="min-w-0 space-y-4">
+          <Card>
+            <CardContent className="space-y-4 p-4 sm:p-6">
+              <div className="space-y-2">
+                <Label htmlFor="blog-title">Article title</Label>
+                <Input id="blog-title" value={draft.title} onChange={(event) => updateTitle(event.target.value)} placeholder="e.g. How to Prepare for JAMB 2027" className="h-12 text-base font-semibold" maxLength={180} />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="blog-slug">Article URL slug</Label>
+                <Input id="blog-slug" value={draft.slug} onChange={(event) => update("slug", slugifyHeading(event.target.value))} placeholder="how-to-prepare-for-jamb" />
+                <p className="text-xs text-muted-foreground">URL preview: rockcbt.com/blog/{draft.slug || "your-article-slug"}</p>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="blog-excerpt">Short introduction</Label>
+                <Textarea id="blog-excerpt" value={draft.excerpt} onChange={(event) => update("excerpt", event.target.value)} placeholder="Summarise what students will learn in this article." rows={3} maxLength={320} />
+                <p className="text-right text-xs text-muted-foreground">{draft.excerpt.length}/320</p>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="blog-author">Author / editorial team</Label>
+                <Input id="blog-author" value={draft.author_name} onChange={(event) => update("author_name", event.target.value)} maxLength={120} />
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardContent className="p-3 sm:p-5">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="font-semibold">Article content</h2>
+                  <p className="text-xs text-muted-foreground">Markdown supported: headings, lists, links, quotes and code blocks.</p>
+                </div>
+                <div className="flex rounded-lg border bg-muted p-1">
+                  <Button type="button" size="sm" variant={view === "write" ? "secondary" : "ghost"} onClick={() => setView("write")}><PencilLine className="mr-1.5 h-4 w-4" />Write</Button>
+                  <Button type="button" size="sm" variant={view === "preview" ? "secondary" : "ghost"} onClick={() => setView("preview")}><Eye className="mr-1.5 h-4 w-4" />Preview</Button>
+                </div>
+              </div>
+              {view === "write" ? (
+                <Textarea
+                  id="blog-markdown"
+                  aria-label="Article Markdown content"
+                  value={draft.content_markdown}
+                  onChange={(event) => update("content_markdown", event.target.value)}
+                  placeholder={"## Introduction\n\nStart with a clear answer to the student's question.\n\n## What you need to know\n\n- Explain each step clearly\n- Use examples students can practise"}
+                  className="min-h-[560px] resize-y font-mono text-sm leading-6"
+                />
+              ) : (
+                <article className="prose prose-slate max-w-none dark:prose-invert min-h-[560px] rounded-lg border bg-background px-4 py-6 sm:px-7">
+                  {draft.title && <h1>{draft.title}</h1>}
+                  {draft.excerpt && <p className="lead">{draft.excerpt}</p>}
+                  {draft.content_markdown.trim() ? (
+                    <ReactMarkdown>{draft.content_markdown}</ReactMarkdown>
+                  ) : (
+                    <p className="text-muted-foreground">Your article preview will appear here as you write.</p>
+                  )}
+                </article>
+              )}
+              <div className="mt-3 flex items-center justify-between text-xs text-muted-foreground">
+                <span>{draft.content_markdown.trim() ? draft.content_markdown.trim().split(/\s+/).length : 0} words</span>
+                <span>Markdown preview does not execute embedded HTML.</span>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        <aside className="space-y-4">
+          <Card>
+            <CardContent className="space-y-3 p-4">
+              <div className="flex items-center gap-2"><Search className="h-4 w-4 text-primary" /><h2 className="font-semibold">Search appearance</h2></div>
+              <div className="space-y-1.5">
+                <Label htmlFor="blog-seo-title">SEO title</Label>
+                <Input id="blog-seo-title" value={draft.seo_title} onChange={(event) => update("seo_title", event.target.value)} placeholder={draft.title || "Search result title"} maxLength={70} />
+                <p className="text-right text-xs text-muted-foreground">{draft.seo_title.length}/70</p>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="blog-seo-description">SEO description</Label>
+                <Textarea id="blog-seo-description" value={draft.seo_description} onChange={(event) => update("seo_description", event.target.value)} placeholder={draft.excerpt || "Describe the article for search results."} rows={4} maxLength={170} />
+                <p className="text-right text-xs text-muted-foreground">{draft.seo_description.length}/170</p>
+              </div>
+              <div className="rounded-lg border bg-muted/40 p-3">
+                <p className="text-xs text-muted-foreground">Google preview</p>
+                <p className="mt-1 text-sm font-medium text-primary">{draft.seo_title || draft.title || "Your article title"}</p>
+                <p className="mt-1 text-xs text-muted-foreground">rockcbt.com/blog/{draft.slug || "your-article-slug"}</p>
+                <p className="mt-1 text-xs text-muted-foreground">{draft.seo_description || draft.excerpt || "Your article description will appear here."}</p>
+              </div>
+            </CardContent>
+          </Card>
+          <Card>
+            <CardContent className="space-y-3 p-4">
+              <div className="flex items-center gap-2"><FileText className="h-4 w-4 text-primary" /><h2 className="font-semibold">Editorial checklist</h2></div>
+              <ul className="space-y-2 text-sm text-muted-foreground">
+                <li>• Answer the student's main question early.</li>
+                <li>• Use clear H2 headings and practical examples.</li>
+                <li>• Verify exam dates, rules and official claims.</li>
+                <li>• Add a reviewer for time-sensitive guidance.</li>
+                <li>• Check the mobile preview before publishing.</li>
+              </ul>
+            </CardContent>
+          </Card>
+          {onSave && (
+            <Button className="w-full" disabled={!canSave || saving} onClick={() => onSave(draft)}>
+              {saving ? "Saving article…" : "Save draft"}
+            </Button>
+          )}
+          {!onSave && <p className="text-xs text-muted-foreground">Draft saving will be connected after the blog database schema has been validated and applied.</p>}
+        </aside>
+      </div>
+    </div>
+  );
+}
