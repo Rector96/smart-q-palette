@@ -24,5 +24,10 @@ export default function PublicBlogPage() {
     return () => { active = false; };
   }, []);
 
+  useEffect(() => {
+    const robots = document.querySelector('meta[name="robots"]') as HTMLMetaElement | null;
+    if (robots) robots.content = !loading && posts.length === 0 ? "noindex, follow" : "index, follow";
+  }, [loading, posts.length]);
+
   return <BlogHomePage posts={posts} categories={categories} loading={loading} />;
 }
