@@ -29,6 +29,8 @@ export default function AdminBlogEditorPage() {
         title: post.title, slug: post.slug, excerpt: post.excerpt,
         content_markdown: post.content_markdown, seo_title: post.seo_title ?? "",
         seo_description: post.seo_description ?? "", author_name: post.author_name,
+        reviewer_name: post.reviewer_name ?? "",
+        reviewed_at: post.reviewed_at ? new Date(post.reviewed_at).toISOString().slice(0, 10) : "",
         category_id: post.category_id ?? "", cover_image_path: post.cover_image_path ?? "",
         cover_image_alt: post.cover_image_alt ?? "",
       });
