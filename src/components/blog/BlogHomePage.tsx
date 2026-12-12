@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import type { BlogCategory, BlogPostWithCategory } from "@/lib/blog-types";
+import { getBlogCoverImageUrl } from "@/lib/blog-admin";
 
 interface BlogHomePageProps {
   posts: BlogPostWithCategory[];
@@ -18,7 +19,8 @@ function ArticleCard({ post, featured = false }: { post: BlogPostWithCategory; f
   return (
     <Link to={`/blog/${post.slug}`} className={`group block overflow-hidden rounded-2xl border bg-card transition-all hover:-translate-y-1 hover:shadow-lg ${featured ? "md:grid md:grid-cols-[1.1fr_0.9fr]" : ""}`}>
       <div className={`relative flex min-h-44 items-end overflow-hidden bg-gradient-to-br from-primary/20 via-primary/5 to-muted p-5 ${featured ? "md:min-h-[340px] md:p-8" : "min-h-48"}`}>
-        <div className="absolute inset-0 opacity-60" style={{ backgroundImage: "radial-gradient(circle at 75% 20%, hsl(var(--primary) / .22), transparent 38%), linear-gradient(135deg, transparent 40%, hsl(var(--accent) / .12))" }} />
+        {post.cover_image_path && <img src={getBlogCoverImageUrl(post.cover_image_path)} alt={post.cover_image_alt || post.title} loading="lazy" className="absolute inset-0 h-full w-full object-cover" />}
+        <div className={`absolute inset-0 opacity-60 ${post.cover_image_path ? "bg-black/30" : ""}`} style={{ backgroundImage: "radial-gradient(circle at 75% 20%, hsl(var(--primary) / .22), transparent 38%), linear-gradient(135deg, transparent 40%, hsl(var(--accent) / .12))" }} />
         <div className="relative flex items-center gap-2 text-xs font-semibold uppercase tracking-[.16em] text-primary">
           <BookOpen className="h-4 w-4" /> {post.category?.name || "Learning"}
         </div>
