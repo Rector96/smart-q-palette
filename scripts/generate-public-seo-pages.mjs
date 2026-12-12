@@ -25,31 +25,31 @@ function escapeXml(value) {
 function jsonLd(value) {
   return JSON.stringify(value).replaceAll("<", "\\u003c");
 }
-function buildHtml({ route, title, description, markup, schema }) {
-  const canonical = "https://rockcbt.com" + route;
+function buildHtml({ route, title, description, markup, schema, canonicalOverride }) {
+  const canonical = canonicalOverride || "https://rockcbt.com" + route;
   const safeTitle = escapeAttribute(title);
   const safeDescription = escapeAttribute(description);
   let html = template;
-  html = html.replace(/<title>[\\s\\S]*?<\\/title>/i, "<title>" + safeTitle + "</title>");
-  html = html.replace(/<meta\\s+name="description"\\s+content="[^"]*"\\s*\\/?\\s*>/i, '<meta name="description" content="' + safeDescription + '" />');
-  html = html.replace(/<link\\s+rel="canonical"\\s+href="[^"]*"\\s*\\/?\\s*>/i, '<link rel="canonical" href="' + canonical + '" />');
-  html = html.replace(/<meta\\s+property="og:url"\\s+content="[^"]*"\\s*\\/?\\s*>/i, '<meta property="og:url" content="' + canonical + '" />');
-  html = html.replace(/<meta\\s+property="og:title"\\s+content="[^"]*"\\s*\\/?\\s*>/i, '<meta property="og:title" content="' + safeTitle + '" />');
-  html = html.replace(/<meta\\s+property="og:description"\\s+content="[^"]*"\\s*\\/?\\s*>/i, '<meta property="og:description" content="' + safeDescription + '" />');
-  html = html.replace(/<meta\\s+name="twitter:title"\\s+content="[^"]*"\\s*\\/?\\s*>/i, '<meta name="twitter:title" content="' + safeTitle + '" />');
-  html = html.replace(/<meta\\s+name="twitter:description"\\s+content="[^"]*"\\s*\\/?\\s*>/i, '<meta name="twitter:description" content="' + safeDescription + '" />');
-  if (!/<meta\\s+name="robots"/i.test(html)) {
-    html = html.replace(/(<link\\s+rel="canonical"[^>]*>)/i, '$1\\n    <meta name="robots" content="index, follow" />');
+  html = html.replace(/<title>[\s\S]*?<\/title>/i, "<title>" + safeTitle + "</title>");
+  html = html.replace(/<meta\s+name="description"\s+content="[^"]*"\s*\/?\s*>/i, '<meta name="description" content="' + safeDescription + '" />');
+  html = html.replace(/<link\s+rel="canonical"\s+href="[^"]*"\s*\/?\s*>/i, '<link rel="canonical" href="' + escapeAttribute(canonical) + '" />');
+  html = html.replace(/<meta\s+property="og:url"\s+content="[^"]*"\s*\/?\s*>/i, '<meta property="og:url" content="' + escapeAttribute(canonical) + '" />');
+  html = html.replace(/<meta\s+property="og:title"\s+content="[^"]*"\s*\/?\s*>/i, '<meta property="og:title" content="' + safeTitle + '" />');
+  html = html.replace(/<meta\s+property="og:description"\s+content="[^"]*"\s*\/?\s*>/i, '<meta property="og:description" content="' + safeDescription + '" />');
+  html = html.replace(/<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/?\s*>/i, '<meta name="twitter:title" content="' + safeTitle + '" />');
+  html = html.replace(/<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/?\s*>/i, '<meta name="twitter:description" content="' + safeDescription + '" />');
+  if (!/<meta\s+name="robots"/i.test(html)) {
+    html = html.replace(/(<link\s+rel="canonical"[^>]*>)/i, '$1\n    <meta name="robots" content="index, follow" />');
   }
   const root = '<div id="root"></div>';
   if (!html.includes(root)) throw new Error("Could not find the React root in dist/index.html");
   html = html.replace(root, '<div id="root">' + markup + '</div>');
-  if (schema) html = html.replace("</head>", '<script type="application/ld+json">' + jsonLd(schema) + "</script>\\n</head>");
+  if (schema) html = html.replace("</head>", '<script type="application/ld+json">' + jsonLd(schema) + "</script>\n</head>");
   return html;
 }
 
 const assetFiles = await readdir(path.join(outputDir, "assets"));
-const logoAsset = assetFiles.find((name) => /^logo-[\\w-]+\\.(png|jpe?g|webp|svg)$/i.test(name));
+const logoAsset = assetFiles.find((name) => /^logo-[\w-]+\.(png|jpe?g|webp|svg)$/i.test(name));
 if (!logoAsset) throw new Error("Could not find the built ROCKCBT logo in dist/assets");
 
 const vite = await createServer({
@@ -69,17 +69,17 @@ try {
     const html = buildHtml({ route: page.path, title: page.title, description: page.description, markup: renderedMarkup });
     await writeFile(path.join(outputDir, page.file), html, "utf8");
     sitemapEntries.push({ loc: "https://rockcbt.com" + page.path });
-    process.stdout.write("Prerendered " + page.file + " for " + page.path + "\\n");
+    process.stdout.write("Prerendered " + page.file + " for " + page.path + "\n");
   }
 
   const supabaseUrl = env.VITE_SUPABASE_URL;
   const supabaseKey = env.VITE_SUPABASE_PUBLISHABLE || env.VITE_SUPABASE_PUBLISHABLE_KEY || env.VITE_SUPABASE_ANON_KEY;
   if (!supabaseUrl || !supabaseKey) {
-    process.stdout.write("Skipped Learning Hub prerendering: public Supabase build variables are unavailable.\\n");
+    process.stdout.write("Skipped Learning Hub prerendering: public Supabase build variables are unavailable.\n");
   } else {
     const headers = { apikey: supabaseKey, Authorization: "Bearer " + supabaseKey };
     async function fetchPublicTable(table, query) {
-      const response = await fetch(supabaseUrl.replace(/\\/$/, "") + "/rest/v1/" + table + "?" + query, { headers });
+      const response = await fetch(supabaseUrl.replace(/\/$/, "") + "/rest/v1/" + table + "?" + query, { headers });
       if (!response.ok) throw new Error("Learning Hub prerender query failed (" + table + "): HTTP " + response.status);
       return response.json();
     }
@@ -100,7 +100,7 @@ try {
     await mkdir(path.join(outputDir, "blog"), { recursive: true });
     await writeFile(path.join(outputDir, "blog", "index.html"), homeHtml, "utf8");
     sitemapEntries.push({ loc: "https://rockcbt.com/blog" });
-    process.stdout.write("Prerendered Learning Hub with " + posts.length + " published articles.\\n");
+    process.stdout.write("Prerendered Learning Hub with " + posts.length + " published articles.\n");
 
     const articleModule = await vite.ssrLoadModule("/src/components/blog/BlogArticlePage.tsx");
     for (const post of posts) {
@@ -120,24 +120,24 @@ try {
         author: { "@type": "Organization", name: post.author_name || "ROCKCBT Editorial Team" },
         publisher: { "@type": "Organization", name: "ROCKCBT", url: "https://rockcbt.com/" },
         mainEntityOfPage: { "@type": "WebPage", "@id": canonical },
-        ...(post.cover_image_path ? { image: supabaseUrl.replace(/\\/$/, "") + "/storage/v1/object/public/blog-images/" + post.cover_image_path.split("/").map(encodeURIComponent).join("/") } : {}),
+        ...(post.cover_image_path ? { image: supabaseUrl.replace(/\/$/, "") + "/storage/v1/object/public/blog-images/" + post.cover_image_path.split("/").map(encodeURIComponent).join("/") } : {}),
       };
-      const articleHtml = buildHtml({ route, title, description, markup: articleMarkup, schema }).replace('href="https://rockcbt.com' + route + '"', 'href="' + escapeAttribute(canonical) + '"');
+      const articleHtml = buildHtml({ route, title, description, markup: articleMarkup, schema, canonicalOverride: canonical });
       const articleDir = path.join(outputDir, "blog", post.slug);
       await mkdir(articleDir, { recursive: true });
       await writeFile(path.join(articleDir, "index.html"), articleHtml, "utf8");
       sitemapEntries.push({ loc: canonical, lastmod: post.updated_at || post.published_at });
-      process.stdout.write("Prerendered article " + post.slug + "\\n");
+      process.stdout.write("Prerendered article " + post.slug + "\n");
     }
   }
 
   const sitemapPath = path.join(outputDir, "sitemap.xml");
   let sitemap = await readFile(sitemapPath, "utf8");
   const freshEntries = sitemapEntries.filter((entry) => !sitemap.includes("<loc>" + escapeXml(entry.loc) + "</loc>"));
-  const xml = freshEntries.map((entry) => "  <url>\\n    <loc>" + escapeXml(entry.loc) + "</loc>" + (entry.lastmod ? "\\n    <lastmod>" + escapeXml(entry.lastmod.slice(0, 10)) + "</lastmod>" : "") + "\\n  </url>").join("\\n");
-  sitemap = sitemap.replace("</urlset>", xml ? xml + "\\n</urlset>" : "</urlset>");
+  const xml = freshEntries.map((entry) => "  <url>\n    <loc>" + escapeXml(entry.loc) + "</loc>" + (entry.lastmod ? "\n    <lastmod>" + escapeXml(entry.lastmod.slice(0, 10)) + "</lastmod>" : "") + "\n  </url>").join("\n");
+  sitemap = sitemap.replace("</urlset>", xml ? xml + "\n</urlset>" : "</urlset>");
   await writeFile(sitemapPath, sitemap, "utf8");
-  process.stdout.write("Updated sitemap.xml with " + freshEntries.length + " new public URLs.\\n");
+  process.stdout.write("Updated sitemap.xml with " + freshEntries.length + " new public URLs.\n");
 } finally {
   await vite.close();
 }
