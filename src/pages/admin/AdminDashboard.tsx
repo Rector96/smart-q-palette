@@ -5,7 +5,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Users, CreditCard, BookOpen, BarChart3, Settings, LogOut, Shield, Library, Mail, ArrowUpRight, Headset, Search, Sparkles, Banknote, ClipboardList } from "lucide-react";
+import { Users, CreditCard, BookOpen, BarChart3, Settings, LogOut, Shield, Library, Mail, ArrowUpRight, Headset, Search, Banknote, ClipboardList } from "lucide-react";
 import Logo from "@/components/Logo";
 import { useAdmin } from "@/hooks/useAdmin";
 
@@ -117,19 +117,19 @@ const AdminDashboard = () => {
         </div>
       </header>
 
-      <main className="mx-auto max-w-[1440px] space-y-6 px-4 py-5 sm:px-6 sm:py-7 lg:px-8">
-        <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-slate-950 via-blue-950 to-indigo-900 p-5 text-white shadow-sm sm:p-7">
-          <div className="pointer-events-none absolute -right-12 -top-16 h-56 w-56 rounded-full border-[32px] border-white/5" />
-          <div className="relative z-10 flex flex-col justify-between gap-5 md:flex-row md:items-end">
-            <div className="max-w-2xl">
-              <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs text-blue-100"><Sparkles className="h-3.5 w-3.5" /> Admin workspace</div>
-              <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{isSupportAgent && !isAdmin ? "Welcome to customer care." : "Good to see you."}</h1>
-              <p className="mt-2 max-w-xl text-sm leading-6 text-blue-100/85">{isSupportAgent && !isAdmin ? "Find customers, confirm offline payments and resolve account access issues." : "Manage customers, resolve payment issues and keep the learning platform running smoothly from one place."}</p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <Button asChild className="bg-white text-slate-950 hover:bg-blue-50"><Link to="/admin/users"><Search className="mr-2 h-4 w-4" /> Find a customer</Link></Button>
-              <Button asChild variant="outline" className="border-white/25 bg-white/10 text-white hover:bg-white/15 hover:text-white"><Link to="/admin/payments"><CreditCard className="mr-2 h-4 w-4" /> Record payment</Link></Button>
-            </div>
+      <main className="mx-auto max-w-[1440px] space-y-5 px-4 py-5 sm:px-6 sm:py-7 lg:px-8">
+        <section className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight">Overview</h1>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {isSupportAgent && !isAdmin
+                ? "Customer accounts and payment activity at a glance."
+                : "Platform activity and performance at a glance."}
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button asChild size="sm"><Link to="/admin/users"><Search className="mr-2 h-4 w-4" /> Find a customer</Link></Button>
+            <Button asChild variant="outline" size="sm"><Link to="/admin/payments"><CreditCard className="mr-2 h-4 w-4" /> Record payment</Link></Button>
           </div>
         </section>
 
@@ -140,38 +140,40 @@ const AdminDashboard = () => {
           </div>
         )}
 
-        <section className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
-          {metrics.map((item) => (
-            <Link key={item.label} to={item.to} className="group min-w-0">
-              <Card className="h-full border-border/70 transition-all group-hover:-translate-y-0.5 group-hover:border-primary/30 group-hover:shadow-sm">
-                <CardContent className="flex items-start gap-3 p-4 sm:p-5">
-                  <div className={"rounded-xl p-2.5 " + item.tone}><item.icon className="h-5 w-5" /></div>
-                  <div className="min-w-0 flex-1"><p className="truncate text-xs font-medium text-muted-foreground">{item.label}</p><p className="mt-1 truncate text-xl font-bold tracking-tight sm:text-2xl">{loading || statsError ? "—" : item.value}</p><p className="mt-1 truncate text-xs text-muted-foreground">{item.hint}</p></div>
-                  <ArrowUpRight className="h-4 w-4 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
-                </CardContent>
-              </Card>
-            </Link>
-          ))}
-        </section>
-
-        <section className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
-          <div className="space-y-3">
-            <div className="flex items-end justify-between gap-3"><div><h2 className="text-base font-bold">Workspace</h2><p className="text-sm text-muted-foreground">Choose what you need to manage.</p></div><Badge variant="outline" className="hidden sm:inline-flex">{visibleSections.length} work areas</Badge></div>
-            <div className="grid gap-3 sm:grid-cols-2">
-              {visibleSections.map((item) => (
-                <Link key={item.to} to={item.to} className="group">
-                  <Card className="h-full border-border/70 transition-all group-hover:border-primary/30 group-hover:shadow-sm">
-                    <CardContent className="flex h-full items-start gap-3 p-4 sm:p-5">
-                      <div className="rounded-xl bg-primary/10 p-2.5 text-primary"><item.icon className="h-5 w-5" /></div>
-                      <div className="min-w-0 flex-1"><h3 className="text-sm font-semibold">{item.title}</h3><p className="mt-1 text-sm leading-5 text-muted-foreground">{item.description}</p><p className="mt-3 inline-flex items-center text-xs font-semibold text-primary">{item.action}<ArrowUpRight className="ml-1 h-3.5 w-3.5" /></p></div>
-                    </CardContent>
-                  </Card>
-                </Link>
-              ))}
-            </div>
+        <section className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_280px]">
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+            {visibleMetrics.map((item) => (
+              <Link key={item.label} to={item.to} className="group min-w-0">
+                <Card className="h-full border-border/70 transition-all group-hover:-translate-y-0.5 group-hover:border-primary/30 group-hover:shadow-sm">
+                  <CardContent className="flex items-start gap-3 p-4 sm:p-5">
+                    <div className={"rounded-xl p-2.5 " + item.tone}><item.icon className="h-5 w-5" /></div>
+                    <div className="min-w-0 flex-1"><p className="truncate text-xs font-medium text-muted-foreground">{item.label}</p><p className="mt-1 truncate text-xl font-bold tracking-tight sm:text-2xl">{loading || statsError ? "—" : item.value}</p><p className="mt-1 truncate text-xs text-muted-foreground">{item.hint}</p></div>
+                    <ArrowUpRight className="h-4 w-4 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
+                  </CardContent>
+                </Card>
+              </Link>
+            ))}
           </div>
+
           <aside className="space-y-3">
-            {isAdmin && <Card className="border-primary/15 bg-primary/[0.03]"><CardContent className="flex items-start gap-3 p-4"><div className="rounded-lg bg-primary/10 p-2 text-primary"><Headset className="h-4 w-4" /></div><div className="min-w-0"><h3 className="text-sm font-semibold">Customer care shortcut</h3><p className="mt-1 text-sm leading-5 text-muted-foreground">Search a customer, check their access and resolve a payment issue.</p><Link to="/admin/users" className="mt-3 inline-flex items-center text-xs font-semibold text-primary">Open customer list <ArrowUpRight className="ml-1 h-3.5 w-3.5" /></Link></div></CardContent></Card>}
+            <Card>
+              <CardContent className="p-4">
+                <div className="mb-3 flex items-center justify-between gap-2">
+                  <div><h2 className="text-sm font-bold">Workspace</h2><p className="mt-0.5 text-xs text-muted-foreground">Quick access</p></div>
+                  <Badge variant="outline">{visibleSections.length}</Badge>
+                </div>
+                <nav aria-label="Workspace shortcuts" className="space-y-1">
+                  {visibleSections.map((item) => (
+                    <Link key={item.to} to={item.to} className="group flex items-center gap-3 rounded-lg p-2 transition-colors hover:bg-muted">
+                      <div className="rounded-lg bg-primary/10 p-2 text-primary"><item.icon className="h-4 w-4" /></div>
+                      <div className="min-w-0 flex-1"><p className="truncate text-xs font-semibold">{item.title}</p><p className="mt-0.5 line-clamp-1 text-[11px] text-muted-foreground">{item.description}</p></div>
+                      <ArrowUpRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
+                    </Link>
+                  ))}
+                </nav>
+              </CardContent>
+            </Card>
+            {isAdmin && <Card className="border-primary/15 bg-primary/[0.03]"><CardContent className="flex items-start gap-3 p-4"><div className="rounded-lg bg-primary/10 p-2 text-primary"><Headset className="h-4 w-4" /></div><div className="min-w-0"><h3 className="text-sm font-semibold">Customer care</h3><p className="mt-1 text-xs leading-5 text-muted-foreground">Find a customer, check access and resolve payment issues.</p><Link to="/admin/users" className="mt-3 inline-flex items-center text-xs font-semibold text-primary">Open customers <ArrowUpRight className="ml-1 h-3.5 w-3.5" /></Link></div></CardContent></Card>}
           </aside>
         </section>
         <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-4 text-[11px] text-muted-foreground"><span>ROCKCBT · Admin workspace</span><span>Administrative actions are logged</span></div>
