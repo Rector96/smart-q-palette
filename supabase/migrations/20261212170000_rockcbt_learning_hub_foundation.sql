@@ -27,8 +27,7 @@ on conflict (slug) do update
 set
   name = excluded.name,
   description = excluded.description,
-  display_order = excluded.display_order,
-  is_active = true;
+  display_order = excluded.display_order;
 
 create table if not exists public.blog_posts (
   id uuid primary key default gen_random_uuid(),
