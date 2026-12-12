@@ -10,7 +10,7 @@ import type { BlogPostWithCategory } from "@/lib/blog-types";
 
 export default function PublicBlogArticlePage() {
   const { slug = "" } = useParams<{ slug: string }>();
-  const { user, loading: authLoading } = useAuth();
+  const { user } = useAuth();
   const navigate = useNavigate();
   const [post, setPost] = useState<BlogPostWithCategory | null>(null);
   const [loading, setLoading] = useState(true);
@@ -69,7 +69,7 @@ export default function PublicBlogArticlePage() {
     }
   }, [bookmarked, navigate, post, user]);
 
-  if (loading || authLoading) return <main className="min-h-screen bg-background px-4 py-20"><div className="mx-auto h-64 max-w-4xl animate-pulse rounded-2xl bg-muted" /></main>;
+  if (loading) return <main className="min-h-screen bg-background px-4 py-20"><div className="mx-auto h-64 max-w-4xl animate-pulse rounded-2xl bg-muted" /></main>;
   if (!post) return <main className="flex min-h-[70vh] flex-col items-center justify-center px-4 text-center"><h1 className="text-2xl font-bold">Article not found</h1><p className="mt-2 text-sm text-muted-foreground">This article may be unpublished or the link may be incorrect.</p><Button asChild className="mt-5"><Link to="/blog">Back to Learning Hub</Link></Button></main>;
   return <BlogShell><BlogArticlePage post={post} bookmarked={bookmarked} onBookmark={handleBookmark} /></BlogShell>;
 }
