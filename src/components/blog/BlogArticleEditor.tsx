@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import { BookOpen, Eye, FileText, PencilLine, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -48,12 +48,12 @@ export default function BlogArticleEditor({
     ...initialDraft,
   });
   const [view, setView] = useState<EditorView>("write");
-  const readingTime = useMemo(
+  useEffect(() => {\n    onDraftChange?.(draft);\n  }, [draft, onDraftChange]);\n\n  const readingTime = useMemo(
     () => estimateReadingTime(draft.content_markdown),
     [draft.content_markdown],
   );
 
-  const update = <K extends keyof BlogEditorDraft>(key: K, value: BlogEditorDraft[K]) => {
+  const update = <K extends keyof BlogEditorDraft,>(key: K, value: BlogEditorDraft[K]) => {
     setDraft((current) => {
       const next = { ...current, [key]: value };
       onDraftChange?.(next);
