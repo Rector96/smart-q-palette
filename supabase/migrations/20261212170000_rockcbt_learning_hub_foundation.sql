@@ -91,10 +91,16 @@ grant select on public.blog_posts to anon, authenticated;
 grant insert, update, delete on public.blog_posts to authenticated;
 grant select, insert, delete on public.blog_bookmarks to authenticated;
 
-drop policy if exists blog_categories_public_read on public.blog_categories;
-create policy blog_categories_public_read
+drop policy if exists blog_categories_public_read_anon on public.blog_categories;
+create policy blog_categories_public_read_anon
   on public.blog_categories for select
-  to anon, authenticated
+  to anon
+  using (is_active);
+
+drop policy if exists blog_categories_public_read_authenticated on public.blog_categories;
+create policy blog_categories_public_read_authenticated
+  on public.blog_categories for select
+  to authenticated
   using (is_active or (select public.is_current_user_admin()));
 
 drop policy if exists blog_categories_admin_manage on public.blog_categories;
@@ -104,10 +110,16 @@ create policy blog_categories_admin_manage
   using ((select public.is_current_user_admin()))
   with check ((select public.is_current_user_admin()));
 
-drop policy if exists blog_posts_public_read on public.blog_posts;
-create policy blog_posts_public_read
+drop policy if exists blog_posts_public_read_anon on public.blog_posts;
+create policy blog_posts_public_read_anon
   on public.blog_posts for select
-  to anon, authenticated
+  to anon
+  using (status = 'published' and published_at <= now());
+
+drop policy if exists blog_posts_public_read_authenticated on public.blog_posts;
+create policy blog_posts_public_read_authenticated
+  on public.blog_posts for select
+  to authenticated
   using (
     (status = 'published' and published_at <= now())
     or (select public.is_current_user_admin())
