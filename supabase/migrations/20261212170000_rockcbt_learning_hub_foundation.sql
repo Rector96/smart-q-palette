@@ -200,6 +200,16 @@ set
   file_size_limit = excluded.file_size_limit,
   allowed_mime_types = excluded.allowed_mime_types;
 
+drop policy if exists blog_images_admin_read on storage.objects;
+create policy blog_images_admin_read
+  on storage.objects for select
+  to authenticated
+  using (
+    bucket_id = 'blog-images'
+    and (storage.foldername(name))[1] = 'posts'
+    and (select public.is_current_user_admin())
+  );
+
 drop policy if exists blog_images_admin_upload on storage.objects;
 create policy blog_images_admin_upload
   on storage.objects for insert
@@ -216,6 +226,7 @@ create policy blog_images_admin_update
   to authenticated
   using (
     bucket_id = 'blog-images'
+    and (storage.foldername(name))[1] = 'posts'
     and (select public.is_current_user_admin())
   )
   with check (
@@ -230,5 +241,6 @@ create policy blog_images_admin_delete
   to authenticated
   using (
     bucket_id = 'blog-images'
+    and (storage.foldername(name))[1] = 'posts'
     and (select public.is_current_user_admin())
   );
