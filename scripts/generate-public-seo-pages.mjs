@@ -1,11 +1,12 @@
-import { readFile, writeFile, readdir } from "node:fs/promises";
+import { mkdir, readFile, writeFile, readdir } from "node:fs/promises";
 import path from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { createServer } from "vite";
+import { createServer, loadEnv } from "vite";
 
 const outputDir = path.resolve("dist");
 const template = await readFile(path.join(outputDir, "index.html"), "utf8");
+const env = loadEnv("production", process.cwd(), "VITE_");
 
 const pages = [
   { file: "about.html", path: "/about", component: "/src/pages/About.tsx", title: "About Us – ROCKCBT", description: "Learn about ROCKCBT, Nigeria's AI-powered exam preparation platform for JAMB, WAEC, and NECO." },
@@ -16,72 +17,127 @@ const pages = [
 ];
 
 function escapeAttribute(value) {
-  return value.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+  return String(value ?? "").replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 }
+function escapeXml(value) {
+  return String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&apos;");
+}
+function jsonLd(value) {
+  return JSON.stringify(value).replaceAll("<", "\\u003c");
+}
+function buildHtml({ route, title, description, markup, schema }) {
+  const canonical = "https://rockcbt.com" + route;
+  const safeTitle = escapeAttribute(title);
+  const safeDescription = escapeAttribute(description);
+  let html = template;
+  html = html.replace(/<title>[\\s\\S]*?<\\/title>/i, "<title>" + safeTitle + "</title>");
+  html = html.replace(/<meta\\s+name="description"\\s+content="[^"]*"\\s*\\/?\\s*>/i, '<meta name="description" content="' + safeDescription + '" />');
+  html = html.replace(/<link\\s+rel="canonical"\\s+href="[^"]*"\\s*\\/?\\s*>/i, '<link rel="canonical" href="' + canonical + '" />');
+  html = html.replace(/<meta\\s+property="og:url"\\s+content="[^"]*"\\s*\\/?\\s*>/i, '<meta property="og:url" content="' + canonical + '" />');
+  html = html.replace(/<meta\\s+property="og:title"\\s+content="[^"]*"\\s*\\/?\\s*>/i, '<meta property="og:title" content="' + safeTitle + '" />');
+  html = html.replace(/<meta\\s+property="og:description"\\s+content="[^"]*"\\s*\\/?\\s*>/i, '<meta property="og:description" content="' + safeDescription + '" />');
+  html = html.replace(/<meta\\s+name="twitter:title"\\s+content="[^"]*"\\s*\\/?\\s*>/i, '<meta name="twitter:title" content="' + safeTitle + '" />');
+  html = html.replace(/<meta\\s+name="twitter:description"\\s+content="[^"]*"\\s*\\/?\\s*>/i, '<meta name="twitter:description" content="' + safeDescription + '" />');
+  if (!/<meta\\s+name="robots"/i.test(html)) {
+    html = html.replace(/(<link\\s+rel="canonical"[^>]*>)/i, '$1\\n    <meta name="robots" content="index, follow" />');
+  }
+  const root = '<div id="root"></div>';
+  if (!html.includes(root)) throw new Error("Could not find the React root in dist/index.html");
+  html = html.replace(root, '<div id="root">' + markup + '</div>');
+  if (schema) html = html.replace("</head>", '<script type="application/ld+json">' + jsonLd(schema) + "</script>\\n</head>");
+  return html;
+}
+
+const assetFiles = await readdir(path.join(outputDir, "assets"));
+const logoAsset = assetFiles.find((name) => /^logo-[\\w-]+\\.(png|jpe?g|webp|svg)$/i.test(name));
+if (!logoAsset) throw new Error("Could not find the built ROCKCBT logo in dist/assets");
 
 const vite = await createServer({
   configFile: path.resolve("vite.config.ts"),
   server: { middlewareMode: true },
   appType: "custom",
   logLevel: "error",
-  // The prerenderer loads individual public pages, not the full client entry.
-  // Disable Vite dependency discovery so its background scanner cannot race
-  // with the short-lived middleware server shutting down.
   optimizeDeps: { noDiscovery: true, include: [], entries: [] },
-  resolve: {
-    alias: [{ find: /^react-router-dom$/, replacement: path.resolve("scripts/ssr-router-shim.mjs") }],
-  },
+  resolve: { alias: [{ find: /^react-router-dom$/, replacement: path.resolve("scripts/ssr-router-shim.mjs") }] },
 });
 
+const sitemapEntries = [];
 try {
   for (const page of pages) {
     const module = await vite.ssrLoadModule(page.component);
-    const Page = module.default;
-    const renderedMarkup = renderToStaticMarkup(createElement(Page));
-
-const assetFiles = await readdir(path.join(outputDir, "assets"));
-const logoAsset = assetFiles.find((name) =>
-  /^logo-[\w-]+\.(png|jpe?g|webp|svg)$/i.test(name)
-);
-
-if (!logoAsset) {
-  throw new Error("Could not find the built ROCKCBT logo in dist/assets");
-}
-
-const rendered = renderedMarkup.replaceAll(
-  "/src/assets/logo.png",
-  "/assets/" + logoAsset
-);
-
-    const canonical = "https://rockcbt.com" + page.path;
-    const title = escapeAttribute(page.title);
-    const description = escapeAttribute(page.description);
-    let html = template;
-
-    html = html.replace(/<title>[\s\S]*?<\/title>/i, "<title>" + title + "</title>");
-    html = html.replace(/<meta\s+name="description"\s+content="[^"]*"\s*\/?\s*>/i, '<meta name="description" content="' + description + '" />');
-    html = html.replace(/<link\s+rel="canonical"\s+href="[^"]*"\s*\/?\s*>/i, '<link rel="canonical" href="' + canonical + '" />');
-    html = html.replace(/<meta\s+property="og:url"\s+content="[^"]*"\s*\/?\s*>/i, '<meta property="og:url" content="' + canonical + '" />');
-    html = html.replace(/<meta\s+property="og:title"\s+content="[^"]*"\s*\/?\s*>/i, '<meta property="og:title" content="' + title + '" />');
-    html = html.replace(/<meta\s+property="og:description"\s+content="[^"]*"\s*\/?\s*>/i, '<meta property="og:description" content="' + description + '" />');
-    html = html.replace(/<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/?\s*>/i, '<meta name="twitter:title" content="' + title + '" />');
-    html = html.replace(/<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/?\s*>/i, '<meta name="twitter:description" content="' + description + '" />');
-
-    if (!/<meta\s+name="robots"/i.test(html)) {
-      html = html.replace(/(<link\s+rel="canonical"[^>]*>)/i, '$1\n    <meta name="robots" content="index, follow" />');
-    }
-
-    html = html.replace(/\s*<!-- FAQ schema for Google rich results -->[\s\S]*?<\/script>/i, "");
-
-    const root = '<div id="root"></div>';
-    if (!html.includes(root)) {
-      throw new Error("Could not find the React root in dist/index.html");
-    }
-    html = html.replace(root, '<div id="root">' + rendered + '</div>');
-
+    const renderedMarkup = renderToStaticMarkup(createElement(module.default)).replaceAll("/src/assets/logo.png", "/assets/" + logoAsset);
+    const html = buildHtml({ route: page.path, title: page.title, description: page.description, markup: renderedMarkup });
     await writeFile(path.join(outputDir, page.file), html, "utf8");
-    process.stdout.write("Prerendered " + page.file + " for " + page.path + " (" + rendered.replace(/<[^>]*>/g, " ").trim().split(/\s+/).length + " text tokens)\n");
+    sitemapEntries.push({ loc: "https://rockcbt.com" + page.path });
+    process.stdout.write("Prerendered " + page.file + " for " + page.path + "\\n");
   }
+
+  const supabaseUrl = env.VITE_SUPABASE_URL;
+  const supabaseKey = env.VITE_SUPABASE_PUBLISHABLE || env.VITE_SUPABASE_PUBLISHABLE_KEY || env.VITE_SUPABASE_ANON_KEY;
+  if (!supabaseUrl || !supabaseKey) {
+    process.stdout.write("Skipped Learning Hub prerendering: public Supabase build variables are unavailable.\\n");
+  } else {
+    const headers = { apikey: supabaseKey, Authorization: "Bearer " + supabaseKey };
+    async function fetchPublicTable(table, query) {
+      const response = await fetch(supabaseUrl.replace(/\\/$/, "") + "/rest/v1/" + table + "?" + query, { headers });
+      if (!response.ok) throw new Error("Learning Hub prerender query failed (" + table + "): HTTP " + response.status);
+      return response.json();
+    }
+    const [categories, posts] = await Promise.all([
+      fetchPublicTable("blog_categories", "select=id,name,slug,description,display_order,is_active&is_active=eq.true&order=display_order.asc"),
+      fetchPublicTable("blog_posts", "select=*,category:blog_categories(id,name,slug)&status=eq.published&published_at=not.is.null&order=featured.desc,published_at.desc&limit=100"),
+    ]);
+
+    const homeModule = await vite.ssrLoadModule("/src/components/blog/BlogHomePage.tsx");
+    const homeMarkup = renderToStaticMarkup(createElement(homeModule.default, { posts, categories, loading: false }));
+    const homeHtml = buildHtml({
+      route: "/blog",
+      title: "ROCKCBT Learning Hub | JAMB, WAEC & NECO Preparation",
+      description: "Explore expert-reviewed JAMB, WAEC and NECO exam guides, subject lessons, study strategies and free learning resources from ROCKCBT.",
+      markup: homeMarkup,
+      schema: { "@context": "https://schema.org", "@type": "CollectionPage", name: "ROCKCBT Learning Hub", description: "Exam preparation guides and subject lessons for JAMB, WAEC and NECO.", url: "https://rockcbt.com/blog", isPartOf: { "@type": "WebSite", name: "ROCKCBT", url: "https://rockcbt.com/" } },
+    });
+    await mkdir(path.join(outputDir, "blog"), { recursive: true });
+    await writeFile(path.join(outputDir, "blog", "index.html"), homeHtml, "utf8");
+    sitemapEntries.push({ loc: "https://rockcbt.com/blog" });
+    process.stdout.write("Prerendered Learning Hub with " + posts.length + " published articles.\\n");
+
+    const articleModule = await vite.ssrLoadModule("/src/components/blog/BlogArticlePage.tsx");
+    for (const post of posts) {
+      if (!post.slug || !post.title || !post.content_markdown) continue;
+      const route = "/blog/" + encodeURIComponent(post.slug);
+      const articleMarkup = renderToStaticMarkup(createElement(articleModule.default, { post, bookmarked: false }));
+      const canonical = post.canonical_url || "https://rockcbt.com" + route;
+      const title = post.seo_title || post.title + " | ROCKCBT Learning Hub";
+      const description = post.seo_description || post.excerpt;
+      const schema = {
+        "@context": "https://schema.org",
+        "@type": "Article",
+        headline: post.title,
+        description,
+        datePublished: post.published_at,
+        dateModified: post.updated_at || post.published_at,
+        author: { "@type": "Organization", name: post.author_name || "ROCKCBT Editorial Team" },
+        publisher: { "@type": "Organization", name: "ROCKCBT", url: "https://rockcbt.com/" },
+        mainEntityOfPage: { "@type": "WebPage", "@id": canonical },
+        ...(post.cover_image_path ? { image: supabaseUrl.replace(/\\/$/, "") + "/storage/v1/object/public/blog-images/" + post.cover_image_path.split("/").map(encodeURIComponent).join("/") } : {}),
+      };
+      const articleHtml = buildHtml({ route, title, description, markup: articleMarkup, schema }).replace('href="https://rockcbt.com' + route + '"', 'href="' + escapeAttribute(canonical) + '"');
+      const articleDir = path.join(outputDir, "blog", post.slug);
+      await mkdir(articleDir, { recursive: true });
+      await writeFile(path.join(articleDir, "index.html"), articleHtml, "utf8");
+      sitemapEntries.push({ loc: canonical, lastmod: post.updated_at || post.published_at });
+      process.stdout.write("Prerendered article " + post.slug + "\\n");
+    }
+  }
+
+  const sitemapPath = path.join(outputDir, "sitemap.xml");
+  let sitemap = await readFile(sitemapPath, "utf8");
+  const freshEntries = sitemapEntries.filter((entry) => !sitemap.includes("<loc>" + escapeXml(entry.loc) + "</loc>"));
+  const xml = freshEntries.map((entry) => "  <url>\\n    <loc>" + escapeXml(entry.loc) + "</loc>" + (entry.lastmod ? "\\n    <lastmod>" + escapeXml(entry.lastmod.slice(0, 10)) + "</lastmod>" : "") + "\\n  </url>").join("\\n");
+  sitemap = sitemap.replace("</urlset>", xml ? xml + "\\n</urlset>" : "</urlset>");
+  await writeFile(sitemapPath, sitemap, "utf8");
+  process.stdout.write("Updated sitemap.xml with " + freshEntries.length + " new public URLs.\\n");
 } finally {
   await vite.close();
 }
