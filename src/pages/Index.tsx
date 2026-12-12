@@ -2,8 +2,8 @@ import { useNavigate, Link } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import studentReading from "@/assets/student-reading.png";
-import paystackBanner from "@/assets/paystack-banner.png";
+import studentReading from "@/assets/student-reading.webp";
+import paystackBanner from "@/assets/paystack-banner.webp";
 import {
   ArrowRight, Zap, BarChart3, Bot, Target,
   CheckCircle2, Star, Users, BookOpenCheck, Clock, Crown, CreditCard, Bell
@@ -144,7 +144,7 @@ const Index = () => {
           </motion.div>
 
           {/* Dashboard Preview */}
-          <motion.div initial={{ opacity: 0, x: 30 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.3, duration: 0.6 }}>
+          <div>
             <div className="relative flex items-center justify-center">
               <img
                 src={studentReading}
@@ -152,9 +152,11 @@ const Index = () => {
                 className="w-full max-w-md mx-auto drop-shadow-xl"
                 width={800}
                 height={800}
+                loading="eager"
+                fetchPriority="high"
               />
             </div>
-          </motion.div>
+          </div>
         </div>
       </section>
 

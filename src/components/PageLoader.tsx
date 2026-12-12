@@ -1,5 +1,5 @@
 import { motion, useReducedMotion } from "framer-motion";
-import logoImg from "@/assets/logo.png";
+import logoImg from "@/assets/logo.webp";
 
 const PageLoader = () => {
   const shouldReduceMotion = useReducedMotion();
