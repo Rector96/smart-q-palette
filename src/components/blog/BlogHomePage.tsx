@@ -88,7 +88,7 @@ export default function BlogHomePage({
       </section>
 
       <div className="container mx-auto max-w-7xl px-4 py-10 sm:py-14">
-        <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
+        <div id="topics" className="mb-8 flex flex-wrap items-center justify-between gap-4">
           <div><p className="text-xs font-semibold uppercase tracking-[.18em] text-primary">Explore by topic</p><h2 className="mt-1 text-2xl font-bold tracking-tight">Find what you need</h2></div>
           <span className="text-sm text-muted-foreground">{posts.length} {posts.length === 1 ? "article" : "articles"}</span>
         </div>
