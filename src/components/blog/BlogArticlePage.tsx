@@ -64,7 +64,7 @@ export default function BlogArticlePage({ post, bookmarked = false, onBookmark }
           <p className="mt-5 text-lg leading-8 text-muted-foreground sm:text-xl">{post.excerpt}</p>
           <div className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-3 border-y py-4 text-sm text-muted-foreground">
             <span className="font-semibold text-foreground">{post.author_name}</span>
-            {post.reviewer_name && <span>Reviewed by {post.reviewer_name}</span>}
+            {post.reviewer_name && <span>Reviewed by {post.reviewer_name}{post.reviewed_at ? ` · ${new Date(post.reviewed_at).toLocaleDateString("en-NG", { day: "numeric", month: "long", year: "numeric" })}` : ""}</span>}
             {post.published_at && <time dateTime={post.published_at}>{new Date(post.published_at).toLocaleDateString("en-NG", { day: "numeric", month: "long", year: "numeric" })}</time>}
             <span className="inline-flex items-center gap-1"><Clock3 className="h-4 w-4" /> {post.reading_time_minutes} min read</span>
             <span className="ml-auto flex items-center gap-2">
@@ -95,7 +95,6 @@ export default function BlogArticlePage({ post, bookmarked = false, onBookmark }
                 h3: ({ children, ...props }) => { const id = headingIds[headingIndex++] || slugifyHeading(String(children)); return <h3 id={id} {...props}>{children}</h3>; },
               }}>{post.content_markdown}</ReactMarkdown>
             </div>
-            {post.reviewer_name && post.reviewed_at && <p className="mt-10 border-t pt-5 text-xs text-muted-foreground">Reviewed by {post.reviewer_name} on {new Date(post.reviewed_at).toLocaleDateString("en-NG", { day: "numeric", month: "long", year: "numeric" })}.</p>}
             <div className="mt-10 rounded-2xl border bg-muted/30 p-6 sm:p-8"><div className="flex items-center gap-2 text-primary"><BookOpen className="h-5 w-5" /><span className="text-xs font-semibold uppercase tracking-[.16em]">Keep practising</span></div><h2 className="mt-3 text-2xl font-bold">Turn what you’ve learned into results.</h2><p className="mt-2 text-sm leading-6 text-muted-foreground">Try exam-style questions and identify the topics to revise next.</p><Button asChild className="mt-5 rounded-xl"><Link to="/select-subjects?mode=practice">Start free practice</Link></Button></div>
           </article>
 
