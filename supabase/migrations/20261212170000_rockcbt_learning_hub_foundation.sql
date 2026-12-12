@@ -81,6 +81,17 @@ create index if not exists blog_posts_featured_idx
   on public.blog_posts (featured, published_at desc)
   where status = 'published';
 
+-- Keep editorial timestamps accurate even when updates come from SQL or admin tools.
+drop trigger if exists blog_categories_set_updated_at on public.blog_categories;
+create trigger blog_categories_set_updated_at
+  before update on public.blog_categories
+  for each row execute function private.set_updated_at();
+
+drop trigger if exists blog_posts_set_updated_at on public.blog_posts;
+create trigger blog_posts_set_updated_at
+  before update on public.blog_posts
+  for each row execute function private.set_updated_at();
+
 create table if not exists public.blog_bookmarks (
   user_id uuid not null references auth.users(id) on delete cascade,
   post_id uuid not null references public.blog_posts(id) on delete cascade,
