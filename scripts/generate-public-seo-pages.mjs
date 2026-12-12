@@ -25,7 +25,7 @@ function escapeXml(value) {
 function jsonLd(value) {
   return JSON.stringify(value).replaceAll("<", "\\u003c");
 }
-function buildHtml({ route, title, description, markup, schema, canonicalOverride, robots = "index, follow" }) {
+function buildHtml({ route, title, description, markup, schema, canonicalOverride, robots = "index, follow", image }) {
   const canonical = canonicalOverride || "https://rockcbt.com" + route;
   const safeTitle = escapeAttribute(title);
   const safeDescription = escapeAttribute(description);
@@ -36,6 +36,14 @@ function buildHtml({ route, title, description, markup, schema, canonicalOverrid
   html = html.replace(/<meta\s+property="og:url"\s+content="[^"]*"\s*\/?\s*>/i, '<meta property="og:url" content="' + escapeAttribute(canonical) + '" />');
   html = html.replace(/<meta\s+property="og:title"\s+content="[^"]*"\s*\/?\s*>/i, '<meta property="og:title" content="' + safeTitle + '" />');
   html = html.replace(/<meta\s+property="og:description"\s+content="[^"]*"\s*\/?\s*>/i, '<meta property="og:description" content="' + safeDescription + '" />');
+  if (image) {
+    const safeImage = escapeAttribute(image);
+    if (/<meta\s+property="og:image"/i.test(html)) html = html.replace(/(<meta\s+property="og:image"\s+content=")[^"]*(")/i, "$1" + safeImage + "$2");
+    else html = html.replace("</head>", '<meta property="og:image" content="' + safeImage + '" />\n</head>');
+    if (/<meta\s+name="twitter:image"/i.test(html)) html = html.replace(/(<meta\s+name="twitter:image"\s+content=")[^"]*(")/i, "$1" + safeImage + "$2");
+    else html = html.replace("</head>", '<meta name="twitter:image" content="' + safeImage + '" />\n</head>');
+  }
+  html = html.replace(/<meta\s+property="og:type"\s+content="[^"]*"\s*\/?\s*>/i, '<meta property="og:type" content="' + (image ? "article" : "website") + '" />');
   html = html.replace(/<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/?\s*>/i, '<meta name="twitter:title" content="' + safeTitle + '" />');
   html = html.replace(/<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/?\s*>/i, '<meta name="twitter:description" content="' + safeDescription + '" />');
   if (/<meta\s+name="robots"\s+content="[^"]*"/i.test(html)) {
@@ -113,6 +121,7 @@ try {
       const canonical = post.canonical_url || "https://rockcbt.com" + route;
       const title = post.seo_title || post.title + " | ROCKCBT Learning Hub";
       const description = post.seo_description || post.excerpt;
+      const coverImageUrl = post.cover_image_path ? supabaseUrl.replace(/\/$/, "") + "/storage/v1/object/public/blog-images/" + post.cover_image_path.split("/").map(encodeURIComponent).join("/") : undefined;
       const schema = {
         "@context": "https://schema.org",
         "@type": "Article",
@@ -123,9 +132,9 @@ try {
         author: { "@type": "Organization", name: post.author_name || "ROCKCBT Editorial Team" },
         publisher: { "@type": "Organization", name: "ROCKCBT", url: "https://rockcbt.com/" },
         mainEntityOfPage: { "@type": "WebPage", "@id": canonical },
-        ...(post.cover_image_path ? { image: supabaseUrl.replace(/\/$/, "") + "/storage/v1/object/public/blog-images/" + post.cover_image_path.split("/").map(encodeURIComponent).join("/") } : {}),
+        ...(coverImageUrl ? { image: coverImageUrl } : {}),
       };
-      const articleHtml = buildHtml({ route, title, description, markup: articleMarkup, schema, canonicalOverride: canonical });
+      const articleHtml = buildHtml({ route, title, description, markup: articleMarkup, schema, canonicalOverride: canonical, image: coverImageUrl });
       const articleDir = path.join(outputDir, "blog", post.slug);
       await mkdir(articleDir, { recursive: true });
       await writeFile(path.join(articleDir, "index.html"), articleHtml, "utf8");
