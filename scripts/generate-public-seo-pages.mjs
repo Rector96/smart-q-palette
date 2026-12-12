@@ -31,8 +31,8 @@ function buildHtml({ route, title, description, markup, schema, canonicalOverrid
   const safeDescription = escapeAttribute(description);
   let html = template;
   if (stripHomepageSchemas) {
-    html = html.replace(/<script\\s+type="application\\/ld\\+json">[\\s\\S]*?<\\/script>/gi, (script) =>
-      /"@type"\\s*:\\s*"(?:FAQPage|SoftwareApplication)"/.test(script) ? "" : script,
+    html = html.replace(/<script\s+type="application\/ld\+json">[\s\S]*?<\/script>/gi, (script) =>
+      /"@type"\s*:\s*"(?:FAQPage|SoftwareApplication)"/.test(script) ? "" : script,
     );
   }
   html = html.replace(/<title>[\s\S]*?<\/title>/i, "<title>" + safeTitle + "</title>");
