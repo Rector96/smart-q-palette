@@ -16,10 +16,19 @@ export default function AdminBlog() {
   const refresh = useCallback(async () => {
     setLoading(true);
     try {
-      const [data, counts] = await Promise.all([loadAdminBlogData(), loadBlogPostViewCounts()]);
+      // Article management is the primary view: an analytics RPC failure must not
+      // prevent admins from loading, editing, or publishing articles.
+      const data = await loadAdminBlogData();
       setPosts(data.posts);
       setCategories(data.categories);
-      setViewCounts(counts);
+
+      try {
+        const counts = await loadBlogPostViewCounts();
+        setViewCounts(counts);
+      } catch {
+        setViewCounts([]);
+        toast.error("Articles loaded, but view analytics could not be loaded.");
+      }
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not load blog management data.");
     } finally {
