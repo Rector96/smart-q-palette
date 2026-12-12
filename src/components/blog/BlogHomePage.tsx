@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import type { BlogCategory, BlogPostWithCategory } from "@/lib/blog-types";
-import { getBlogCoverImageUrl } from "@/lib/blog-admin";
+import { getBlogCoverImageUrl } from "@/lib/blog-public";
 
 interface BlogHomePageProps {
   posts: BlogPostWithCategory[];
