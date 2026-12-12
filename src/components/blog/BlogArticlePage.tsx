@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import ReactMarkdown from "react-markdown";
-import { ArrowLeft, Bookmark, BookOpen, Check, Clock3, List, Minus, Plus, Share2 } from "lucide-react";
+import { ArrowLeft, Bookmark, BookOpen, Check, Clock3, List, Minus, Moon, Plus, Share2, Sun } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import type { BlogPostWithCategory } from "@/lib/blog-types";
@@ -17,6 +17,7 @@ interface BlogArticlePageProps {
 export default function BlogArticlePage({ post, bookmarked = false, onBookmark }: BlogArticlePageProps) {
   const toc = useMemo(() => extractTableOfContents(post.content_markdown), [post.content_markdown]);
   const [fontSize, setFontSize] = useState(18);
+  const [readerDark, setReaderDark] = useState(false);
   const [showContents, setShowContents] = useState(false);
   const tocId = useId();
   const [progress, setProgress] = useState(0);
@@ -88,13 +89,18 @@ export default function BlogArticlePage({ post, bookmarked = false, onBookmark }
           <article className="min-w-0">
             <div className="mb-5 flex items-center justify-between rounded-xl border bg-card px-3 py-2">
               <span className="text-xs font-medium text-muted-foreground">Reading settings</span>
-              <div className="flex items-center gap-1"><Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setFontSize((size) => Math.max(15, size - 1))} aria-label="Decrease text size"><Minus className="h-4 w-4" /></Button><span className="w-12 text-center text-xs tabular-nums">{fontSize}px</span><Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setFontSize((size) => Math.min(23, size + 1))} aria-label="Increase text size"><Plus className="h-4 w-4" /></Button></div>
+              <div className="flex items-center gap-1">
+                <Button variant="ghost" size="sm" className="h-8 gap-1.5 px-2 text-xs" onClick={() => setReaderDark((value) => !value)} aria-pressed={readerDark} aria-label={readerDark ? "Switch to light reader mode" : "Switch to dark reader mode"}>{readerDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}{readerDark ? "Light" : "Dark"}</Button>
+                <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setFontSize((size) => Math.max(15, size - 1))} aria-label="Decrease text size"><Minus className="h-4 w-4" /></Button><span className="w-12 text-center text-xs tabular-nums">{fontSize}px</span><Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setFontSize((size) => Math.min(23, size + 1))} aria-label="Increase text size"><Plus className="h-4 w-4" /></Button>
+              </div>
             </div>
-            <div className="prose prose-slate max-w-none dark:prose-invert prose-headings:scroll-mt-24 prose-a:text-primary prose-img:rounded-xl" style={{ fontSize: `${fontSize}px` }}>
-              <ReactMarkdown components={{
-                h2: ({ children, ...props }) => { const id = headingIds[headingIndex++] || slugifyHeading(String(children)); return <h2 id={id} {...props}>{children}</h2>; },
-                h3: ({ children, ...props }) => { const id = headingIds[headingIndex++] || slugifyHeading(String(children)); return <h3 id={id} {...props}>{children}</h3>; },
-              }}>{post.content_markdown}</ReactMarkdown>
+            <div className={readerDark ? "dark rounded-2xl bg-slate-950 px-4 py-5 text-slate-100 sm:px-8 sm:py-8" : "rounded-2xl bg-transparent"}>
+              <div className="prose prose-slate max-w-none dark:prose-invert prose-headings:scroll-mt-24 prose-a:text-primary prose-img:rounded-xl" style={{ fontSize: `${fontSize}px` }}>
+                <ReactMarkdown components={{
+                  h2: ({ children, ...props }) => { const id = headingIds[headingIndex++] || slugifyHeading(String(children)); return <h2 id={id} {...props}>{children}</h2>; },
+                  h3: ({ children, ...props }) => { const id = headingIds[headingIndex++] || slugifyHeading(String(children)); return <h3 id={id} {...props}>{children}</h3>; },
+                }}>{post.content_markdown}</ReactMarkdown>
+              </div>
             </div>
             <div className="mt-10 rounded-2xl border bg-muted/30 p-6 sm:p-8"><div className="flex items-center gap-2 text-primary"><BookOpen className="h-5 w-5" /><span className="text-xs font-semibold uppercase tracking-[.16em]">Keep practising</span></div><h2 className="mt-3 text-2xl font-bold">Turn what you’ve learned into results.</h2><p className="mt-2 text-sm leading-6 text-muted-foreground">Try exam-style questions and identify the topics to revise next.</p><Button asChild className="mt-5 rounded-xl"><Link to="/select-subjects?mode=practice">Start free practice</Link></Button></div>
           </article>
