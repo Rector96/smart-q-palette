@@ -37,6 +37,9 @@ export async function saveBlogDraft(draft: BlogEditorDraft, userId: string, post
   const payload = {
     title, slug, excerpt: draft.excerpt.trim(), content_markdown: draft.content_markdown,
     author_name: draft.author_name.trim() || "ROCKCBT Editorial Team",
+    category_id: draft.category_id || null,
+    cover_image_path: draft.cover_image_path || null,
+    cover_image_alt: draft.cover_image_alt.trim() || null,
     seo_title: draft.seo_title.trim() || null, seo_description: draft.seo_description.trim() || null,
     reading_time_minutes: estimateReadingTime(draft.content_markdown),
     status: "draft" as const, published_at: null, updated_by: userId,
@@ -129,4 +132,31 @@ export async function toggleBlogBookmark(postId: string, userId: string, bookmar
     const { error } = await supabase.from("blog_bookmarks").insert({ post_id: postId, user_id: userId });
     if (error) throw error;
   }
+}
+
+
+const BLOG_IMAGE_BUCKET = "blog-images";
+const MAX_BLOG_IMAGE_BYTES = 5 * 1024 * 1024;
+const ALLOWED_BLOG_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/avif"]);
+
+export async function uploadBlogCoverImage(file: File): Promise<string> {
+  if (!ALLOWED_BLOG_IMAGE_TYPES.has(file.type)) {
+    throw new Error("Choose a JPEG, PNG, WebP or AVIF image.");
+  }
+  if (file.size <= 0 || file.size > MAX_BLOG_IMAGE_BYTES) {
+    throw new Error("The cover image must be smaller than 5 MB.");
+  }
+  const extensionByType: Record<string, string> = {
+    "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/avif": "avif",
+  };
+  const objectPath = "posts/" + crypto.randomUUID() + "." + extensionByType[file.type];
+  const { error } = await supabase.storage.from(BLOG_IMAGE_BUCKET).upload(objectPath, file, {
+    cacheControl: "3600", upsert: false, contentType: file.type,
+  });
+  if (error) throw error;
+  return objectPath;
+}
+
+export function getBlogCoverImageUrl(path: string): string {
+  return supabase.storage.from(BLOG_IMAGE_BUCKET).getPublicUrl(path).data.publicUrl;
 }
