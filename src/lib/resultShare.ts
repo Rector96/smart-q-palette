@@ -1,5 +1,5 @@
 import { getFirstName } from "@/lib/referral";
-import logoImg from "@/assets/logo.png";
+import logoImg from "@/assets/logo.webp";
 
 export type ShareApp = "whatsapp" | "instagram" | "tiktok" | "share";
 

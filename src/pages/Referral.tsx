@@ -11,7 +11,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { useToast } from "@/hooks/use-toast";
 import { Share2, Wallet, Loader2, Landmark, ArrowDownToLine, CheckCircle2, Coins, Gift, UserPlus, TrendingUp, ArrowLeft, FileText } from "lucide-react";
 import SEOHead from "@/components/SEOHead";
-import logoImg from "@/assets/logo.png";
+import logoImg from "@/assets/logo.webp";
 import { shareTransactionReceipt } from "@/lib/transactionReceipt";
 import ReferralSharePanel from "@/components/ReferralSharePanel";
 import "./Referral.css";

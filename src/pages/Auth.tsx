@@ -19,7 +19,7 @@ import {
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { supabase } from "@/integrations/supabase/client";
-import logoImg from "@/assets/logo.png";
+import logoImg from "@/assets/logo.webp";
 import { clearSavedReferralAttribution, getSavedReferralAttribution, normalizeReferralCode, saveReferralAttribution } from "@/lib/referral";
 import "./Auth.css";
 

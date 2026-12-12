@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import DesktopHeader from "@/components/DesktopHeader";
-import logoImg from "@/assets/logo.png";
+import logoImg from "@/assets/logo.webp";
 import { shareTransactionReceipt } from "@/lib/transactionReceipt";
 import { useToast } from "@/hooks/use-toast";
 

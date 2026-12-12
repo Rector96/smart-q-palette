@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Check, Loader2 } from "lucide-react";
 import { motion } from "framer-motion";
-import logoImg from "@/assets/logo.png";
+import logoImg from "@/assets/logo.webp";
 
 interface ExamSubmitOverlayProps {
   isComplete: boolean;
