@@ -86,7 +86,7 @@ const RouteIndexing = () => {
       "/terms",
     ]);
 
-    const isBlogPage = location.pathname === "/blog" || /^\/blog\/[^/]+$/.test(location.pathname);
+    const isBlogPage = /^\/blog\/[^/]+$/.test(location.pathname);
     const isIndexable = indexablePaths.has(location.pathname) || isBlogPage;
 
     let robots = document.querySelector(
