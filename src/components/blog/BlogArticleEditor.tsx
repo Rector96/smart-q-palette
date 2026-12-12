@@ -48,7 +48,11 @@ export default function BlogArticleEditor({
     ...initialDraft,
   });
   const [view, setView] = useState<EditorView>("write");
-  useEffect(() => {\n    onDraftChange?.(draft);\n  }, [draft, onDraftChange]);\n\n  const readingTime = useMemo(
+  useEffect(() => {
+    onDraftChange?.(draft);
+  }, [draft, onDraftChange]);
+
+  const readingTime = useMemo(
     () => estimateReadingTime(draft.content_markdown),
     [draft.content_markdown],
   );
@@ -56,7 +60,6 @@ export default function BlogArticleEditor({
   const update = <K extends keyof BlogEditorDraft,>(key: K, value: BlogEditorDraft[K]) => {
     setDraft((current) => {
       const next = { ...current, [key]: value };
-      onDraftChange?.(next);
       return next;
     });
   };
@@ -68,7 +71,6 @@ export default function BlogArticleEditor({
         title: value,
         slug: current.slug || slugifyHeading(value),
       };
-      onDraftChange?.(next);
       return next;
     });
   };
