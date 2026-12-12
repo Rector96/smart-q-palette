@@ -28,7 +28,9 @@ const FAQ = lazy(() => import("./pages/FAQ"));
 const Privacy = lazy(() => import("./pages/Privacy"));
 const Terms = lazy(() => import("./pages/Terms"));
 const About = lazy(() => import("./pages/About"));
-const Contact = lazy(() => import("./pages/Contact"));\nconst Blog = lazy(() => import("./pages/Blog"));\nconst BlogArticle = lazy(() => import("./pages/BlogArticle"));
+const Contact = lazy(() => import("./pages/Contact"));
+const Blog = lazy(() => import("./pages/Blog"));
+const BlogArticle = lazy(() => import("./pages/BlogArticle"));
 const SharedExamRedirect = lazy(() => import("./pages/SharedExamRedirect"));
 const ReferralRedirect = lazy(() => import("./pages/ReferralRedirect"));
 const NotFound = lazy(() => import("./pages/NotFound"));
@@ -84,7 +86,8 @@ const RouteIndexing = () => {
       "/terms",
     ]);
 
-    const isBlogPage = location.pathname === "/blog" || /^\\/blog\\/[^/]+$/.test(location.pathname);\n    const isIndexable = indexablePaths.has(location.pathname) || isBlogPage;
+    const isBlogPage = location.pathname === "/blog" || /^\/blog\/[^/]+$/.test(location.pathname);
+    const isIndexable = indexablePaths.has(location.pathname) || isBlogPage;
 
     let robots = document.querySelector(
       'meta[name="robots"]'
@@ -122,7 +125,9 @@ const App = () => (
               <Route path="/privacy" element={<Privacy />} />
               <Route path="/terms" element={<Terms />} />
               <Route path="/about" element={<About />} />
-              <Route path="/contact" element={<Contact />} />\n              <Route path="/blog" element={<Blog />} />\n              <Route path="/blog/:slug" element={<BlogArticle />} />
+              <Route path="/contact" element={<Contact />} />
+              <Route path="/blog" element={<Blog />} />
+              <Route path="/blog/:slug" element={<BlogArticle />} />
               <Route path="/s/:code" element={<SharedExamRedirect />} />
               <Route path="/r/:code" element={<ReferralRedirect />} />
               <Route path="/exam/:code" element={<TakeExam />} />
