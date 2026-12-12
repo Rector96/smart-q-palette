@@ -1038,6 +1038,14 @@ export type Database = {
           { foreignKeyName: "blog_posts_category_id_fkey"; columns: ["category_id"]; isOneToOne: false; referencedRelation: "blog_categories"; referencedColumns: ["id"]; }
         ];
       };
+      blog_post_views: {
+        Row: { id: number; post_id: string; session_id: string; viewed_on: string; created_at: string };
+        Insert: { id?: never; post_id: string; session_id: string; viewed_on?: string; created_at?: string };
+        Update: { id?: never; post_id?: string; session_id?: string; viewed_on?: string; created_at?: string };
+        Relationships: [
+          { foreignKeyName: "blog_post_views_post_id_fkey"; columns: ["post_id"]; isOneToOne: false; referencedRelation: "blog_posts"; referencedColumns: ["id"]; }
+        ];
+      };
       blog_bookmarks: {
         Row: { user_id: string; post_id: string; created_at: string };
         Insert: { user_id: string; post_id: string; created_at?: string };
@@ -1141,6 +1149,14 @@ export type Database = {
           _user_id: string
         }
         Returns: boolean
+      }
+      record_blog_post_view: {
+        Args: { p_post_id: string; p_session_id: string };
+        Returns: boolean;
+      }
+      get_blog_post_view_counts: {
+        Args: Record<PropertyKey, never>;
+        Returns: { post_id: string; views_total: number; views_7d: number; views_30d: number; last_viewed_at: string | null }[];
       }
       is_current_user_admin: {
         Args: Record<PropertyKey, never>
