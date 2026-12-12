@@ -3,6 +3,7 @@ import { Link, useParams, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import BlogArticlePage from "@/components/blog/BlogArticlePage";
+import BlogShell from "@/components/blog/BlogShell";
 import { useAuth } from "@/contexts/AuthContext";
 import { isBlogPostBookmarked, loadPublishedBlogPost, toggleBlogBookmark } from "@/lib/blog-admin";
 import type { BlogPostWithCategory } from "@/lib/blog-types";
@@ -70,5 +71,5 @@ export default function PublicBlogArticlePage() {
 
   if (loading || authLoading) return <main className="min-h-screen bg-background px-4 py-20"><div className="mx-auto h-64 max-w-4xl animate-pulse rounded-2xl bg-muted" /></main>;
   if (!post) return <main className="flex min-h-[70vh] flex-col items-center justify-center px-4 text-center"><h1 className="text-2xl font-bold">Article not found</h1><p className="mt-2 text-sm text-muted-foreground">This article may be unpublished or the link may be incorrect.</p><Button asChild className="mt-5"><Link to="/blog">Back to Learning Hub</Link></Button></main>;
-  return <BlogArticlePage post={post} bookmarked={bookmarked} onBookmark={handleBookmark} />;
+  return <BlogShell><BlogArticlePage post={post} bookmarked={bookmarked} onBookmark={handleBookmark} /></BlogShell>;
 }
