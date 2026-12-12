@@ -88,8 +88,8 @@ try {
       fetchPublicTable("blog_posts", "select=*,category:blog_categories(id,name,slug)&status=eq.published&published_at=not.is.null&order=featured.desc,published_at.desc&limit=100"),
     ]);
 
-    const homeModule = await vite.ssrLoadModule("/src/components/blog/BlogHomePage.tsx");
-    const homeMarkup = renderToStaticMarkup(createElement(homeModule.default, { posts, categories, loading: false }));
+    const [homeModule, shellModule] = await Promise.all([vite.ssrLoadModule("/src/components/blog/BlogHomePage.tsx"), vite.ssrLoadModule("/src/components/blog/BlogShell.tsx")]);
+    const homeMarkup = renderToStaticMarkup(createElement(shellModule.default, null, createElement(homeModule.default, { posts, categories, loading: false })));
     const homeHtml = buildHtml({
       route: "/blog",
       title: "ROCKCBT Learning Hub | JAMB, WAEC & NECO Preparation",
@@ -106,7 +106,7 @@ try {
     for (const post of posts) {
       if (!post.slug || !post.title || !post.content_markdown) continue;
       const route = "/blog/" + encodeURIComponent(post.slug);
-      const articleMarkup = renderToStaticMarkup(createElement(articleModule.default, { post, bookmarked: false }));
+      const articleMarkup = renderToStaticMarkup(createElement(shellModule.default, null, createElement(articleModule.default, { post, bookmarked: false })));
       const canonical = post.canonical_url || "https://rockcbt.com" + route;
       const title = post.seo_title || post.title + " | ROCKCBT Learning Hub";
       const description = post.seo_description || post.excerpt;
