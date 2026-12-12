@@ -4,19 +4,22 @@ import AdminBlogManagement from "@/components/blog/AdminBlogManagement";
 import { useAuth } from "@/contexts/AuthContext";
 import { addBlogCategory, archiveBlogPost, loadAdminBlogData, publishBlogPost, setBlogCategoryActive, unpublishBlogPost } from "@/lib/blog-admin";
 import type { BlogCategory, BlogPostWithCategory } from "@/lib/blog-types";
+import { loadBlogPostViewCounts, type BlogPostViewCount } from "@/lib/blog-analytics";
 
 export default function AdminBlog() {
   const { user } = useAuth();
   const [posts, setPosts] = useState<BlogPostWithCategory[]>([]);
   const [categories, setCategories] = useState<BlogCategory[]>([]);
   const [loading, setLoading] = useState(true);
+  const [viewCounts, setViewCounts] = useState<BlogPostViewCount[]>([]);
 
   const refresh = useCallback(async () => {
     setLoading(true);
     try {
-      const data = await loadAdminBlogData();
+      const [data, counts] = await Promise.all([loadAdminBlogData(), loadBlogPostViewCounts()]);
       setPosts(data.posts);
       setCategories(data.categories);
+      setViewCounts(counts);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not load blog management data.");
     } finally {
@@ -52,7 +55,7 @@ export default function AdminBlog() {
   };
 
   if (!user) return null;
-  return <AdminBlogManagement posts={posts} categories={categories} loading={loading}
+  return <AdminBlogManagement posts={posts} categories={categories} viewCounts={viewCounts} loading={loading}
     onCreateCategory={(name) => { void handleCreateCategory(name); }}
     onToggleCategory={(category) => { void handleToggleCategory(category); }}
     onArchivePost={(post) => { void handleArchivePost(post); }}
