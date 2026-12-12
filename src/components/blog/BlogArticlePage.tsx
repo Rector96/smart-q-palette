@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import type { BlogPostWithCategory } from "@/lib/blog-types";
 import { extractTableOfContents, slugifyHeading } from "@/lib/blog-utils";
+import { getBlogCoverImageUrl } from "@/lib/blog-admin";
 
 interface BlogArticlePageProps {
   post: BlogPostWithCategory;
@@ -72,6 +73,7 @@ export default function BlogArticlePage({ post, bookmarked = false, onBookmark }
             </span>
           </div>
         </header>
+        {post.cover_image_path && <div className="mx-auto mt-8 max-w-5xl overflow-hidden rounded-2xl border"><img src={getBlogCoverImageUrl(post.cover_image_path)} alt={post.cover_image_alt || post.title} className="max-h-[520px] w-full object-cover" fetchPriority="high" /></div>}
 
         <div className="mx-auto mt-10 grid max-w-7xl gap-10 lg:grid-cols-[220px_minmax(0,760px)_minmax(0,1fr)] lg:items-start">
           <aside className="lg:sticky lg:top-8">
