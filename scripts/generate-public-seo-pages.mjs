@@ -25,7 +25,7 @@ function escapeXml(value) {
 function jsonLd(value) {
   return JSON.stringify(value).replaceAll("<", "\\u003c");
 }
-function buildHtml({ route, title, description, markup, schema, canonicalOverride }) {
+function buildHtml({ route, title, description, markup, schema, canonicalOverride, robots = "index, follow" }) {
   const canonical = canonicalOverride || "https://rockcbt.com" + route;
   const safeTitle = escapeAttribute(title);
   const safeDescription = escapeAttribute(description);
@@ -38,8 +38,10 @@ function buildHtml({ route, title, description, markup, schema, canonicalOverrid
   html = html.replace(/<meta\s+property="og:description"\s+content="[^"]*"\s*\/?\s*>/i, '<meta property="og:description" content="' + safeDescription + '" />');
   html = html.replace(/<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/?\s*>/i, '<meta name="twitter:title" content="' + safeTitle + '" />');
   html = html.replace(/<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/?\s*>/i, '<meta name="twitter:description" content="' + safeDescription + '" />');
-  if (!/<meta\s+name="robots"/i.test(html)) {
-    html = html.replace(/(<link\s+rel="canonical"[^>]*>)/i, '$1\n    <meta name="robots" content="index, follow" />');
+  if (/<meta\s+name="robots"\s+content="[^"]*"/i.test(html)) {
+    html = html.replace(/(<meta\s+name="robots"\s+content=")[^"]*(")/i, "$1" + robots + "$2");
+  } else {
+    html = html.replace(/(<link\s+rel="canonical"[^>]*>)/i, '$1\n    <meta name="robots" content="' + robots + '" />');
   }
   const root = '<div id="root"></div>';
   if (!html.includes(root)) throw new Error("Could not find the React root in dist/index.html");
@@ -96,10 +98,11 @@ try {
       description: "Explore expert-reviewed JAMB, WAEC and NECO exam guides, subject lessons, study strategies and free learning resources from ROCKCBT.",
       markup: homeMarkup,
       schema: { "@context": "https://schema.org", "@type": "CollectionPage", name: "ROCKCBT Learning Hub", description: "Exam preparation guides and subject lessons for JAMB, WAEC and NECO.", url: "https://rockcbt.com/blog", isPartOf: { "@type": "WebSite", name: "ROCKCBT", url: "https://rockcbt.com/" } },
+      robots: posts.length ? "index, follow" : "noindex, follow",
     });
     await mkdir(path.join(outputDir, "blog"), { recursive: true });
     await writeFile(path.join(outputDir, "blog", "index.html"), homeHtml, "utf8");
-    sitemapEntries.push({ loc: "https://rockcbt.com/blog" });
+    if (posts.length) sitemapEntries.push({ loc: "https://rockcbt.com/blog" });
     process.stdout.write("Prerendered Learning Hub with " + posts.length + " published articles.\n");
 
     const articleModule = await vite.ssrLoadModule("/src/components/blog/BlogArticlePage.tsx");
