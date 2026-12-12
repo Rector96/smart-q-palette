@@ -17,11 +17,11 @@ interface BlogHomePageProps {
 
 function ArticleCard({ post, featured = false }: { post: BlogPostWithCategory; featured?: boolean }) {
   return (
-    <Link to={`/blog/${post.slug}`} className={`group block overflow-hidden rounded-2xl border bg-card transition-all hover:-translate-y-1 hover:shadow-lg ${featured ? "md:grid md:grid-cols-[1.1fr_0.9fr]" : ""}`}>
+    <Link to={`/blog/${post.slug}`} className={`group block overflow-hidden rounded-2xl border bg-card transition-all active:scale-[0.99] hover:-translate-y-1 hover:shadow-lg ${featured ? "md:grid md:grid-cols-[1.1fr_0.9fr]" : ""}`}>
       <div className={`relative flex min-h-44 items-end overflow-hidden bg-gradient-to-br from-primary/20 via-primary/5 to-muted p-5 ${featured ? "md:min-h-[340px] md:p-8" : "min-h-48"}`}>
         {post.cover_image_path && <img src={getBlogCoverImageUrl(post.cover_image_path)} alt={post.cover_image_alt || post.title} loading="lazy" className="absolute inset-0 h-full w-full object-cover" />}
-        <div className={`absolute inset-0 opacity-60 ${post.cover_image_path ? "bg-black/30" : ""}`} style={{ backgroundImage: "radial-gradient(circle at 75% 20%, hsl(var(--primary) / .22), transparent 38%), linear-gradient(135deg, transparent 40%, hsl(var(--accent) / .12))" }} />
-        <div className="relative flex items-center gap-2 text-xs font-semibold uppercase tracking-[.16em] text-primary">
+        <div className={`absolute inset-0 opacity-60 ${post.cover_image_path ? "bg-black/40" : ""}`} style={{ backgroundImage: "radial-gradient(circle at 75% 20%, hsl(var(--primary) / .22), transparent 38%), linear-gradient(135deg, transparent 40%, hsl(var(--accent) / .12))" }} />
+        <div className={`relative inline-flex w-fit items-center gap-2 rounded-full px-3 py-1.5 text-xs font-semibold uppercase tracking-[.16em] shadow-sm backdrop-blur ${post.cover_image_path ? "bg-black/55 text-white" : "bg-background/80 text-primary"}`}>
           <BookOpen className="h-4 w-4" /> {post.category?.name || "Learning"}
         </div>
         <span className="absolute right-5 top-5 rounded-full border border-white/50 bg-background/80 px-3 py-1 text-xs font-medium backdrop-blur">
