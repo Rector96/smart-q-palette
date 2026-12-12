@@ -49,6 +49,8 @@ const AdminLibrary = lazy(() => import("./pages/admin/AdminLibrary"));
 const AdminEmail = lazy(() => import("./pages/admin/AdminEmail"));
 const AdminReferrals = lazy(() => import("./pages/admin/AdminReferrals"));
 const AdminAuditLog = lazy(() => import("./pages/admin/AdminAuditLog"));
+const AdminBlog = lazy(() => import("./pages/admin/AdminBlog"));
+const AdminBlogEditor = lazy(() => import("./pages/admin/AdminBlogEditor"));
 
 const RouteTransition = ({ children }: { children: ReactNode }) => {
   const location = useLocation();
@@ -158,6 +160,9 @@ const App = () => (
               <Route path="/admin/email" element={<AdminRoute><AdminEmail /></AdminRoute>} />
               <Route path="/admin/referrals" element={<AdminRoute><AdminReferrals /></AdminRoute>} />
               <Route path="/admin/audit" element={<AdminRoute><AdminAuditLog /></AdminRoute>} />
+              <Route path="/admin/blog" element={<AdminRoute><AdminBlog /></AdminRoute>} />
+              <Route path="/admin/blog/new" element={<AdminRoute><AdminBlogEditor /></AdminRoute>} />
+              <Route path="/admin/blog/:id/edit" element={<AdminRoute><AdminBlogEditor /></AdminRoute>} />
               <Route path="*" element={<NotFound />} />
               </Routes>
             </RouteTransition>
