@@ -41,9 +41,21 @@ export default function AdminBlog() {
     catch (error) { toast.error(error instanceof Error ? error.message : "Could not archive article."); }
   };
 
-  const handlePublishPost = async (post: BlogPostWithCategory) => {\n    try { await publishBlogPost(post); toast.success("Article published."); await refresh(); }\n    catch (error) { toast.error(error instanceof Error ? error.message : "Could not publish article."); }\n  };\n\n  const handleUnpublishPost = async (post: BlogPostWithCategory) => {\n    try { await unpublishBlogPost(post); toast.success("Article moved back to drafts."); await refresh(); }\n    catch (error) { toast.error(error instanceof Error ? error.message : "Could not unpublish article."); }\n  };\n\n  if (!user) return null;
+  const handlePublishPost = async (post: BlogPostWithCategory) => {
+    try { await publishBlogPost(post); toast.success("Article published."); await refresh(); }
+    catch (error) { toast.error(error instanceof Error ? error.message : "Could not publish article."); }
+  };
+
+  const handleUnpublishPost = async (post: BlogPostWithCategory) => {
+    try { await unpublishBlogPost(post); toast.success("Article moved back to drafts."); await refresh(); }
+    catch (error) { toast.error(error instanceof Error ? error.message : "Could not unpublish article."); }
+  };
+
+  if (!user) return null;
   return <AdminBlogManagement posts={posts} categories={categories} loading={loading}
     onCreateCategory={(name) => { void handleCreateCategory(name); }}
     onToggleCategory={(category) => { void handleToggleCategory(category); }}
-    onArchivePost={(post) => { void handleArchivePost(post); }}\n    onPublishPost={(post) => { void handlePublishPost(post); }}\n    onUnpublishPost={(post) => { void handleUnpublishPost(post); }} />;
+    onArchivePost={(post) => { void handleArchivePost(post); }}
+    onPublishPost={(post) => { void handlePublishPost(post); }}
+    onUnpublishPost={(post) => { void handleUnpublishPost(post); }} />;
 }
