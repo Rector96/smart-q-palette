@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import type { BlogPostWithCategory } from "@/lib/blog-types";
 import { extractTableOfContents, slugifyHeading } from "@/lib/blog-utils";
-import { getBlogCoverImageUrl } from "@/lib/blog-admin";
+import { getBlogCoverImageUrl } from "@/lib/blog-public";
 
 interface BlogArticlePageProps {
   post: BlogPostWithCategory;
