@@ -59,12 +59,12 @@ export default function BlogArticlePage({ post, bookmarked = false, onBookmark }
   return (
     <main className="min-h-screen bg-background">
       <div role="progressbar" aria-label="Reading progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress)} className="fixed left-0 right-0 top-0 z-50 h-1 bg-muted"><div className="h-full bg-primary transition-[width] duration-100" style={{ width: `${progress}%` }} /></div>
-      <div className="container mx-auto max-w-7xl px-4 pb-16 pt-8 sm:pt-12">
+      <div className="container mx-auto max-w-7xl px-3 pb-12 pt-5 sm:px-4 sm:pb-16 sm:pt-10">
         <Link to="/blog" className="inline-flex items-center gap-2 text-sm font-medium text-muted-foreground transition-colors hover:text-primary"><ArrowLeft className="h-4 w-4" /> Back to Learning Hub</Link>
         <header className="mx-auto mt-8 max-w-4xl">
           {post.category && <Badge variant="secondary" className="rounded-full">{post.category.name}</Badge>}
-          <h1 className="mt-5 text-3xl font-bold leading-tight tracking-tight sm:text-4xl lg:text-5xl">{post.title}</h1>
-          <p className="mt-5 text-lg leading-8 text-muted-foreground sm:text-xl">{post.excerpt}</p>
+          <h1 className="mt-4 break-words text-3xl font-bold leading-tight tracking-tight sm:mt-5 sm:text-4xl lg:text-5xl">{post.title}</h1>
+       <p className="mt-4 text-base leading-7 text-muted-foreground sm:mt-5 sm:text-xl sm:leading-8">{post.excerpt}</p>
           <div className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-3 border-y py-4 text-sm text-muted-foreground">
             <span className="font-semibold text-foreground">{post.author_name}</span>
             {post.reviewer_name && <span>Reviewed by {post.reviewer_name}{post.reviewed_at ? ` · ${new Date(post.reviewed_at).toLocaleDateString("en-NG", { day: "numeric", month: "long", year: "numeric" })}` : ""}</span>}
@@ -76,7 +76,15 @@ export default function BlogArticlePage({ post, bookmarked = false, onBookmark }
             </span>
           </div>
         </header>
-        {post.cover_image_path && <div className="mx-auto mt-8 max-w-5xl overflow-hidden rounded-2xl border"><img src={getBlogCoverImageUrl(post.cover_image_path)} alt={post.cover_image_alt || post.title} className="max-h-[520px] w-full object-cover" /></div>}
+               {post.cover_image_path && (
+          <div className="mx-auto mt-6 max-w-5xl overflow-hidden rounded-xl border sm:mt-8 sm:rounded-2xl">
+            <img
+              src={getBlogCoverImageUrl(post.cover_image_path)}
+              alt={post.cover_image_alt || post.title}
+              className="max-h-[520px] min-h-40 w-full object-cover sm:min-h-56"
+            />
+          </div>
+        )}
 
         <div className="mx-auto mt-10 grid max-w-7xl gap-8 lg:grid-cols-[minmax(160px,200px)_minmax(0,760px)] lg:gap-10 lg:items-start 2xl:grid-cols-[200px_minmax(0,760px)_minmax(180px,1fr)]">
           <aside className="lg:sticky lg:top-8">
@@ -96,8 +104,26 @@ export default function BlogArticlePage({ post, bookmarked = false, onBookmark }
               </div>
             </div>
             <div className={readerDark ? "dark rounded-2xl bg-slate-950 px-4 py-5 text-slate-100 sm:px-8 sm:py-8" : "rounded-2xl bg-transparent"}>
-              <div className="prose prose-slate max-w-none dark:prose-invert prose-headings:scroll-mt-24 prose-a:text-primary prose-img:rounded-xl" style={{ fontSize: `${fontSize}px` }}>
+              <div
+  className="prose prose-slate max-w-none break-words leading-relaxed dark:prose-invert prose-headings:scroll-mt-24 prose-headings:break-words prose-p:my-5 prose-p:leading-[1.85] prose-li:my-2 prose-a:text-primary prose-img:rounded-xl prose-table:text-sm"
+  style={{ fontSize: `${fontSize}px`, overflowWrap: "anywhere" }}
+>
              <ReactMarkdown components={{
+  table: ({ children, ...props }) => (
+    <div className="my-6 w-full max-w-full overflow-x-auto rounded-lg border">
+      <table {...props} className="min-w-full">
+        {children}
+      </table>
+    </div>
+  ),
+  pre: ({ children, ...props }) => (
+    <pre
+      {...props}
+      className="my-5 max-w-full overflow-x-auto rounded-xl p-4 text-sm"
+    >
+      {children}
+    </pre>
+  ),
   h2: ({ children, ...props }) => {
     const id = headingIds[headingIndex++] || slugifyHeading(String(children));
     return <h2 id={id} {...props}>{children}</h2>;
