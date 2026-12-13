@@ -85,6 +85,7 @@ const Index = () => {
           <a href="#pricing" className="hover:text-foreground transition-colors">Pricing</a>
           <a href="#how-it-works" className="hover:text-foreground transition-colors">How It Works</a>
           <a href="#faq" className="hover:text-foreground transition-colors">FAQ</a>
+          <Link to="/blog" className="hover:text-foreground transition-colors">Blog</Link>
         </nav>
         <div className="flex gap-2">
           {isLoggedIn ? (
@@ -448,6 +449,7 @@ const Index = () => {
                 <li><a href="#features" className="hover:text-foreground">Features</a></li>
                 <li><a href="#pricing" className="hover:text-foreground">Pricing</a></li>
                 <li><Link to="/faq" className="hover:text-foreground">FAQ</Link></li>
+                <li><Link to="/blog" className="hover:text-foreground">Blog</Link></li>
               </ul>
             </div>
             <div>

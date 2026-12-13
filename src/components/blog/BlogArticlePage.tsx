@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import type { BlogPostWithCategory } from "@/lib/blog-types";
 import { extractTableOfContents, slugifyHeading } from "@/lib/blog-utils";
 import { getBlogCoverImageUrl } from "@/lib/blog-public";
+import { getBlogImageLayoutStyle, parseBlogImageMetadata } from "@/lib/blog-image-metadata";
 
 interface BlogArticlePageProps {
   post: BlogPostWithCategory;
@@ -75,7 +76,7 @@ export default function BlogArticlePage({ post, bookmarked = false, onBookmark }
             </span>
           </div>
         </header>
-        {post.cover_image_path && <div className="mx-auto mt-8 max-w-5xl overflow-hidden rounded-2xl border"><img src={getBlogCoverImageUrl(post.cover_image_path)} alt={post.cover_image_alt || post.title} className="max-h-[520px] w-full object-cover" fetchPriority="high" /></div>}
+        {post.cover_image_path && <div className="mx-auto mt-8 max-w-5xl overflow-hidden rounded-2xl border"><img src={getBlogCoverImageUrl(post.cover_image_path)} alt={post.cover_image_alt || post.title} className="max-h-[520px] w-full object-cover" /></div>}
 
         <div className="mx-auto mt-10 grid max-w-7xl gap-8 lg:grid-cols-[minmax(160px,200px)_minmax(0,760px)] lg:gap-10 lg:items-start 2xl:grid-cols-[200px_minmax(0,760px)_minmax(180px,1fr)]">
           <aside className="lg:sticky lg:top-8">
@@ -96,10 +97,42 @@ export default function BlogArticlePage({ post, bookmarked = false, onBookmark }
             </div>
             <div className={readerDark ? "dark rounded-2xl bg-slate-950 px-4 py-5 text-slate-100 sm:px-8 sm:py-8" : "rounded-2xl bg-transparent"}>
               <div className="prose prose-slate max-w-none dark:prose-invert prose-headings:scroll-mt-24 prose-a:text-primary prose-img:rounded-xl" style={{ fontSize: `${fontSize}px` }}>
-                <ReactMarkdown components={{
-                  h2: ({ children, ...props }) => { const id = headingIds[headingIndex++] || slugifyHeading(String(children)); return <h2 id={id} {...props}>{children}</h2>; },
-                  h3: ({ children, ...props }) => { const id = headingIds[headingIndex++] || slugifyHeading(String(children)); return <h3 id={id} {...props}>{children}</h3>; },
-                }}>{post.content_markdown}</ReactMarkdown>
+             <ReactMarkdown components={{
+  h2: ({ children, ...props }) => {
+    const id = headingIds[headingIndex++] || slugifyHeading(String(children));
+    return <h2 id={id} {...props}>{children}</h2>;
+  },
+  h3: ({ children, ...props }) => {
+    const id = headingIds[headingIndex++] || slugifyHeading(String(children));
+    return <h3 id={id} {...props}>{children}</h3>;
+  },
+  img: ({ src, alt, title, ...props }) => {
+    const settings = parseBlogImageMetadata(title);
+    const layout = getBlogImageLayoutStyle(settings);
+
+    return (
+      <figure
+        className="my-6 max-w-full"
+        style={layout}
+      >
+        <img
+          {...props}
+          src={src}
+          alt={alt ?? ""}
+          title={settings.title || undefined}
+          loading="lazy"
+          decoding="async"
+          className="block h-auto w-full max-w-full rounded-xl"
+        />
+        {settings.caption && (
+          <figcaption className="mt-2 text-center text-sm text-muted-foreground">
+            {settings.caption}
+          </figcaption>
+        )}
+      </figure>
+    );
+  },
+}}>{post.content_markdown}</ReactMarkdown>
               </div>
             </div>
             <div className="mt-10 rounded-2xl border bg-muted/30 p-6 sm:p-8"><div className="flex items-center gap-2 text-primary"><BookOpen className="h-5 w-5" /><span className="text-xs font-semibold uppercase tracking-[.16em]">Keep practising</span></div><h2 className="mt-3 text-2xl font-bold">Turn what you’ve learned into results.</h2><p className="mt-2 text-sm leading-6 text-muted-foreground">Try exam-style questions and identify the topics to revise next.</p><Button asChild className="mt-5 rounded-xl"><Link to="/select-subjects?mode=practice">Start free practice</Link></Button></div>

@@ -1,7 +1,71 @@
 import { supabase } from "@/integrations/supabase/client";
-import type { BlogCategory, BlogPost, BlogPostWithCategory } from "@/lib/blog-types";
+import type {
+  BlogCategory,
+  BlogInteractiveQuiz,
+  BlogPost,
+  BlogPostStatus,
+  BlogPostWithCategory,
+  BlogResource,
+} from "@/lib/blog-types";
 import type { BlogEditorDraft } from "@/components/blog/BlogArticleEditor";
 import { estimateReadingTime, slugifyHeading } from "@/lib/blog-utils";
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function normalizeInteractiveQuiz(value: unknown): BlogInteractiveQuiz | null {
+  if (!isRecord(value) || !Array.isArray(value.questions)) return null;
+
+  const questions = value.questions.filter((question) => {
+    if (!isRecord(question)) return false;
+    if (typeof question.id !== "string" || typeof question.question !== "string") return false;
+    if (typeof question.correct_option_id !== "string" || !Array.isArray(question.options)) return false;
+
+    return question.options.every(
+      (option) =>
+        isRecord(option) &&
+        typeof option.id === "string" &&
+        typeof option.text === "string",
+    );
+  });
+
+  if (questions.length !== value.questions.length) return null;
+
+  return {
+    ...(typeof value.title === "string" ? { title: value.title } : {}),
+    questions: questions as BlogInteractiveQuiz["questions"],
+  };
+}
+
+function normalizeResources(value: unknown): BlogResource[] {
+  if (!Array.isArray(value)) return [];
+
+  return value.filter(
+    (resource): resource is BlogResource =>
+      isRecord(resource) &&
+      typeof resource.title === "string" &&
+      typeof resource.url === "string",
+  );
+}
+
+type BlogPostDatabaseRow = Omit<
+  BlogPost,
+  "interactive_quiz" | "resources" | "status"
+> & {
+  interactive_quiz: unknown;
+  resources: unknown;
+  status: string;
+};
+
+function normalizeBlogPost(row: BlogPostDatabaseRow): BlogPost {
+  return {
+    ...row,
+    status: row.status as BlogPostStatus,
+    interactive_quiz: normalizeInteractiveQuiz(row.interactive_quiz),
+    resources: normalizeResources(row.resources),
+  };
+}
 
 function attachCategories(posts: BlogPost[], categories: BlogCategory[]): BlogPostWithCategory[] {
   const categoryById = new Map(categories.map((category) => [category.id, category]));
@@ -19,13 +83,16 @@ export async function loadAdminBlogData(): Promise<{ posts: BlogPostWithCategory
   if (postsResult.error) throw postsResult.error;
   if (categoriesResult.error) throw categoriesResult.error;
   const categories = (categoriesResult.data ?? []) as BlogCategory[];
-  return { posts: attachCategories((postsResult.data ?? []) as BlogPost[], categories), categories };
+ return {
+  posts: attachCategories((postsResult.data ?? []).map(normalizeBlogPost), categories),
+  categories,
+};
 }
 
 export async function loadBlogPostForAdmin(id: string): Promise<BlogPost> {
   const { data, error } = await supabase.from("blog_posts").select("*").eq("id", id).single();
   if (error) throw error;
-  return data as BlogPost;
+  return normalizeBlogPost(data);
 }
 
 export async function saveBlogDraft(draft: BlogEditorDraft, userId: string, postId?: string): Promise<string> {
@@ -101,7 +168,10 @@ export async function loadPublishedBlogData(): Promise<{ posts: BlogPostWithCate
   if (postsResult.error) throw postsResult.error;
   if (categoriesResult.error) throw categoriesResult.error;
   const categories = (categoriesResult.data ?? []) as BlogCategory[];
-  return { posts: attachCategories((postsResult.data ?? []) as BlogPost[], categories), categories };
+ return {
+  posts: attachCategories((postsResult.data ?? []).map(normalizeBlogPost), categories),
+  categories,
+};
 }
 
 export async function loadPublishedBlogPost(slug: string): Promise<BlogPostWithCategory | null> {
@@ -116,7 +186,7 @@ export async function loadPublishedBlogPost(slug: string): Promise<BlogPostWithC
     if (result.error) throw result.error;
     category = result.data;
   }
-  return { ...(data as BlogPost), category };
+  return { ...normalizeBlogPost(data), category };
 }
 
 export async function isBlogPostBookmarked(postId: string, userId: string): Promise<boolean> {
@@ -136,29 +206,58 @@ export async function toggleBlogBookmark(postId: string, userId: string, bookmar
   }
 }
 
-
 const BLOG_IMAGE_BUCKET = "blog-images";
 const MAX_BLOG_IMAGE_BYTES = 5 * 1024 * 1024;
-const ALLOWED_BLOG_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/avif"]);
 
-export async function uploadBlogCoverImage(file: File): Promise<string> {
+const ALLOWED_BLOG_IMAGE_TYPES = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/avif",
+]);
+
+const BLOG_IMAGE_EXTENSIONS: Record<string, string> = {
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+  "image/avif": "avif",
+};
+
+async function uploadBlogImage(file: File, folder: string): Promise<string> {
   if (!ALLOWED_BLOG_IMAGE_TYPES.has(file.type)) {
     throw new Error("Choose a JPEG, PNG, WebP or AVIF image.");
   }
+
   if (file.size <= 0 || file.size > MAX_BLOG_IMAGE_BYTES) {
-    throw new Error("The cover image must be smaller than 5 MB.");
+    throw new Error("The image must be smaller than 5 MB.");
   }
-  const extensionByType: Record<string, string> = {
-    "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/avif": "avif",
-  };
-  const objectPath = "posts/" + crypto.randomUUID() + "." + extensionByType[file.type];
-  const { error } = await supabase.storage.from(BLOG_IMAGE_BUCKET).upload(objectPath, file, {
-    cacheControl: "3600", upsert: false, contentType: file.type,
-  });
+
+  const extension = BLOG_IMAGE_EXTENSIONS[file.type];
+  const objectPath = `${folder}/${crypto.randomUUID()}.${extension}`;
+
+  const { error } = await supabase.storage
+    .from(BLOG_IMAGE_BUCKET)
+    .upload(objectPath, file, {
+      cacheControl: "3600",
+      upsert: false,
+      contentType: file.type,
+    });
+
   if (error) throw error;
+
   return objectPath;
 }
 
+export function uploadBlogCoverImage(file: File): Promise<string> {
+  return uploadBlogImage(file, "posts");
+}
+
+export function uploadBlogInlineImage(file: File): Promise<string> {
+  return uploadBlogImage(file, "posts/inline");
+}
+
 export function getBlogCoverImageUrl(path: string): string {
-  return supabase.storage.from(BLOG_IMAGE_BUCKET).getPublicUrl(path).data.publicUrl;
+  return supabase.storage
+    .from(BLOG_IMAGE_BUCKET)
+    .getPublicUrl(path).data.publicUrl;
 }

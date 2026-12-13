@@ -98,10 +98,29 @@ try {
       if (!response.ok) throw new Error("Learning Hub prerender query failed (" + table + "): HTTP " + response.status);
       return response.json();
     }
-    const [categories, posts] = await Promise.all([
-      fetchPublicTable("blog_categories", "select=id,name,slug,description,display_order,is_active&is_active=eq.true&order=display_order.asc"),
-      fetchPublicTable("blog_posts", "select=*,category:blog_categories(id,name,slug)&status=eq.published&published_at=not.is.null&order=featured.desc,published_at.desc&limit=100"),
-    ]);
+
+let categories;
+let posts;
+
+try {
+  [categories, posts] = await Promise.all([
+    fetchPublicTable("blog_categories", "select=id,name,slug,description,display_order,is_active&is_active=eq.true&order=display_order.asc"),
+    fetchPublicTable("blog_posts", "select=*,category:blog_categories(id,name,slug)&status=eq.published&published_at=not.is.null&order=featured.desc,published_at.desc&limit=100"),
+  ]);
+} catch (error) {
+  process.stderr.write(
+    "Skipped Learning Hub prerendering because Supabase could not be reached: " +
+    (error instanceof Error ? error.message : String(error)) +
+    "\n"
+  );
+  categories = null;
+  posts = null;
+}
+
+if (!categories || !posts) {
+  process.stdout.write("Learning Hub prerendering skipped; no empty blog pages were generated.\n");
+} else {
+
 
     const [homeModule, shellModule] = await Promise.all([vite.ssrLoadModule("/src/components/blog/BlogHomePage.tsx"), vite.ssrLoadModule("/src/components/blog/BlogShell.tsx")]);
     const homeMarkup = renderToStaticMarkup(createElement(shellModule.default, null, createElement(homeModule.default, { posts, categories, loading: false })));
@@ -145,8 +164,9 @@ try {
       await mkdir(articleDir, { recursive: true });
       await writeFile(path.join(articleDir, "index.html"), articleHtml, "utf8");
       sitemapEntries.push({ loc: canonical, lastmod: post.updated_at || post.published_at });
-      process.stdout.write("Prerendered article " + post.slug + "\n");
+     process.stdout.write("Prerendered article " + post.slug + "\n");
     }
+  }
   }
 
   const sitemapPath = path.join(outputDir, "sitemap.xml");
