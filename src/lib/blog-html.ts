@@ -1,6 +1,6 @@
 const ALLOWED_TAGS = new Set(["P","H1","H2","H3","H4","H5","H6","STRONG","B","EM","I","U","S","UL","OL","LI","BLOCKQUOTE","PRE","CODE","A","TABLE","THEAD","TBODY","TFOOT","TR","TH","TD","HR","BR","FIGURE","IMG","FIGCAPTION","SPAN","DIV"]);
 const ALLOWED_ATTRS = new Set(["href","target","rel","src","alt","title","id","width","height","colspan","rowspan","scope","style"]);
-const SAFE_STYLE_PROPERTIES = new Set(["text-align","color","background-color","font-weight","font-style","text-decoration","vertical-align","width","max-width","height","border","border-collapse","padding"]);
+const SAFE_STYLE_PROPERTIES = new Set(["text-align","color","background-color","font-weight","font-style","text-decoration","vertical-align","width","max-width","height","border","border-collapse","padding","margin-left","margin-right","margin-top","margin-bottom","display","border-radius","font-size"]);
 
 function safeUrl(value: string, image = false): string | null {
   const url = value.trim();
@@ -59,6 +59,12 @@ export function sanitizeBlogHtml(html: string): string {
       if (element.tagName === "A") {
         element.setAttribute("rel", "noopener noreferrer");
         if (element.getAttribute("target") === "_blank") element.setAttribute("rel", "noopener noreferrer");
+      }
+      if (element.tagName === "TABLE" && !element.hasAttribute("style")) {
+        element.setAttribute("style", "width:100%;border-collapse:collapse;margin:1.5rem 0");
+      }
+      if (element.tagName === "TH" || element.tagName === "TD") {
+        if (!element.hasAttribute("style")) element.setAttribute("style", "border:1px solid #d1d5db;padding:0.5rem;vertical-align:top");
       }
       if (element.tagName === "IMG") {
         element.setAttribute("loading", "lazy");
