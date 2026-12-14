@@ -8,6 +8,22 @@ import { Badge } from "@/components/ui/badge";
 import type { BlogCategory, BlogPostWithCategory } from "@/lib/blog-types";
 import { getBlogCoverImageUrl } from "@/lib/blog-public";
 
+function copyShareLink(value: string): Promise<void> {
+  if (navigator.clipboard?.writeText) return navigator.clipboard.writeText(value);
+  return new Promise((resolve, reject) => {
+    const field = document.createElement("textarea");
+    field.value = value;
+    field.setAttribute("readonly", "");
+    field.style.position = "fixed";
+    field.style.opacity = "0";
+    document.body.appendChild(field);
+    field.select();
+    const copied = document.execCommand("copy");
+    field.remove();
+    copied ? resolve() : reject(new Error("Copy failed"));
+  });
+}
+
 interface BlogHomePageProps {
   posts: BlogPostWithCategory[];
   categories: BlogCategory[];
@@ -159,7 +175,7 @@ export default function BlogHomePage({
         });
         return;
       }
-      await navigator.clipboard.writeText(url);
+      await copyShareLink(url);
       toast.success("Blog link copied. You can now share it anywhere.");
     } catch (error) {
       if (error instanceof Error && error.name === "AbortError") return;
