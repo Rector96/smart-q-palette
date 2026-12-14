@@ -75,16 +75,56 @@ export function formatPlainTextArticleMarkdown(markdown: string): string {
     /^frequently asked questions$/i,
     /^final checklist$/i,
   ];
+  const lines = markdown.replace(/\r\n?/g, "\n").split("\n");
+  const output: string[] = [];
+  let inFence = false;
+  let previousBlock: "start" | "paragraph" | "block" | "table" = "start";
 
-  return markdown
-    .replace(/\r\n?/g, "\n")
-    .split("\n")
-    .map((line) => {
-      const trimmed = line.trim();
-      if (!trimmed || /^\s{0,3}(#{1,6}|>|[-*+]|\d+[.)])\s/.test(line)) return line;
-      if (/^\s*\|/.test(line) || /^\s*```/.test(line)) return line;
-      if (headingPatterns.some((pattern) => pattern.test(trimmed))) return "## " + trimmed;
-      return line;
-    })
-    .join("\n");
+  for (const sourceLine of lines) {
+    const line = sourceLine.trim();
+    if (!line) {
+      if (output.length && output[output.length - 1] !== "") output.push("");
+      previousBlock = "start";
+      continue;
+    }
+    if (/^\s*(\x60{3}|~~~)/.test(sourceLine)) {
+      inFence = !inFence;
+      output.push(sourceLine);
+      previousBlock = "block";
+      continue;
+    }
+    if (inFence) {
+      output.push(sourceLine);
+      continue;
+    }
+
+    if (/^\s*\|/.test(sourceLine)) {
+      if (previousBlock === "paragraph") output.push("");
+      output.push(sourceLine);
+      previousBlock = "table";
+      continue;
+    }
+
+    const isMarkdownBlock = /^\s{0,3}(#{1,6}\s|>\s|[-*+]\s|\d+[.)]\s)/.test(sourceLine);
+    if (isMarkdownBlock) {
+      if (previousBlock === "paragraph") output.push("");
+      output.push(sourceLine);
+      previousBlock = "block";
+      continue;
+    }
+
+    if (headingPatterns.some((pattern) => pattern.test(line))) {
+      if (previousBlock !== "start") output.push("");
+      output.push("## " + line);
+      output.push("");
+      previousBlock = "block";
+      continue;
+    }
+
+    if (previousBlock === "paragraph" || previousBlock === "table") output.push("");
+    output.push(sourceLine);
+    previousBlock = "paragraph";
+  }
+
+  return output.join("\n").replace(/\n{3,}/g, "\n\n").trim();
 }
