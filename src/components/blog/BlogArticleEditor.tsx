@@ -143,7 +143,7 @@ export default function BlogArticleEditor({
   const [draft, setDraft] = useState<BlogEditorDraft>({
     ...emptyBlogEditorDraft,
     ...initialDraft,
-    content_markdown: formatPlainTextArticleMarkdown(initialDraft?.content_markdown ?? ""),
+    content_markdown: isRichBlogHtml(initialDraft?.content_markdown ?? "") ? (initialDraft?.content_markdown ?? "") : formatPlainTextArticleMarkdown(initialDraft?.content_markdown ?? ""),
   });
   const [view, setView] = useState<EditorView>("write");
   const [imageAlt, setImageAlt] = useState("");
