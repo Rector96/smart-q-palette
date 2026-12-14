@@ -62,29 +62,29 @@ export function extractTableOfContents(markdown: string): BlogTableOfContentsIte
  */
 export function formatPlainTextArticleMarkdown(markdown: string): string {
   const headingPatterns = [
-    /^quick facts\\s*:/i,
+    /^quick facts\s*:/i,
     /^what you need before you start$/i,
-    /^step\\s+\\d+\\s*:/i,
+    /^step\s+\d+\s*:/i,
     /^important notes$/i,
     /^good to know$/i,
     /^tips for the centre$/i,
     /^fees at a glance$/i,
     /^common problems and quick fixes$/i,
-    /^who can register\\?/i,
+    /^who can register\?/i,
     /^avoid these scams and mistakes$/i,
     /^frequently asked questions$/i,
     /^final checklist$/i,
   ];
 
   return markdown
-    .replace(/\\r\\n?/g, "\\n")
-    .split("\\n")
+    .replace(/\r\n?/g, "\n")
+    .split("\n")
     .map((line) => {
       const trimmed = line.trim();
-      if (!trimmed || /^\\s{0,3}(#{1,6}|>|[-*+]|\\d+[.)])\\s/.test(line)) return line;
-      if (/^\\s*\\|/.test(line) || /^\\s*```/.test(line)) return line;
+      if (!trimmed || /^\s{0,3}(#{1,6}|>|[-*+]|\d+[.)])\s/.test(line)) return line;
+      if (/^\s*\|/.test(line) || /^\s*```/.test(line)) return line;
       if (headingPatterns.some((pattern) => pattern.test(trimmed))) return "## " + trimmed;
       return line;
     })
-    .join("\\n");
+    .join("\n");
 }
