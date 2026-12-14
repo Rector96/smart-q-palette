@@ -16,6 +16,7 @@ import {
   Sun,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import type { BlogPostWithCategory } from "@/lib/blog-types";
 import { extractTableOfContents, slugifyHeading } from "@/lib/blog-utils";
@@ -75,17 +76,19 @@ export default function BlogArticlePage({
   }, []);
 
   const shareArticle = async () => {
-    const url = window.location.href;
+    const url = window.location.origin + "/blog/" + encodeURIComponent(post.slug) + "/";
     try {
-      if (navigator.share) {
+      if (typeof navigator.share === "function") {
         await navigator.share({ title: post.title, text: post.excerpt, url });
-      } else if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(url);
-        setCopied(true);
-        window.setTimeout(() => setCopied(false), 1800);
+        return;
       }
-    } catch {
-      // Dismissing the native share sheet is an expected reader action.
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
+      toast.success("Article link copied. Its cover preview will appear when shared.");
+    } catch (error) {
+      if (error instanceof Error && error.name === "AbortError") return;
+      toast.error("Could not share this article. Please copy the page address.");
     }
   };
 
