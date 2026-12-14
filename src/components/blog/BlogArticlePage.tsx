@@ -9,6 +9,7 @@ import {
   Check,
   Clock3,
   List,
+  Home,
   Minus,
   Moon,
   Plus,
@@ -149,6 +150,14 @@ export default function BlogArticlePage({
           >
             <ArrowLeft className="h-4 w-4" />
             <span className="hidden sm:inline">Back</span>
+          </Link>
+          <Link
+            to="/"
+            className="inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            aria-label="Back to ROCKCBT home"
+          >
+            <Home className="h-4 w-4" />
+            <span className="hidden sm:inline">Home</span>
           </Link>
 
           <div className="min-w-0 flex-1 lg:hidden">
