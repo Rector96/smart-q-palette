@@ -25,7 +25,7 @@ function escapeXml(value) {
 function jsonLd(value) {
   return JSON.stringify(value).replaceAll("<", "\\u003c");
 }
-function buildHtml({ route, title, description, markup, schema, canonicalOverride, robots = "index, follow", image, ogType = "website", stripHomepageSchemas = false }) {
+function buildHtml({ route, title, description, markup, schema, canonicalOverride, robots = "index, follow", image, ogType = "website", stripHomepageSchemas = false, bootstrapData }) {
   const canonical = canonicalOverride || "https://rockcbt.com" + route;
   const safeTitle = escapeAttribute(title);
   const safeDescription = escapeAttribute(description);
@@ -60,6 +60,10 @@ function buildHtml({ route, title, description, markup, schema, canonicalOverrid
   if (!html.includes(root)) throw new Error("Could not find the React root in dist/index.html");
   html = html.replace(root, '<div id="root">' + markup + '</div>');
   if (schema) html = html.replace("</head>", '<script type="application/ld+json">' + jsonLd(schema) + "</script>\n</head>");
+  if (bootstrapData) {
+    const safeBootstrapData = JSON.stringify(bootstrapData).replaceAll("<", "\\u003c");
+    html = html.replace("</body>", '<script id="rockcbt-prerendered-blog-post" type="application/json">' + safeBootstrapData + "</script>\n</body>");
+  }
   return html;
 }
 
@@ -126,6 +130,7 @@ if (!categories || !posts) {
     const homeMarkup = renderToStaticMarkup(createElement(shellModule.default, null, createElement(homeModule.default, { posts, categories, loading: false })));
     const homeHtml = buildHtml({
       route: "/blog",
+      canonicalOverride: "https://rockcbt.com/blog/",
       title: "ROCKCBT Learning Hub | JAMB, WAEC & NECO Preparation",
       description: "Explore expert-reviewed JAMB, WAEC and NECO exam guides, subject lessons, study strategies and free learning resources from ROCKCBT.",
       markup: homeMarkup,
@@ -135,7 +140,7 @@ if (!categories || !posts) {
     });
     await mkdir(path.join(outputDir, "blog"), { recursive: true });
     await writeFile(path.join(outputDir, "blog", "index.html"), homeHtml, "utf8");
-    if (posts.length) sitemapEntries.push({ loc: "https://rockcbt.com/blog" });
+    if (posts.length) sitemapEntries.push({ loc: "https://rockcbt.com/blog/" });
     process.stdout.write("Prerendered Learning Hub with " + posts.length + " published articles.\n");
 
     const articleModule = await vite.ssrLoadModule("/src/components/blog/BlogArticlePage.tsx");
@@ -143,7 +148,7 @@ if (!categories || !posts) {
       if (!post.slug || !post.title || !post.content_markdown) continue;
       const route = "/blog/" + encodeURIComponent(post.slug);
       const articleMarkup = renderToStaticMarkup(createElement(shellModule.default, null, createElement(articleModule.default, { post, bookmarked: false })));
-      const canonical = post.canonical_url || "https://rockcbt.com" + route;
+      const canonical = post.canonical_url || "https://rockcbt.com" + route + "/";
       const title = post.seo_title || post.title + " | ROCKCBT Learning Hub";
       const description = post.seo_description || post.excerpt;
       const coverImageUrl = post.cover_image_path ? supabaseUrl.replace(/\/$/, "") + "/storage/v1/object/public/blog-images/" + post.cover_image_path.split("/").map(encodeURIComponent).join("/") : undefined;
@@ -159,7 +164,7 @@ if (!categories || !posts) {
         mainEntityOfPage: { "@type": "WebPage", "@id": canonical },
         ...(coverImageUrl ? { image: coverImageUrl } : {}),
       };
-      const articleHtml = buildHtml({ route, title, description, markup: articleMarkup, schema, canonicalOverride: canonical, image: coverImageUrl, ogType: "article", stripHomepageSchemas: true });
+      const articleHtml = buildHtml({ route, title, description, markup: articleMarkup, schema, canonicalOverride: canonical, image: coverImageUrl, ogType: "article", stripHomepageSchemas: true, bootstrapData: post });
       const articleDir = path.join(outputDir, "blog", post.slug);
       await mkdir(articleDir, { recursive: true });
       await writeFile(path.join(articleDir, "index.html"), articleHtml, "utf8");

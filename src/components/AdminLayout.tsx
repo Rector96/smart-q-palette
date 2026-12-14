@@ -37,6 +37,7 @@ const navigation = [
     label: "Content",
     items: [
       { label: "Question bank", to: "/admin/content", icon: BookOpen, adminOnly: true },
+      { label: "Learning Hub", to: "/admin/blog", icon: BookOpen, adminOnly: true },
       { label: "Digital library", to: "/admin/library", icon: Library, adminOnly: true },
     ],
   },

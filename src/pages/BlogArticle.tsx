@@ -10,21 +10,36 @@ import { isBlogPostBookmarked, loadPublishedBlogPost, toggleBlogBookmark } from 
 import type { BlogPostWithCategory } from "@/lib/blog-types";
 import { recordBlogPostView } from "@/lib/blog-analytics";
 
+function readPrerenderedPost(slug: string): BlogPostWithCategory | null {
+  if (typeof document === "undefined") return null;
+  const element = document.getElementById("rockcbt-prerendered-blog-post");
+  if (!element?.textContent) return null;
+  try {
+    const post = JSON.parse(element.textContent) as BlogPostWithCategory;
+    return post?.slug === slug ? post : null;
+  } catch {
+    return null;
+  }
+}
+
 export default function PublicBlogArticlePage() {
   const { slug = "" } = useParams<{ slug: string }>();
   const { user } = useAuth();
   const navigate = useNavigate();
-  const [post, setPost] = useState<BlogPostWithCategory | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [post, setPost] = useState<BlogPostWithCategory | null>(() => readPrerenderedPost(slug));
+  const [loading, setLoading] = useState(() => !readPrerenderedPost(slug));
   const [bookmarked, setBookmarked] = useState(false);
 
   useEffect(() => {
     let active = true;
-    setLoading(true);
+    const hasPrerenderedPost = Boolean(readPrerenderedPost(slug));
+    if (!hasPrerenderedPost) setLoading(true);
     loadPublishedBlogPost(slug).then((result) => {
       if (active) setPost(result);
     }).catch((error) => {
-      if (active) toast.error(error instanceof Error ? error.message : "Could not load this article.");
+      if (active && !hasPrerenderedPost) {
+        toast.error(error instanceof Error ? error.message : "Could not load this article.");
+      }
     }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [slug]);
@@ -42,7 +57,7 @@ export default function PublicBlogArticlePage() {
         canonical.rel = "canonical";
         document.head.appendChild(canonical);
       }
-      canonical.href = post.canonical_url || window.location.origin + "/blog/" + post.slug;
+      canonical.href = post.canonical_url || window.location.origin + "/blog/" + post.slug + "/";
     } else if (!loading) {
       document.title = "Article not found | ROCKCBT Learning Hub";
     }
