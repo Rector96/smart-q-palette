@@ -14,6 +14,7 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/
 import SubscriptionModal from "@/components/SubscriptionModal";
 import Logo from "@/components/Logo";
 import SEOHead from "@/components/SEOHead";
+import PWAInstallButton from "@/components/PWAInstallButton";
 
 const fadeUp = {
   initial: { opacity: 0, y: 20 },
@@ -119,21 +120,15 @@ const Index = () => {
             </p>
             <div className="mt-6 flex flex-wrap items-center justify-center gap-2 sm:gap-3 lg:justify-start">
               {isLoggedIn ? (
-                <>
-                  <Button className="h-11 px-4 text-xs rounded-xl sm:px-6 sm:text-sm" onClick={() => navigate("/dashboard")}>
-                    Dashboard <ArrowRight className="h-4 w-4 ml-1" />
-                  </Button>
-                  <Button variant="outline" className="h-11 px-4 text-xs rounded-xl sm:px-6 sm:text-sm" onClick={() => navigate("/select-subjects?mode=practice")}>
-                    Continue
-                  </Button>
-                </>
+                <Button className="h-11 px-4 text-xs rounded-xl sm:px-6 sm:text-sm" onClick={() => navigate("/select-subjects?mode=practice")}>
+                  Start Practising <ArrowRight className="h-4 w-4 ml-1" />
+                </Button>
               ) : (
-                <>
-                  <Button className="h-11 px-4 text-xs rounded-xl sm:px-6 sm:text-sm" onClick={() => navigate({ pathname: "/auth", search: window.location.search })}>
-                    Get Started <ArrowRight className="h-4 w-4 ml-1" />
-                  </Button>
-                </>
+                <Button className="h-11 px-4 text-xs rounded-xl sm:px-6 sm:text-sm" onClick={() => navigate({ pathname: "/auth", search: window.location.search })}>
+                  Get Started <ArrowRight className="h-4 w-4 ml-1" />
+                </Button>
               )}
+              <PWAInstallButton />
             </div>
             {!isLoggedIn && (
               <div className="mt-3 text-xs text-muted-foreground">
