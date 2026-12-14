@@ -36,17 +36,17 @@ export function extractTableOfContents(markdown: string): BlogTableOfContentsIte
     used.set(base, count + 1);
     items.push({ id: count === 0 ? base : base + "-" + (count + 1), text, level });
   };
-  if (/<h[23]\\b/i.test(markdown)) {
-    const headings = markdown.matchAll(/<h([23])\\b[^>]*>([\\s\\S]*?)<\\/h\\1>/gi);
+  if (/<h[23]\b/i.test(markdown)) {
+    const headings = markdown.matchAll(/<h([23])\b[^>]*>([\s\S]*?)<\/h\1>/gi);
     for (const match of headings) add(match[2], Number(match[1]) as 2 | 3);
     return items;
   }
   let insideFence = false;
-  for (const line of markdown.split(/\\r?\\n/)) {
-    if (/^\\s*(\x60{3}|~~~)/.test(line)) { insideFence = !insideFence; continue; }
+  for (const line of markdown.split(/\r?\n/)) {
+    if (/^\s*(\x60{3}|~~~)/.test(line)) { insideFence = !insideFence; continue; }
     if (insideFence) continue;
-    const match = /^(##|###)\\s+(.+?)\\s*#*\\s*$/.exec(line.trim());
-    if (match) add(match[2].replace(/\\*\\*|__|\\*|_|~~/g, ""), match[1].length as 2 | 3);
+    const match = /^(##|###)\s+(.+?)\s*#*\s*$/.exec(line.trim());
+    if (match) add(match[2].replace(/\*\*|__|\*|_|~~/g, ""), match[1].length as 2 | 3);
   }
   return items;
 }
