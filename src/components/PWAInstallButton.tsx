@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { Download, CheckCircle2, Share2, MoreVertical, Smartphone } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -41,6 +42,7 @@ const isAppleMobile = () =>
   (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 
 const PWAInstallButton = () => {
+  const location = useLocation();
   const [installPrompt, setInstallPrompt] = useState<InstallPromptEvent | null>(null);
   const [installed, setInstalled] = useState(() =>
     typeof window !== "undefined" && (isStandalone() || hasSavedInstallState()),
@@ -108,10 +110,11 @@ const PWAInstallButton = () => {
     setShowGuide(true);
   };
 
-  if (installed) return null;
+  if (installed || location.pathname === "/exam" || location.pathname.startsWith("/quiz-room/")) return null;
 
   return (
     <>
+      <div className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom,0px))] right-4 z-[60] lg:bottom-5">
       <Button
         type="button"
         variant="default"
@@ -124,6 +127,7 @@ const PWAInstallButton = () => {
         </span>
         <span>Install App</span>
       </Button>
+      </div>
 
       <Dialog open={showGuide} onOpenChange={setShowGuide}>
         <DialogContent className="w-[calc(100%-2rem)] max-w-sm rounded-2xl">
