@@ -90,6 +90,9 @@ const Index = () => {
         <Link to="/blog" className="mr-auto ml-3 rounded-lg px-2.5 py-2 text-xs font-semibold text-primary hover:bg-primary/10 md:hidden">
           Blog
         </Link>
+        <Link to="/blog" className="mr-auto ml-3 rounded-lg px-2.5 py-2 text-xs font-semibold text-primary hover:bg-primary/10 md:hidden">
+          Blog
+        </Link>
         <div className="flex gap-2">
           {isLoggedIn ? (
             <Button size="sm" className="h-8 text-xs" onClick={() => navigate("/dashboard")}>
