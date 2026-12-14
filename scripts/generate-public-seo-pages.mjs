@@ -179,10 +179,9 @@ if (!categories || !posts) {
 
 
     const [homeModule, shellModule] = await Promise.all([vite.ssrLoadModule("/src/components/blog/BlogHomePage.tsx"), vite.ssrLoadModule("/src/components/blog/BlogShell.tsx")]);
-    const featuredPost = posts.find((post) => post.featured) || posts[0];
-    const homeCoverImage = featuredPost?.cover_image_path
-      ? supabaseUrl.replace(/\/$/, "") + "/storage/v1/object/public/blog-images/" + featuredPost.cover_image_path.split("/").map(encodeURIComponent).join("/")
-      : "https://rockcbt.com/rockcbt-share-card.png";
+    // Use the dedicated ROCKCBT brand card for the Blog landing page.
+    // Individual article pages use their own editorial cover images below.
+    const homeCoverImage = "https://rockcbt.com/rockcbt-share-card.png";
     const homeMarkup = renderToStaticMarkup(createElement(shellModule.default, null, createElement(homeModule.default, { posts, categories, loading: false })));
     const homeHtml = buildHtml({
       route: "/blog",
@@ -194,7 +193,7 @@ if (!categories || !posts) {
       robots: posts.length ? "index, follow" : "noindex, follow",
       stripHomepageSchemas: true,
       image: homeCoverImage,
-      imageAlt: featuredPost?.cover_image_alt || featuredPost?.title || "ROCKCBT Learning Hub",
+      imageAlt: "ROCKCBT Learning Hub — JAMB, WAEC and NECO study guides",
     });
     await mkdir(path.join(outputDir, "blog"), { recursive: true });
     await writeFile(path.join(outputDir, "blog", "index.html"), homeHtml, "utf8");
