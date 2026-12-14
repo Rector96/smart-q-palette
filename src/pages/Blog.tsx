@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import PageLoader from "@/components/PageLoader";
 import BlogHomePage from "@/components/blog/BlogHomePage";
 import BlogShell from "@/components/blog/BlogShell";
 import { loadPublishedBlogData } from "@/lib/blog-admin";
@@ -29,6 +30,8 @@ export default function PublicBlogPage() {
     const robots = document.querySelector('meta[name="robots"]') as HTMLMetaElement | null;
     if (robots) robots.content = !loading && posts.length === 0 ? "noindex, follow" : "index, follow";
   }, [loading, posts.length]);
+
+  if (loading) return <PageLoader />;
 
   return <BlogShell><BlogHomePage posts={posts} categories={categories} loading={loading} /></BlogShell>;
 }

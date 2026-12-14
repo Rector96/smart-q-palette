@@ -18,7 +18,13 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import type { BlogPostWithCategory } from "@/lib/blog-types";
-import { extractTableOfContents, slugifyHeading } from "@/lib/blog-utils";
+import { slugifyHeading } from "@/lib/blog-utils";
+import {
+  addBlogHeadingIds,
+  extractBlogArticleTableOfContents,
+  hasBlogPostContent,
+  sanitizeBlogRichContent,
+} from "@/lib/blog-rich-content";
 import { getBlogCoverImageUrl } from "@/lib/blog-public";
 import {
   getBlogImageLayoutStyle,
@@ -44,9 +50,20 @@ export default function BlogArticlePage({
   bookmarked = false,
   onBookmark,
 }: BlogArticlePageProps) {
+  const sanitizedHtml = useMemo(
+    () => post.content_html ? sanitizeBlogRichContent(post.content_html) : "",
+    [post.content_html],
+  );
+  const hasSanitizedHtmlContent = useMemo(
+    () => Boolean(sanitizedHtml && hasBlogPostContent("", sanitizedHtml)),
+    [sanitizedHtml],
+  );
   const toc = useMemo(
-    () => extractTableOfContents(post.content_markdown),
-    [post.content_markdown],
+    () => extractBlogArticleTableOfContents(
+      post.content_markdown,
+      hasSanitizedHtmlContent ? sanitizedHtml : undefined,
+    ),
+    [hasSanitizedHtmlContent, post.content_markdown, sanitizedHtml],
   );
   const [fontSize, setFontSize] = useState(18);
   const [readerDark, setReaderDark] = useState(false);
@@ -366,13 +383,19 @@ export default function BlogArticlePage({
                 </figure>
               )}
               <div
-                className="prose prose-slate max-w-none break-words leading-relaxed dark:prose-invert prose-headings:scroll-mt-24 prose-headings:break-words prose-p:my-5 prose-p:leading-[1.85] prose-li:my-2 prose-a:text-primary prose-img:rounded-xl prose-table:text-sm"
+                className="prose prose-slate max-w-none break-words leading-relaxed dark:prose-invert prose-headings:scroll-mt-24 prose-headings:break-words prose-p:my-5 prose-p:leading-[1.85] prose-li:my-2 prose-a:text-primary prose-img:rounded-xl prose-table:text-sm [&_table]:block [&_table]:w-full [&_table]:overflow-x-auto"
                 style={{
                   fontSize: `${fontSize}px`,
                   overflowWrap: "anywhere",
                 }}
               >
-                <ReactMarkdown
+                {hasSanitizedHtmlContent ? (
+                  <div
+                    dangerouslySetInnerHTML={{
+                      __html: addBlogHeadingIds(sanitizedHtml, toc),
+                    }}
+                  />
+                ) : <ReactMarkdown
                   components={{
                     table: ({ children, ...props }) => (
                       <div className="my-6 w-full max-w-full overflow-x-auto rounded-lg border">
@@ -435,7 +458,7 @@ export default function BlogArticlePage({
                   }}
                 >
                   {post.content_markdown}
-                </ReactMarkdown>
+                </ReactMarkdown>}
               </div>
             </div>
 

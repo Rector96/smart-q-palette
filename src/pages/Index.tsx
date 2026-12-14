@@ -87,7 +87,8 @@ const Index = () => {
           <a href="#faq" className="hover:text-foreground transition-colors">FAQ</a>
           <Link to="/blog" className="hover:text-foreground transition-colors">Blog</Link>
         </nav>
-        <div className="flex gap-2">
+        <div className="flex items-center gap-2">
+          <Link to="/blog" className="md:hidden px-2 text-xs font-semibold text-primary hover:text-foreground">Blog</Link>
           {isLoggedIn ? (
             <Button size="sm" className="h-8 text-xs" onClick={() => navigate("/dashboard")}>
               Dashboard <ArrowRight className="h-3.5 w-3.5 ml-1" />

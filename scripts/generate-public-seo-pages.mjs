@@ -123,6 +123,13 @@ if (!categories || !posts) {
 
 
     const [homeModule, shellModule] = await Promise.all([vite.ssrLoadModule("/src/components/blog/BlogHomePage.tsx"), vite.ssrLoadModule("/src/components/blog/BlogShell.tsx")]);
+      const richContentModule = await vite.ssrLoadModule("/src/lib/blog-rich-content-server.ts");
+      posts = posts.map((post) => ({
+        ...post,
+        content_html: post.content_html
+          ? richContentModule.sanitizeBlogRichContentForServer(post.content_html)
+          : post.content_html,
+      }));
     const homeMarkup = renderToStaticMarkup(createElement(shellModule.default, null, createElement(homeModule.default, { posts, categories, loading: false })));
     const homeHtml = buildHtml({
       route: "/blog",
@@ -140,7 +147,7 @@ if (!categories || !posts) {
 
     const articleModule = await vite.ssrLoadModule("/src/components/blog/BlogArticlePage.tsx");
     for (const post of posts) {
-      if (!post.slug || !post.title || !post.content_markdown) continue;
+      if (!post.slug || !post.title || !(post.content_markdown || post.content_html)) continue;
       const route = "/blog/" + encodeURIComponent(post.slug);
       const articleMarkup = renderToStaticMarkup(createElement(shellModule.default, null, createElement(articleModule.default, { post, bookmarked: false })));
       const canonical = post.canonical_url || "https://rockcbt.com" + route;
