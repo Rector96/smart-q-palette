@@ -31,6 +31,7 @@ import {
   Undo2,
   Unlink,
   Upload,
+  Trash2,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -54,6 +55,9 @@ export interface BlogEditorDraft {
   category_id: string;
   cover_image_path: string;
   cover_image_alt: string;
+  cover_image_width: 25 | 50 | 75 | 100;
+  cover_image_alignment: "left" | "center" | "right";
+  cover_image_caption: string;
 }
 
 export const emptyBlogEditorDraft: BlogEditorDraft = {
@@ -69,6 +73,9 @@ export const emptyBlogEditorDraft: BlogEditorDraft = {
   category_id: "",
   cover_image_path: "",
   cover_image_alt: "",
+  cover_image_width: 100,
+  cover_image_alignment: "center",
+  cover_image_caption: "",
 };
 
 interface BlogArticleEditorProps {
@@ -485,11 +492,20 @@ useEffect(() => {
               </div>
 
               {draft.cover_image_path && getCoverUrl && (
-                <img
-                  src={getCoverUrl(draft.cover_image_path)}
-                  alt={draft.cover_image_alt || "Article cover preview"}
-                  className="max-h-64 w-full rounded-xl border object-cover"
-                />
+                <div className={`flex w-full ${draft.cover_image_alignment === "left" ? "justify-start" : draft.cover_image_alignment === "right" ? "justify-end" : "justify-center"}`}>
+                  <figure style={{ width: `${draft.cover_image_width}%`, maxWidth: "100%" }}>
+                    <img
+                      src={getCoverUrl(draft.cover_image_path)}
+                      alt={draft.cover_image_alt || "Article cover preview"}
+                      className="max-h-64 w-full rounded-xl border object-contain"
+                    />
+                    {draft.cover_image_caption && (
+                      <figcaption className="mt-2 text-center text-sm text-muted-foreground">
+                        {draft.cover_image_caption}
+                      </figcaption>
+                    )}
+                  </figure>
+                </div>
               )}
 
               <div className="flex flex-wrap items-center gap-3">
@@ -523,20 +539,47 @@ useEffect(() => {
                 />
               </div>
 
-              <div className="space-y-2">
-                <Label htmlFor="blog-cover-alt">
-                  Image alternative text
-                </Label>
-                <Input
-                  id="blog-cover-alt"
-                  value={draft.cover_image_alt}
-                  onChange={(event) =>
-                    update("cover_image_alt", event.target.value)
-                  }
-                  placeholder="Describe the image for accessibility"
-                  maxLength={180}
-                />
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <Label htmlFor="blog-cover-alt">Image alternative text</Label>
+                  <Input id="blog-cover-alt" value={draft.cover_image_alt}
+                    onChange={(event) => update("cover_image_alt", event.target.value)}
+                    placeholder="Describe the image for accessibility" maxLength={180} />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="blog-cover-caption">Image caption</Label>
+                  <Input id="blog-cover-caption" value={draft.cover_image_caption}
+                    onChange={(event) => update("cover_image_caption", event.target.value)}
+                    placeholder="Optional caption below the image" maxLength={200} />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="blog-cover-width">Image width</Label>
+                  <select id="blog-cover-width" className="h-10 w-full rounded-md border bg-background px-3 text-sm"
+                    value={draft.cover_image_width}
+                    onChange={(event) => update("cover_image_width", Number(event.target.value) as BlogEditorDraft["cover_image_width"])}>
+                    <option value={25}>25%</option><option value={50}>50%</option>
+                    <option value={75}>75%</option><option value={100}>100%</option>
+                  </select>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="blog-cover-alignment">Image alignment</Label>
+                  <select id="blog-cover-alignment" className="h-10 w-full rounded-md border bg-background px-3 text-sm"
+                    value={draft.cover_image_alignment}
+                    onChange={(event) => update("cover_image_alignment", event.target.value as BlogEditorDraft["cover_image_alignment"])}>
+                    <option value="left">Left</option><option value="center">Center</option><option value="right">Right</option>
+                  </select>
+                </div>
               </div>
+              {draft.cover_image_path && (
+                <Button type="button" variant="ghost" size="sm" className="text-destructive"
+                  onClick={() => {
+                    update("cover_image_path", "");
+                    update("cover_image_caption", "");
+                    update("cover_image_alt", "");
+                  }}>
+                  <Trash2 className="mr-2 h-4 w-4" />Remove cover image
+                </Button>
+              )}
             </CardContent>
           </Card>
 
@@ -864,7 +907,7 @@ useEffect(() => {
                   </p>
                 </>
               ) : (
-                <article className="prose prose-slate min-h-[560px] max-w-none rounded-lg border bg-background px-4 py-6 dark:prose-invert sm:px-7">
+                <article className="prose prose-slate min-h-[560px] max-w-none whitespace-pre-line rounded-lg border bg-background px-4 py-6 dark:prose-invert sm:px-7">
                   {draft.title && <h1>{draft.title}</h1>}
                   {draft.excerpt && <p>{draft.excerpt}</p>}
 
