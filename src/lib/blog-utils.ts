@@ -29,33 +29,27 @@ export function slugifyHeading(value: string): string {
 export function extractTableOfContents(markdown: string): BlogTableOfContentsItem[] {
   const used = new Map<string, number>();
   const items: BlogTableOfContentsItem[] = [];
-
-  let insideFence = false;
-  for (const line of markdown.split(/\r?\n/)) {
-    if (/^\s*```/.test(line) || /^\s*~~~/.test(line)) {
-      insideFence = !insideFence;
-      continue;
-    }
-    if (insideFence) continue;
-
-    const match = /^(##|###)\s+(.+?)\s*#*\s*$/.exec(line.trim());
-    if (!match) continue;
-
-    const text = match[2].replace(/\*\*|__|\*|_|~~/g, "").trim();
+  const add = (rawText: string, level: 2 | 3) => {
+    const text = rawText.replace(/<[^>]*>/g, "").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").trim();
     const base = slugifyHeading(text);
     const count = used.get(base) ?? 0;
     used.set(base, count + 1);
-
-    items.push({
-      id: count === 0 ? base : `${base}-${count + 1}`,
-      text,
-      level: match[1].length as 2 | 3,
-    });
+    items.push({ id: count === 0 ? base : base + "-" + (count + 1), text, level });
+  };
+  if (/<h[23]\b/i.test(markdown)) {
+    const headings = markdown.matchAll(/<h([23])\b[^>]*>([\s\S]*?)<\/h\1>/gi);
+    for (const match of headings) add(match[2], Number(match[1]) as 2 | 3);
+    return items;
   }
-
+  let insideFence = false;
+  for (const line of markdown.split(/\r?\n/)) {
+    if (/^\s*(\x60{3}|~~~)/.test(line)) { insideFence = !insideFence; continue; }
+    if (insideFence) continue;
+    const match = /^(##|###)\s+(.+?)\s*#*\s*$/.exec(line.trim());
+    if (match) add(match[2].replace(/\*\*|__|\*|_|~~/g, ""), match[1].length as 2 | 3);
+  }
   return items;
 }
-
 /**
  * Adds semantic section headings to common plain-text article headings.
  * Existing Markdown structure is preserved for articles pasted from word processors.

@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import ReactMarkdown from "react-markdown";
+import { isRichBlogHtml, sanitizeBlogHtml } from "@/lib/blog-html";
 import {
   ArrowLeft,
   ArrowRight,
@@ -63,7 +64,7 @@ export default function BlogArticlePage({
   onBookmark,
 }: BlogArticlePageProps) {
   const formattedContent = useMemo(
-    () => formatPlainTextArticleMarkdown(post.content_markdown),
+    () => isRichBlogHtml(post.content_markdown) ? post.content_markdown : formatPlainTextArticleMarkdown(post.content_markdown),
     [post.content_markdown],
   );
   const toc = useMemo(
@@ -401,6 +402,9 @@ export default function BlogArticlePage({
                   overflowWrap: "anywhere",
                 }}
               >
+                {isRichBlogHtml(formattedContent) ? (
+                  <div dangerouslySetInnerHTML={{ __html: sanitizeBlogHtml(formattedContent) }} />
+                ) : (
                 <ReactMarkdown
                   components={{
                     table: ({ children, ...props }) => (
@@ -465,6 +469,7 @@ export default function BlogArticlePage({
                 >
                   {formattedContent}
                 </ReactMarkdown>
+                )}
               </div>
             </div>
 

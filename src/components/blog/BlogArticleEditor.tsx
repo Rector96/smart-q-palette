@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
+import { isRichBlogHtml, sanitizeBlogHtml } from "@/lib/blog-html";
 import { EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { BlogImage } from "@/lib/blog-image-extension";
@@ -142,7 +143,7 @@ export default function BlogArticleEditor({
   const [draft, setDraft] = useState<BlogEditorDraft>({
     ...emptyBlogEditorDraft,
     ...initialDraft,
-    content_markdown: formatPlainTextArticleMarkdown(initialDraft?.content_markdown ?? ""),
+    content_markdown: isRichBlogHtml(initialDraft?.content_markdown ?? "") ? (initialDraft?.content_markdown ?? "") : formatPlainTextArticleMarkdown(initialDraft?.content_markdown ?? ""),
   });
   const [view, setView] = useState<EditorView>("write");
   const [imageAlt, setImageAlt] = useState("");
@@ -166,17 +167,34 @@ export default function BlogArticleEditor({
       Markdown,
     ],
     content: draft.content_markdown,
-    contentType: "markdown",
+    contentType: isRichBlogHtml(draft.content_markdown) ? "html" : "markdown",
     immediatelyRender: false,
     editorProps: {
+      handlePaste: (_view, event) => {
+        const imageFiles = Array.from(event.clipboardData?.items ?? [])
+          .filter((item) => item.type.startsWith("image/"))
+          .map((item) => item.getAsFile())
+          .filter(Boolean) as File[];
+        if (!imageFiles.length || !onUploadImage || !getCoverUrl) return false;
+        void (async () => {
+          for (const file of imageFiles) {
+            try {
+              const path = await onUploadImage(file);
+              const src = getCoverUrl(path);
+              editor?.chain().focus().setImage({ src, alt: imageAlt.trim() || "Article image", title: encodeBlogImageMetadata({ width: 100, align: "center", caption: "", title: "" }) }).run();
+            } catch { /* The upload callback reports failures. */ }
+          }
+        })();
+        // Let ProseMirror paste Word HTML and tables while uploaded images are inserted asynchronously.
+        return false;
+      },
       attributes: {
         class:
           "tiptap min-h-[500px] w-full max-w-none px-4 py-5 text-sm leading-7 outline-none sm:px-6 [&_h1]:mb-4 [&_h1]:mt-7 [&_h1]:text-3xl [&_h1]:font-bold [&_h2]:mb-3 [&_h2]:mt-7 [&_h2]:text-2xl [&_h2]:font-bold [&_h3]:mb-2 [&_h3]:mt-5 [&_h3]:text-xl [&_h3]:font-semibold [&_p]:my-3 [&_ul]:my-3 [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:my-3 [&_ol]:list-decimal [&_ol]:pl-6 [&_blockquote]:my-4 [&_blockquote]:border-l-4 [&_blockquote]:border-primary [&_blockquote]:pl-4 [&_blockquote]:italic [&_pre]:my-4 [&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:bg-muted [&_pre]:p-4 [&_code]:rounded [&_code]:bg-muted [&_code]:px-1 [&_table]:my-5 [&_table]:w-full [&_table]:border-collapse [&_td]:border [&_td]:border-border [&_td]:p-2 [&_th]:border [&_th]:border-border [&_th]:bg-muted [&_th]:p-2 [&_img]:my-5 [&_img]:h-auto [&_img]:max-w-full [&_img]:rounded-lg",
       },
     },
     onUpdate: ({ editor: updatedEditor }) => {
-      const markdown =
-        updatedEditor.getMarkdown();
+      const markdown = updatedEditor.getHTML();
 
       setDraft((current) => ({
         ...current,
@@ -378,7 +396,7 @@ useEffect(() => {
             Article editor
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Create structured, readable lessons for students.
+            Paste from Microsoft Word and keep your article structure, tables and images.
           </p>
         </div>
 
@@ -590,7 +608,7 @@ useEffect(() => {
                 <div>
                   <h2 className="font-semibold">Article content</h2>
                   <p className="text-xs text-muted-foreground">
-                    Rich formatting, tables, links and article images.
+                    Paste Word content, keep tables and formatting, and insert images anywhere.
                   </p>
                 </div>
 
@@ -903,8 +921,7 @@ useEffect(() => {
                   </div>
 
                   <p className="text-xs text-muted-foreground">
-                    Tip: Select text before applying formatting. Click inside
-                    a table cell to edit its contents.
+                    Tip: Paste directly from Word. Tables and common formatting are retained; use Insert image to add pictures anywhere in the article.
                   </p>
                 </>
               ) : (
@@ -913,9 +930,11 @@ useEffect(() => {
                   {draft.excerpt && <p>{draft.excerpt}</p>}
 
                   {draft.content_markdown.trim() ? (
-                    <ReactMarkdown>
-                      {draft.content_markdown}
-                    </ReactMarkdown>
+                    isRichBlogHtml(draft.content_markdown) ? (
+                      <div dangerouslySetInnerHTML={{ __html: sanitizeBlogHtml(draft.content_markdown) }} />
+                    ) : (
+                      <ReactMarkdown>{draft.content_markdown}</ReactMarkdown>
+                    )
                   ) : (
                     <p className="text-muted-foreground">
                       Your article preview will appear here as you write.
@@ -926,7 +945,7 @@ useEffect(() => {
 
               <div className="flex items-center justify-between text-xs text-muted-foreground">
                 <span>{wordCount} words</span>
-                <span>Content is saved as Markdown.</span>
+                <span>Word-friendly rich text is saved with its tables and formatting.</span>
               </div>
             </CardContent>
           </Card>
