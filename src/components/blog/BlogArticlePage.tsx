@@ -9,7 +9,6 @@ import {
   Check,
   Clock3,
   List,
-  Home,
   Minus,
   Moon,
   Plus,
@@ -17,6 +16,7 @@ import {
   Sun,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import type { BlogPostWithCategory } from "@/lib/blog-types";
 import { extractTableOfContents, slugifyHeading } from "@/lib/blog-utils";
@@ -25,6 +25,22 @@ import {
   getBlogImageLayoutStyle,
   parseBlogImageMetadata,
 } from "@/lib/blog-image-metadata";
+
+function copyShareLink(value: string): Promise<void> {
+  if (navigator.clipboard?.writeText) return navigator.clipboard.writeText(value);
+  return new Promise((resolve, reject) => {
+    const field = document.createElement("textarea");
+    field.value = value;
+    field.setAttribute("readonly", "");
+    field.style.position = "fixed";
+    field.style.opacity = "0";
+    document.body.appendChild(field);
+    field.select();
+    const copied = document.execCommand("copy");
+    field.remove();
+    copied ? resolve() : reject(new Error("Copy failed"));
+  });
+}
 
 interface BlogArticlePageProps {
   post: BlogPostWithCategory;
@@ -76,17 +92,19 @@ export default function BlogArticlePage({
   }, []);
 
   const shareArticle = async () => {
-    const url = window.location.href;
+    const url = window.location.origin + "/blog/" + encodeURIComponent(post.slug) + "/";
     try {
-      if (navigator.share) {
+      if (typeof navigator.share === "function") {
         await navigator.share({ title: post.title, text: post.excerpt, url });
-      } else if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(url);
-        setCopied(true);
-        window.setTimeout(() => setCopied(false), 1800);
+        return;
       }
-    } catch {
-      // Dismissing the native share sheet is an expected reader action.
+      await copyShareLink(url);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
+      toast.success("Article link copied. Its cover preview will appear when shared.");
+    } catch (error) {
+      if (error instanceof Error && error.name === "AbortError") return;
+      toast.error("Could not share this article. Please copy the page address.");
     }
   };
 
@@ -150,14 +168,6 @@ export default function BlogArticlePage({
           >
             <ArrowLeft className="h-4 w-4" />
             <span className="hidden sm:inline">Back</span>
-          </Link>
-          <Link
-            to="/"
-            className="inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-            aria-label="Back to ROCKCBT home"
-          >
-            <Home className="h-4 w-4" />
-            <span className="hidden sm:inline">Home</span>
           </Link>
 
           <div className="min-w-0 flex-1 lg:hidden">
