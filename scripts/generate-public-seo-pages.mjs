@@ -47,6 +47,11 @@ function buildHtml({ route, title, description, markup, schema, canonicalOverrid
     else html = html.replace("</head>", '<meta property="og:image" content="' + safeImage + '" />\n</head>');
     if (/<meta\s+name="twitter:image"/i.test(html)) html = html.replace(/(<meta\s+name="twitter:image"\s+content=")[^"]*(")/i, "$1" + safeImage + "$2");
     else html = html.replace("</head>", '<meta name="twitter:image" content="' + safeImage + '" />\n</head>');
+    if (imageAlt) {
+      const safeImageAlt = escapeAttribute(imageAlt);
+      if (/<meta\\s+property="og:image:alt"/i.test(html)) html = html.replace(/(<meta\\s+property="og:image:alt"\\s+content=")[^"]*(")/i, "$1" + safeImageAlt + "$2");
+      else html = html.replace("</head>", '<meta property="og:image:alt" content="' + safeImageAlt + '" />\n</head>');
+    }
   }
   html = html.replace(/<meta\s+property="og:type"\s+content="[^"]*"\s*\/?\s*>/i, '<meta property="og:type" content="' + ogType + '" />');
   html = html.replace(/<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/?\s*>/i, '<meta name="twitter:title" content="' + safeTitle + '" />');
