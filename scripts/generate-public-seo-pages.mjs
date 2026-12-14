@@ -103,36 +103,12 @@ try {
       return response.json();
     }
 
-let categories;
-let posts;
-
-try {
-  [categories, posts] = await Promise.all([
-    fetchPublicTable("blog_categories", "select=id,name,slug,description,display_order,is_active&is_active=eq.true&order=display_order.asc"),
-    fetchPublicTable("blog_posts", "select=*,category:blog_categories(id,name,slug)&status=eq.published&published_at=not.is.null&order=featured.desc,published_at.desc&limit=100"),
-  ]);
-} catch (error) {
-  process.stderr.write(
-    "Skipped Learning Hub prerendering because Supabase could not be reached: " +
-    (error instanceof Error ? error.message : String(error)) +
-    "\n"
-  );
-  categories = null;
-  posts = null;
-}
-
-if (!categories || !posts) {
-  process.stdout.write("Learning Hub prerendering skipped; no empty blog pages were generated.\n");
-} else {
-
-
-
     // Public, crawlable book metadata only. Full and preview PDF paths are never exposed in these pages.
     try {
       const books = await fetchPublicTable("digital_library", "select=id,title,description,cover_image_url,author,category,target_level,is_free&order=created_at.desc");
       for (const book of books) {
         if (!book.id || !book.title) continue;
-        const slug = String(book.title).toLowerCase().normalize("NFKD").replace(/[\\u0300-\\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 70) || "book";
+        const slug = String(book.title).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 70) || "book";
         const route = "/literature/" + slug + "-" + book.id;
         const canonical = "https://rockcbt.com" + route;
         const description = book.description || ("Explore " + book.title + (book.author ? " by " + book.author : "") + " in the ROCKCBT Digital Library.");
@@ -164,6 +140,32 @@ if (!categories || !posts) {
     } catch (error) {
       process.stderr.write("Skipped public literature pages: " + (error instanceof Error ? error.message : String(error)) + "\\n");
     }
+
+
+let categories;
+let posts;
+
+try {
+  [categories, posts] = await Promise.all([
+    fetchPublicTable("blog_categories", "select=id,name,slug,description,display_order,is_active&is_active=eq.true&order=display_order.asc"),
+    fetchPublicTable("blog_posts", "select=*,category:blog_categories(id,name,slug)&status=eq.published&published_at=not.is.null&order=featured.desc,published_at.desc&limit=100"),
+  ]);
+} catch (error) {
+  process.stderr.write(
+    "Skipped Learning Hub prerendering because Supabase could not be reached: " +
+    (error instanceof Error ? error.message : String(error)) +
+    "\n"
+  );
+  categories = null;
+  posts = null;
+}
+
+if (!categories || !posts) {
+  process.stdout.write("Learning Hub prerendering skipped; no empty blog pages were generated.\n");
+} else {
+
+
+
 
     const [homeModule, shellModule] = await Promise.all([vite.ssrLoadModule("/src/components/blog/BlogHomePage.tsx"), vite.ssrLoadModule("/src/components/blog/BlogShell.tsx")]);
     const homeMarkup = renderToStaticMarkup(createElement(shellModule.default, null, createElement(homeModule.default, { posts, categories, loading: false })));
