@@ -10,7 +10,6 @@ import AdminRoute from "@/components/AdminRoute";
 import ScrollToTop from "@/components/ScrollToTop";
 import PageLoader from "@/components/PageLoader";
 import AppLayout from "@/components/AppLayout";
-import PWAInstallButton from "@/components/PWAInstallButton";
 
 const Index = lazy(() => import("./pages/Index"));
 const Auth = lazy(() => import("./pages/Auth"));
@@ -117,7 +116,6 @@ const App = () => (
       <BrowserRouter>
                   <RouteIndexing /><AuthProvider>
           <ScrollToTop />
-          <PWAInstallButton />
           <Suspense fallback={<PageLoader />}>
             <RouteTransition>
               <Routes>
