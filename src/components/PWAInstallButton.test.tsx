@@ -4,6 +4,7 @@ import PWAInstallButton from "./PWAInstallButton";
 
 describe("PWAInstallButton", () => {
   afterEach(() => {
+    window.localStorage.removeItem("rockcbt:pwa-installed:v1");
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
@@ -27,9 +28,18 @@ describe("PWAInstallButton", () => {
 
     expect(screen.queryByRole("button", { name: "Install ROCKCBT app" })).toBeNull();
     expect(screen.queryByText("ROCKCBT Installed")).toBeNull();
+    expect(window.localStorage.getItem("rockcbt:pwa-installed:v1")).toBe("true");
   });
 
-  it("hides the install button after an accepted install prompt", async () => {
+  it("keeps the install button hidden after a page reload", () => {
+    window.localStorage.setItem("rockcbt:pwa-installed:v1", "true");
+
+    render(<PWAInstallButton />);
+
+    expect(screen.queryByRole("button", { name: "Install ROCKCBT app" })).toBeNull();
+  });
+
+  it("hides the install button after an accepted install prompt and remembers it", async () => {
     render(<PWAInstallButton />);
 
     const installEvent = new Event("beforeinstallprompt");
@@ -46,6 +56,7 @@ describe("PWAInstallButton", () => {
 
     await waitFor(() => {
       expect(screen.queryByRole("button", { name: "Install ROCKCBT app" })).toBeNull();
+      expect(window.localStorage.getItem("rockcbt:pwa-installed:v1")).toBe("true");
     });
   });
 });
