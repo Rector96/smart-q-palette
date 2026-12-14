@@ -89,7 +89,8 @@ const RouteIndexing = () => {
     ]);
 
     const isBlogPage = /^\/blog\/[^/]+$/.test(location.pathname);
-    const isIndexable = indexablePaths.has(location.pathname) || isBlogPage;
+    const isLiteraturePage = /^\/literature\/[^/]+$/.test(location.pathname);
+    const isIndexable = indexablePaths.has(location.pathname) || isBlogPage || isLiteraturePage;
 
     let robots = document.querySelector(
       'meta[name="robots"]'
