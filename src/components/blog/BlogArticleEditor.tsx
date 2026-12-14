@@ -170,6 +170,24 @@ export default function BlogArticleEditor({
     contentType: isRichBlogHtml(draft.content_markdown) ? "html" : "markdown",
     immediatelyRender: false,
     editorProps: {
+      handlePaste: (_view, event) => {
+        const imageFiles = Array.from(event.clipboardData?.items ?? [])
+          .filter((item) => item.type.startsWith("image/"))
+          .map((item) => item.getAsFile())
+          .filter(Boolean) as File[];
+        if (!imageFiles.length || !onUploadImage || !getCoverUrl) return false;
+        event.preventDefault();
+        void (async () => {
+          for (const file of imageFiles) {
+            try {
+              const path = await onUploadImage(file);
+              const src = getCoverUrl(path);
+              editor?.chain().focus().setImage({ src, alt: imageAlt.trim() || "Article image", title: encodeBlogImageMetadata({ width: 100, align: "center", caption: "", title: "" }) }).run();
+            } catch { /* The upload callback reports failures. */ }
+          }
+        })();
+        return true;
+      },
       attributes: {
         class:
           "tiptap min-h-[500px] w-full max-w-none px-4 py-5 text-sm leading-7 outline-none sm:px-6 [&_h1]:mb-4 [&_h1]:mt-7 [&_h1]:text-3xl [&_h1]:font-bold [&_h2]:mb-3 [&_h2]:mt-7 [&_h2]:text-2xl [&_h2]:font-bold [&_h3]:mb-2 [&_h3]:mt-5 [&_h3]:text-xl [&_h3]:font-semibold [&_p]:my-3 [&_ul]:my-3 [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:my-3 [&_ol]:list-decimal [&_ol]:pl-6 [&_blockquote]:my-4 [&_blockquote]:border-l-4 [&_blockquote]:border-primary [&_blockquote]:pl-4 [&_blockquote]:italic [&_pre]:my-4 [&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:bg-muted [&_pre]:p-4 [&_code]:rounded [&_code]:bg-muted [&_code]:px-1 [&_table]:my-5 [&_table]:w-full [&_table]:border-collapse [&_td]:border [&_td]:border-border [&_td]:p-2 [&_th]:border [&_th]:border-border [&_th]:bg-muted [&_th]:p-2 [&_img]:my-5 [&_img]:h-auto [&_img]:max-w-full [&_img]:rounded-lg",
