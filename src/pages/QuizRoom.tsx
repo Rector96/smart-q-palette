@@ -667,9 +667,14 @@ const QuizRoom = () => {
   };
 
   const finalizeQuiz = async () => {
-    if (!room || !user || hasSubmitted || submittingQuiz) return;
+    if (!room || !user || !isParticipant || hasSubmitted || submittingQuiz) return;
     setSubmittingQuiz(true);
     try {
+      await syncPendingQuizAnswers();
+      const pendingAnswers = readPendingQuizAnswers(room.id, user.id);
+      if (Object.keys(pendingAnswers).length > 0) {
+        throw new Error("Some answers are still waiting to sync. Reconnect to the internet and wait until all answers show Saved to server before submitting.");
+      }
       const { data, error } = await supabase.functions.invoke("live-quiz", {
         body: { action: "finalize", room_id: room.id },
       });
