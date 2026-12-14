@@ -4,7 +4,13 @@ import { Link } from "react-router-dom";
 import { ArrowUpRight, BookOpen, GraduationCap, Home, Sparkles } from "lucide-react";
 import Logo from "@/components/Logo";
 
-export default function BlogShell({ children }: { children: ReactNode }) {
+export default function BlogShell({
+  children,
+  readerMode = false,
+}: {
+  children: ReactNode;
+  readerMode?: boolean;
+}) {
   return (
     <div className="min-h-screen overflow-x-clip bg-background lg:grid lg:grid-cols-[240px_minmax(0,1fr)]">
       <aside className="sticky top-0 z-40 hidden h-screen flex-col border-r border-border bg-card/95 px-5 py-7 backdrop-blur lg:flex">
@@ -71,20 +77,22 @@ export default function BlogShell({ children }: { children: ReactNode }) {
       </aside>
 
       <div className="min-w-0 overflow-x-clip">
-        <header className="safe-area-top sticky top-0 z-40 flex items-center justify-between gap-2 border-b border-border bg-background/95 px-3 py-2.5 backdrop-blur sm:px-4 lg:hidden">
-          <Link to="/" className="min-w-0 shrink" aria-label="ROCKCBT homepage">
-            <Logo size="sm" showText />
-          </Link>
-
-          <div className="flex shrink-0 items-center gap-2">
-                     <Link
-              to="/select-subjects?mode=practice"
-              className="rounded-xl bg-primary px-3 py-2.5 text-xs font-semibold text-primary-foreground shadow-sm transition-opacity hover:opacity-90"
-            >
-              Free practice
+        {!readerMode && (
+          <header className="safe-area-top sticky top-0 z-40 flex items-center justify-between gap-2 border-b border-border bg-background/95 px-3 py-2.5 backdrop-blur sm:px-4 lg:hidden">
+            <Link to="/" className="min-w-0 shrink" aria-label="ROCKCBT homepage">
+              <Logo size="sm" showText />
             </Link>
-          </div>
-        </header>
+
+            <div className="flex shrink-0 items-center gap-2">
+              <Link
+                to="/select-subjects?mode=practice"
+                className="rounded-xl bg-primary px-3 py-2.5 text-xs font-semibold text-primary-foreground shadow-sm transition-opacity hover:opacity-90"
+              >
+                Free practice
+              </Link>
+            </div>
+          </header>
+        )}
 
         {children}
 
