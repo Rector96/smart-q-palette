@@ -103,6 +103,45 @@ try {
       return response.json();
     }
 
+    // Public, crawlable book metadata only. Full and preview PDF paths are never exposed in these pages.
+    try {
+      const books = await fetchPublicTable("digital_library", "select=id,title,description,cover_image_url,author,category,target_level,is_free&order=created_at.desc");
+      for (const book of books) {
+        if (!book.id || !book.title) continue;
+        const slug = String(book.title).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 70) || "book";
+        const route = "/literature/" + slug + "-" + book.id;
+        const canonical = "https://rockcbt.com" + route;
+        const description = book.description || ("Explore " + book.title + (book.author ? " by " + book.author : "") + " in the ROCKCBT Digital Library.");
+        const safe = (value) => String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
+        const markup = '<main><article><h1>' + safe(book.title) + '</h1>' +
+          (book.author ? '<p>By ' + safe(book.author) + '</p>' : '') +
+          '<p>' + safe(description) + '</p>' +
+          (book.category ? '<p>Category: ' + safe(book.category) + '</p>' : '') +
+          (book.target_level ? '<p>Level: ' + safe(book.target_level) + '</p>' : '') +
+          '<p>Continue to the ROCKCBT Digital Library to access this title.</p>' +
+          '<p><a href="/auth?redirect=%2Flibrary">Continue to ROCKCBT Library</a></p></article></main>';
+        const schema = {
+          "@context": "https://schema.org", "@type": "Book", name: book.title, description,
+          ...(book.author ? { author: { "@type": "Person", name: book.author } } : {}),
+          ...(book.cover_image_url ? { image: book.cover_image_url } : {}),
+          url: canonical, publisher: { "@type": "Organization", name: "ROCKCBT" },
+        };
+        const html = buildHtml({
+          route, canonicalOverride: canonical,
+          title: book.title + (book.author ? " by " + book.author : "") + " | ROCKCBT Digital Library",
+          description, markup, schema, image: book.cover_image_url || undefined,
+        });
+        const directory = path.join(outputDir, "literature", slug + "-" + book.id);
+        await mkdir(directory, { recursive: true });
+        await writeFile(path.join(directory, "index.html"), html, "utf8");
+        sitemapEntries.push({ loc: canonical });
+        process.stdout.write("Prerendered literature page " + route + "\\n");
+      }
+    } catch (error) {
+      process.stderr.write("Skipped public literature pages: " + (error instanceof Error ? error.message : String(error)) + "\\n");
+    }
+
+
 let categories;
 let posts;
 
@@ -124,6 +163,8 @@ try {
 if (!categories || !posts) {
   process.stdout.write("Learning Hub prerendering skipped; no empty blog pages were generated.\n");
 } else {
+
+
 
 
     const [homeModule, shellModule] = await Promise.all([vite.ssrLoadModule("/src/components/blog/BlogHomePage.tsx"), vite.ssrLoadModule("/src/components/blog/BlogShell.tsx")]);
