@@ -25,7 +25,7 @@ function escapeXml(value) {
 function jsonLd(value) {
   return JSON.stringify(value).replaceAll("<", "\\u003c");
 }
-function buildHtml({ route, title, description, markup, schema, canonicalOverride, robots = "index, follow", image, ogType = "website", stripHomepageSchemas = false, bootstrapData }) {
+function buildHtml({ route, title, description, markup, schema, canonicalOverride, robots = "index, follow", image, imageAlt, ogType = "website", stripHomepageSchemas = false, bootstrapData }) {
   const canonical = canonicalOverride || "https://rockcbt.com" + route;
   const safeTitle = escapeAttribute(title);
   const safeDescription = escapeAttribute(description);
@@ -168,6 +168,10 @@ if (!categories || !posts) {
 
 
     const [homeModule, shellModule] = await Promise.all([vite.ssrLoadModule("/src/components/blog/BlogHomePage.tsx"), vite.ssrLoadModule("/src/components/blog/BlogShell.tsx")]);
+    const featuredPost = posts.find((post) => post.featured) || posts[0];
+    const homeCoverImage = featuredPost?.cover_image_path
+      ? supabaseUrl.replace(/\/$/, "") + "/storage/v1/object/public/blog-images/" + featuredPost.cover_image_path.split("/").map(encodeURIComponent).join("/")
+      : "https://rockcbt.com/rockcbt-share-card.png";
     const homeMarkup = renderToStaticMarkup(createElement(shellModule.default, null, createElement(homeModule.default, { posts, categories, loading: false })));
     const homeHtml = buildHtml({
       route: "/blog",
@@ -178,6 +182,8 @@ if (!categories || !posts) {
       schema: { "@context": "https://schema.org", "@type": "CollectionPage", name: "ROCKCBT Learning Hub", description: "Exam preparation guides and subject lessons for JAMB, WAEC and NECO.", url: "https://rockcbt.com/blog", isPartOf: { "@type": "WebSite", name: "ROCKCBT", url: "https://rockcbt.com/" } },
       robots: posts.length ? "index, follow" : "noindex, follow",
       stripHomepageSchemas: true,
+      image: homeCoverImage,
+      imageAlt: featuredPost?.cover_image_alt || featuredPost?.title || "ROCKCBT Learning Hub",
     });
     await mkdir(path.join(outputDir, "blog"), { recursive: true });
     await writeFile(path.join(outputDir, "blog", "index.html"), homeHtml, "utf8");
@@ -205,7 +211,7 @@ if (!categories || !posts) {
         mainEntityOfPage: { "@type": "WebPage", "@id": canonical },
         ...(coverImageUrl ? { image: coverImageUrl } : {}),
       };
-      const articleHtml = buildHtml({ route, title, description, markup: articleMarkup, schema, canonicalOverride: canonical, image: coverImageUrl, ogType: "article", stripHomepageSchemas: true, bootstrapData: post });
+      const articleHtml = buildHtml({ route, title, description, markup: articleMarkup, schema, canonicalOverride: canonical, image: coverImageUrl, imageAlt: post.cover_image_alt || post.title, ogType: "article", stripHomepageSchemas: true, bootstrapData: post });
       const articleDir = path.join(outputDir, "blog", post.slug);
       await mkdir(articleDir, { recursive: true });
       await writeFile(path.join(articleDir, "index.html"), articleHtml, "utf8");
