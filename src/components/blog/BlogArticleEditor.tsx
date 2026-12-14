@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
+import { isRichBlogHtml, sanitizeBlogHtml } from "@/lib/blog-html";
 import { EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { BlogImage } from "@/lib/blog-image-extension";
@@ -166,7 +167,7 @@ export default function BlogArticleEditor({
       Markdown,
     ],
     content: draft.content_markdown,
-    contentType: "markdown",
+    contentType: isRichBlogHtml(draft.content_markdown) ? "html" : "markdown",
     immediatelyRender: false,
     editorProps: {
       attributes: {
@@ -175,8 +176,7 @@ export default function BlogArticleEditor({
       },
     },
     onUpdate: ({ editor: updatedEditor }) => {
-      const markdown =
-        updatedEditor.getMarkdown();
+      const markdown = updatedEditor.getHTML();
 
       setDraft((current) => ({
         ...current,
@@ -378,7 +378,7 @@ useEffect(() => {
             Article editor
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Create structured, readable lessons for students.
+            Paste from Microsoft Word and keep your article structure, tables and images.
           </p>
         </div>
 
@@ -590,7 +590,7 @@ useEffect(() => {
                 <div>
                   <h2 className="font-semibold">Article content</h2>
                   <p className="text-xs text-muted-foreground">
-                    Rich formatting, tables, links and article images.
+                    Paste Word content, keep tables and formatting, and insert images anywhere.
                   </p>
                 </div>
 
@@ -903,8 +903,7 @@ useEffect(() => {
                   </div>
 
                   <p className="text-xs text-muted-foreground">
-                    Tip: Select text before applying formatting. Click inside
-                    a table cell to edit its contents.
+                    Tip: Paste directly from Word. Tables and common formatting are retained; use Insert image to add pictures anywhere in the article.
                   </p>
                 </>
               ) : (
@@ -913,9 +912,11 @@ useEffect(() => {
                   {draft.excerpt && <p>{draft.excerpt}</p>}
 
                   {draft.content_markdown.trim() ? (
-                    <ReactMarkdown>
-                      {draft.content_markdown}
-                    </ReactMarkdown>
+                    isRichBlogHtml(draft.content_markdown) ? (
+                      <div dangerouslySetInnerHTML={{ __html: sanitizeBlogHtml(draft.content_markdown) }} />
+                    ) : (
+                      <ReactMarkdown>{draft.content_markdown}</ReactMarkdown>
+                    )
                   ) : (
                     <p className="text-muted-foreground">
                       Your article preview will appear here as you write.
@@ -926,7 +927,7 @@ useEffect(() => {
 
               <div className="flex items-center justify-between text-xs text-muted-foreground">
                 <span>{wordCount} words</span>
-                <span>Content is saved as Markdown.</span>
+                <span>Word-friendly rich text is saved with its tables and formatting.</span>
               </div>
             </CardContent>
           </Card>
