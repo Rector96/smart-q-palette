@@ -1,4 +1,4 @@
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { Crown, ChevronDown, Shield, UserRound, Headset, LogOut } from "lucide-react";
 import { useAdmin } from "@/hooks/useAdmin";
@@ -33,6 +33,7 @@ const DesktopHeader = ({ profileName, isPro }: DesktopHeaderProps) => {
     <header className="safe-area-top sticky top-0 z-50 flex h-14 w-full items-center justify-between border-b border-border bg-background/95 px-3 shadow-sm backdrop-blur-md supports-[backdrop-filter]:bg-background/85 sm:px-5 lg:px-6 xl:h-[60px]">
       <div className="flex min-w-0 items-center gap-2 sm:gap-4">
         <Logo size="sm" showText />
+        <Link to="/blog" className="ml-2 rounded-lg px-2.5 py-2 text-xs font-semibold text-primary transition-colors hover:bg-primary/10 sm:ml-3 sm:text-sm">Blog</Link>
         <span className="hidden text-xs font-medium text-muted-foreground sm:inline">Learn · Practise · Earn</span>
       </div>
       <div className="flex items-center gap-2 sm:gap-3">
