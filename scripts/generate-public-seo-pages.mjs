@@ -25,7 +25,7 @@ function escapeXml(value) {
 function jsonLd(value) {
   return JSON.stringify(value).replaceAll("<", "\\u003c");
 }
-function buildHtml({ route, title, description, markup, schema, canonicalOverride, robots = "index, follow", image, ogType = "website", stripHomepageSchemas = false, bootstrapData }) {
+function buildHtml({ route, title, description, markup, schema, canonicalOverride, robots = "index, follow", image, imageAlt, ogType = "website", stripHomepageSchemas = false, bootstrapData }) {
   const canonical = canonicalOverride || "https://rockcbt.com" + route;
   const safeTitle = escapeAttribute(title);
   const safeDescription = escapeAttribute(description);
@@ -47,8 +47,19 @@ function buildHtml({ route, title, description, markup, schema, canonicalOverrid
     else html = html.replace("</head>", '<meta property="og:image" content="' + safeImage + '" />\n</head>');
     if (/<meta\s+name="twitter:image"/i.test(html)) html = html.replace(/(<meta\s+name="twitter:image"\s+content=")[^"]*(")/i, "$1" + safeImage + "$2");
     else html = html.replace("</head>", '<meta name="twitter:image" content="' + safeImage + '" />\n</head>');
+    if (imageAlt) {
+      const safeImageAlt = escapeAttribute(imageAlt);
+      if (/<meta\s+property="og:image:alt"/i.test(html)) html = html.replace(/(<meta\s+property="og:image:alt"\s+content=")[^"]*(")/i, "$1" + safeImageAlt + "$2");
+      else html = html.replace("</head>", '<meta property="og:image:alt" content="' + safeImageAlt + '" />\n</head>');
+    }
   }
   html = html.replace(/<meta\s+property="og:type"\s+content="[^"]*"\s*\/?\s*>/i, '<meta property="og:type" content="' + ogType + '" />');
+  if (/<meta\s+property="og:site_name"/i.test(html)) html = html.replace(/(<meta\s+property="og:site_name"\s+content=")[^"]*(")/i, "$1ROCKCBT$2");
+  else html = html.replace("</head>", '<meta property="og:site_name" content="ROCKCBT" />\n</head>');
+  if (/<meta\s+property="og:locale"/i.test(html)) html = html.replace(/(<meta\s+property="og:locale"\s+content=")[^"]*(")/i, "$1en_NG$2");
+  else html = html.replace("</head>", '<meta property="og:locale" content="en_NG" />\n</head>');
+  if (/<meta\s+name="twitter:card"/i.test(html)) html = html.replace(/(<meta\s+name="twitter:card"\s+content=")[^"]*(")/i, "$1summary_large_image$2");
+  else html = html.replace("</head>", '<meta name="twitter:card" content="summary_large_image" />\n</head>');
   html = html.replace(/<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/?\s*>/i, '<meta name="twitter:title" content="' + safeTitle + '" />');
   html = html.replace(/<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/?\s*>/i, '<meta name="twitter:description" content="' + safeDescription + '" />');
   if (/<meta\s+name="robots"\s+content="[^"]*"/i.test(html)) {
@@ -168,6 +179,9 @@ if (!categories || !posts) {
 
 
     const [homeModule, shellModule] = await Promise.all([vite.ssrLoadModule("/src/components/blog/BlogHomePage.tsx"), vite.ssrLoadModule("/src/components/blog/BlogShell.tsx")]);
+    // Use the dedicated ROCKCBT brand card for the Blog landing page.
+    // Individual article pages use their own editorial cover images below.
+    const homeCoverImage = "https://rockcbt.com/rockcbt-share-card.png";
     const homeMarkup = renderToStaticMarkup(createElement(shellModule.default, null, createElement(homeModule.default, { posts, categories, loading: false })));
     const homeHtml = buildHtml({
       route: "/blog",
@@ -178,6 +192,8 @@ if (!categories || !posts) {
       schema: { "@context": "https://schema.org", "@type": "CollectionPage", name: "ROCKCBT Learning Hub", description: "Exam preparation guides and subject lessons for JAMB, WAEC and NECO.", url: "https://rockcbt.com/blog", isPartOf: { "@type": "WebSite", name: "ROCKCBT", url: "https://rockcbt.com/" } },
       robots: posts.length ? "index, follow" : "noindex, follow",
       stripHomepageSchemas: true,
+      image: homeCoverImage,
+      imageAlt: "ROCKCBT Learning Hub — JAMB, WAEC and NECO study guides",
     });
     await mkdir(path.join(outputDir, "blog"), { recursive: true });
     await writeFile(path.join(outputDir, "blog", "index.html"), homeHtml, "utf8");
@@ -192,7 +208,7 @@ if (!categories || !posts) {
       const canonical = post.canonical_url || "https://rockcbt.com" + route + "/";
       const title = post.seo_title || post.title + " | ROCKCBT Learning Hub";
       const description = post.seo_description || post.excerpt;
-      const coverImageUrl = post.cover_image_path ? supabaseUrl.replace(/\/$/, "") + "/storage/v1/object/public/blog-images/" + post.cover_image_path.split("/").map(encodeURIComponent).join("/") : undefined;
+      const coverImageUrl = post.cover_image_path ? supabaseUrl.replace(/\/$/, "") + "/storage/v1/object/public/blog-images/" + post.cover_image_path.split("/").map(encodeURIComponent).join("/") : "https://rockcbt.com/rockcbt-share-card.png";
       const schema = {
         "@context": "https://schema.org",
         "@type": "Article",
@@ -205,7 +221,7 @@ if (!categories || !posts) {
         mainEntityOfPage: { "@type": "WebPage", "@id": canonical },
         ...(coverImageUrl ? { image: coverImageUrl } : {}),
       };
-      const articleHtml = buildHtml({ route, title, description, markup: articleMarkup, schema, canonicalOverride: canonical, image: coverImageUrl, ogType: "article", stripHomepageSchemas: true, bootstrapData: post });
+      const articleHtml = buildHtml({ route, title, description, markup: articleMarkup, schema, canonicalOverride: canonical, image: coverImageUrl, imageAlt: post.cover_image_alt || post.title, ogType: "article", stripHomepageSchemas: true, bootstrapData: post });
       const articleDir = path.join(outputDir, "blog", post.slug);
       await mkdir(articleDir, { recursive: true });
       await writeFile(path.join(articleDir, "index.html"), articleHtml, "utf8");

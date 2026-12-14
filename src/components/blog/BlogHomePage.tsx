@@ -1,18 +1,29 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import {
-  ArrowRight,
-  BookOpen,
-  Check,
-  Clock3,
-  Search,
-  Sparkles,
-} from "lucide-react";
+import { ArrowRight, BookOpen, Clock3, Search, Share2, Sparkles } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import type { BlogCategory, BlogPostWithCategory } from "@/lib/blog-types";
 import { getBlogCoverImageUrl } from "@/lib/blog-public";
+
+function copyShareLink(value: string): Promise<void> {
+  if (navigator.clipboard?.writeText) return navigator.clipboard.writeText(value);
+  return new Promise((resolve, reject) => {
+    const field = document.createElement("textarea");
+    field.value = value;
+    field.setAttribute("readonly", "");
+    field.style.position = "fixed";
+    field.style.opacity = "0";
+    document.body.appendChild(field);
+    field.select();
+    const copied = document.execCommand("copy");
+    field.remove();
+    if (copied) resolve();
+    else reject(new Error("Copy failed"));
+  });
+}
 
 interface BlogHomePageProps {
   posts: BlogPostWithCategory[];
@@ -154,6 +165,25 @@ export default function BlogHomePage({
   const featured = visiblePosts.find((post) => post.featured) || visiblePosts[0];
   const latest = visiblePosts.filter((post) => post.id !== featured?.id);
 
+  const shareBlog = async () => {
+    const url = window.location.origin + "/blog/";
+    try {
+      if (typeof navigator.share === "function") {
+        await navigator.share({
+          title: "ROCKCBT Learning Hub",
+          text: "Explore JAMB, WAEC and NECO exam guides, study strategies and learning resources from ROCKCBT.",
+          url,
+        });
+        return;
+      }
+      await copyShareLink(url);
+      toast.success("Blog link copied. You can now share it anywhere.");
+    } catch (error) {
+      if (error instanceof Error && error.name === "AbortError") return;
+      toast.error("Could not share the Blog link. Please copy the page address.");
+    }
+  };
+
   const changeCategory = (slug: string | null) => {
     setActiveCategory(slug);
     onCategorySelect?.(slug);
@@ -169,33 +199,34 @@ export default function BlogHomePage({
       <div className="mx-auto max-w-[1600px] px-4 pb-12 sm:px-6 lg:px-8">
         <section
           id="topics"
-          className="border-b border-border/70 py-5 sm:py-7"
+          className="border-b border-border/70 py-6 sm:py-8"
         >
-          <div className="flex flex-col gap-4 sm:gap-5 lg:flex-row lg:items-center lg:justify-between">
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                  <Sparkles className="h-3.5 w-3.5" />
-                </span>
-                <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-primary">
-                  ROCKCBT Learning Hub
-                </p>
-              </div>
-              <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+          <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-primary">
+                Explore by topic
+              </p>
+              <div className="mt-1 flex flex-wrap items-center gap-3">
                 <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
                   Find what you need
                 </h1>
-                <span className="inline-flex items-center rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground">
+                <span className="rounded-full border bg-muted/50 px-2.5 py-1 text-xs font-medium text-muted-foreground">
                   {visiblePosts.length}{" "}
                   {visiblePosts.length === 1 ? "article" : "articles"}
                 </span>
               </div>
-              <p className="mt-1.5 max-w-2xl text-sm leading-5 text-muted-foreground">
-                Practical guides for your JAMB, WAEC and NECO preparation.
+              <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
+                Clear, practical guides to help you prepare for JAMB, WAEC and
+                NECO.
               </p>
             </div>
 
-            <div className="relative w-full lg:max-w-sm lg:shrink-0">
+            <div className="flex flex-col gap-3 sm:flex-row lg:items-center">
+              <Button type="button" variant="outline" className="h-11 shrink-0 rounded-xl" onClick={shareBlog}>
+                <Share2 className="mr-2 h-4 w-4" />
+                Share Blog
+              </Button>
+              <div className="relative w-full lg:max-w-sm">
               <Search
                 aria-hidden="true"
                 className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
@@ -204,78 +235,42 @@ export default function BlogHomePage({
                 value={query}
                 onChange={(event) => changeSearch(event.target.value)}
                 placeholder="Search articles and study guides"
-                className="h-11 rounded-xl border-border/80 bg-card pl-10 shadow-sm transition-shadow focus-visible:shadow-md"
+                className="h-11 rounded-xl bg-card pl-10 shadow-sm"
                 aria-label="Search articles"
               />
+              </div>
             </div>
           </div>
 
-          <div className="mt-5 rounded-2xl border border-border/70 bg-card/70 p-3 sm:mt-6 sm:p-4">
-            <div className="mb-2.5 flex items-center justify-between gap-3 px-1">
-              <div className="flex items-center gap-2">
-                <p className="text-xs font-semibold text-foreground">
-                  Browse topics
-                </p>
-                <span className="h-1 w-1 rounded-full bg-border" />
-                <span className="text-xs text-muted-foreground">
-                  {categories.filter((category) => category.is_active).length}{" "}
-                  categories
-                </span>
-              </div>
-              {activeCategory && (
-                <button
-                  type="button"
-                  onClick={() => changeCategory(null)}
-                  className="shrink-0 text-xs font-medium text-primary transition-colors hover:text-primary/80"
-                >
-                  Clear filter
-                </button>
-              )}
-            </div>
-
-            <div
-              className="-mx-3 flex gap-2 overflow-x-auto overscroll-x-contain px-3 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0"
-              aria-label="Filter articles by topic"
+          <div
+            className="-mx-4 mt-6 flex gap-2 overflow-x-auto overscroll-x-contain px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0"
+            aria-label="Filter articles by topic"
+          >
+            <Button
+              size="sm"
+              variant={!activeCategory ? "default" : "outline"}
+              className="shrink-0 rounded-full"
+              aria-pressed={!activeCategory}
+              onClick={() => changeCategory(null)}
             >
-              <Button
-                size="sm"
-                variant={!activeCategory ? "default" : "outline"}
-                className={`h-9 shrink-0 rounded-xl px-3.5 ${
-                  activeCategory
-                    ? "bg-background hover:bg-muted"
-                    : "shadow-sm shadow-primary/15"
-                }`}
-                aria-pressed={!activeCategory}
-                onClick={() => changeCategory(null)}
-              >
-                {!activeCategory && <Check className="mr-1.5 h-3.5 w-3.5" />}
-                All topics
-              </Button>
-              {categories
-                .filter((category) => category.is_active)
-                .map((category) => {
-                  const isActive = activeCategory === category.slug;
-                  return (
-                    <Button
-                      key={category.id}
-                      size="sm"
-                      variant={isActive ? "default" : "outline"}
-                      className={`h-9 shrink-0 rounded-xl px-3.5 ${
-                        isActive
-                          ? "shadow-sm shadow-primary/15"
-                          : "bg-background hover:bg-muted"
-                      }`}
-                      aria-pressed={isActive}
-                      onClick={() => changeCategory(category.slug)}
-                    >
-                      {isActive && (
-                        <Check className="mr-1.5 h-3.5 w-3.5" />
-                      )}
-                      {category.name}
-                    </Button>
-                  );
-                })}
-            </div>
+              All topics
+            </Button>
+            {categories
+              .filter((category) => category.is_active)
+              .map((category) => (
+                <Button
+                  key={category.id}
+                  size="sm"
+                  variant={
+                    activeCategory === category.slug ? "default" : "outline"
+                  }
+                  className="shrink-0 rounded-full bg-card"
+                  aria-pressed={activeCategory === category.slug}
+                  onClick={() => changeCategory(category.slug)}
+                >
+                  {category.name}
+                </Button>
+              ))}
           </div>
         </section>
 
