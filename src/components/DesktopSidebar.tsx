@@ -9,7 +9,6 @@ const NAV_ITEMS = [
   { path: "/select-subjects", label: "Exams", icon: BarChart3 },
   { path: "/ai-tutor", label: "AI Tutor", icon: Sparkles },
   { path: "/library", label: "Library", icon: BookOpen },
-  { path: "/blog", label: "Learning Hub", icon: BookOpen },
   { path: "/live-quiz", label: "Live Quiz", icon: Users },
   { path: "/referrals", label: "Refer & Earn", icon: Gift },
   { path: "/profile", label: "Profile", icon: User },
