@@ -60,6 +60,8 @@ exports.handler = async () => {
       "https://rockcbt.com/terms",
     ].forEach((url) => add(url));
 
+    if (posts.length) add("https://rockcbt.com/blog/");
+
     for (const post of posts) {
       if (!post.slug) continue;
       const slug = encodeURIComponent(post.slug);
