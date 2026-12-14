@@ -23,6 +23,7 @@ function cleanStyle(value: string): string {
 export function sanitizeBlogHtml(html: string): string {
   if (typeof DOMParser === "undefined") return "";
   const parsed = new DOMParser().parseFromString(html, "text/html");
+  const headingCounts = new Map<string, number>();
   const clean = (node: Node): void => {
     for (const child of Array.from(node.childNodes)) {
       if (child.nodeType !== 1) continue;
@@ -51,7 +52,9 @@ export function sanitizeBlogHtml(html: string): string {
       }
       if (element.tagName === "H2" || element.tagName === "H3") {
         const base = element.textContent?.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9\s-]/g, "").trim().replace(/\s+/g, "-").replace(/-+/g, "-") || "section";
-        element.setAttribute("id", base);
+        const count = headingCounts.get(base) ?? 0;
+        headingCounts.set(base, count + 1);
+        element.setAttribute("id", count === 0 ? base : base + "-" + (count + 1));
       }
       if (element.tagName === "A") {
         element.setAttribute("rel", "noopener noreferrer");
