@@ -191,6 +191,7 @@ const QuizRoom = () => {
   const [isParticipant, setIsParticipant] = useState(false);
   const [answerSyncState, setAnswerSyncState] = useState<"synced" | "saving" | "pending">("synced");
   const pendingAnswerSyncRef = useRef(false);
+  const answerSaveInFlightRef = useRef<Set<number>>(new Set());
   const [copied, setCopied] = useState(false);
   const [isAdvancing, setIsAdvancing] = useState(false);
   const [advanceCommitted, setAdvanceCommitted] = useState(false);
@@ -574,6 +575,7 @@ const QuizRoom = () => {
     const nextPending = { ...readPendingQuizAnswers(roomId, user.id), [questionIndex]: option };
     writePendingQuizAnswers(roomId, user.id, nextPending);
     pendingAnswerSyncRef.current = true;
+    answerSaveInFlightRef.current.add(questionIndex);
     setAnswerSyncState("saving");
     setSelectedOption(option);
     setAnswered(option !== null);
@@ -599,6 +601,8 @@ const QuizRoom = () => {
       setAnswerSyncState("pending");
       toast({ title: "Answer saved on this device", description: "The server has not confirmed it yet. Keep this page open; ROCKCBT will retry automatically when your connection returns." });
       console.warn("[Live Quiz] Answer sync pending:", errorMessage(err, "Network or server unavailable."));
+    } finally {
+      answerSaveInFlightRef.current.delete(questionIndex);
     }
   };
 
@@ -618,6 +622,7 @@ const QuizRoom = () => {
     setAnswerSyncState("saving");
     for (const [indexText, option] of entries) {
       const questionIndex = Number(indexText);
+      if (answerSaveInFlightRef.current.has(questionIndex)) continue;
       try {
         const { data, error } = await supabase.functions.invoke("live-quiz", {
           body: { action: "submit", room_id: room.id, question_index: questionIndex, selected_option: option },
@@ -1124,7 +1129,7 @@ const QuizRoom = () => {
         </motion.div>
 
         <div className="quiz-live-answer-section space-y-2">
-          <p className="quiz-live-answer-label px-1 text-xs font-bold uppercase tracking-[0.14em] text-muted-foreground">Choose your answer</p>
+          <div className="flex flex-wrap items-center justify-between gap-2 px-1"><p className="quiz-live-answer-label text-xs font-bold uppercase tracking-[0.14em] text-muted-foreground">Choose your answer</p><span role="status" aria-live="polite" className="text-[11px] font-semibold text-muted-foreground">{answerSyncState === "synced" ? "✓ Saved to server" : answerSyncState === "saving" ? "Saving answer…" : "Saved on this device · waiting to sync"}</span></div>
           <div className="quiz-live-answer-grid">
           {["A", "B", "C", "D", ...(currentQuestion.option_e?.trim() ? ["E"] : [])].map(opt => {
             const optKey = `option_${opt.toLowerCase()}` as keyof QuizQuestion;
