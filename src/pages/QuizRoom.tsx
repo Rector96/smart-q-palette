@@ -11,6 +11,7 @@ import { useToast } from "@/hooks/use-toast";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { motion, AnimatePresence } from "framer-motion";
 import { cn } from "@/lib/utils";
+import { mergeQuizAnswers, parsePendingQuizAnswers, removeSyncedQuizAnswer } from "@/lib/quiz-answer-recovery";
 import QuizResultMobileShare from "@/components/QuizResultMobileShare";
 import PageLoader from "@/components/PageLoader";
 import "./QuizRoom.css";
@@ -148,13 +149,7 @@ const quizAnswerStorageKey = (roomId: string, userId: string) => `rockcbt:live-q
 
 const readPendingQuizAnswers = (roomId: string, userId: string): PendingQuizAnswers => {
   try {
-    const raw = localStorage.getItem(quizAnswerStorageKey(roomId, userId));
-    if (!raw) return {};
-    const parsed: unknown = JSON.parse(raw);
-    if (!isRecord(parsed)) return {};
-    return Object.fromEntries(Object.entries(parsed).filter(([index, value]) =>
-      /^\d+$/.test(index) && (value === null || (typeof value === "string" && /^[A-E]$/.test(value))),
-    ).map(([index, value]) => [Number(index), value as string | null]));
+    return parsePendingQuizAnswers(localStorage.getItem(quizAnswerStorageKey(roomId, userId)));
   } catch {
     return {};
   }
@@ -258,7 +253,7 @@ const QuizRoom = () => {
       ? Object.fromEntries(data.my_answers.map((answer: { question_index: number; selected_option: string | null }) => [answer.question_index, answer.selected_option])) as Record<number, string | null>
       : {};
     const localPendingAnswers = data.is_participant ? readPendingQuizAnswers(nextRoom.id, user.id) : {};
-    const mergedAnswers = { ...savedAnswers, ...localPendingAnswers };
+    const mergedAnswers = mergeQuizAnswers(savedAnswers, localPendingAnswers);
     setAnswersByQuestion(mergedAnswers);
     if (data.is_participant) {
       const stillPending = Object.fromEntries(Object.entries(localPendingAnswers).filter(([index, option]) => savedAnswers[Number(index)] !== option));
@@ -592,8 +587,7 @@ const QuizRoom = () => {
         await refreshRoom();
         throw new Error("The quiz time has ended. Your answer is retained on this device.");
       }
-      const remaining = readPendingQuizAnswers(roomId, user.id);
-      if (remaining[questionIndex] === option) delete remaining[questionIndex];
+      const remaining = removeSyncedQuizAnswer(readPendingQuizAnswers(roomId, user.id), questionIndex, option);
       writePendingQuizAnswers(roomId, user.id, remaining);
       pendingAnswerSyncRef.current = Object.keys(remaining).length > 0;
       setAnswerSyncState(pendingAnswerSyncRef.current ? "pending" : "synced");
@@ -631,8 +625,7 @@ const QuizRoom = () => {
           body: { action: "submit", room_id: room.id, question_index: questionIndex, selected_option: option },
         });
         if (error || data?.error || data?.result?.quiz_expired) throw error || new Error(data?.error || "Quiz expired");
-        const latest = readPendingQuizAnswers(room.id, user.id);
-        if (latest[questionIndex] === option) delete latest[questionIndex];
+        const latest = removeSyncedQuizAnswer(readPendingQuizAnswers(room.id, user.id), questionIndex, option);
         writePendingQuizAnswers(room.id, user.id, latest);
       } catch (error) {
         pendingAnswerSyncRef.current = true;
