@@ -33,10 +33,13 @@ exports.handler = async () => {
   };
 
   try {
-    const [posts, books] = await Promise.all([
-      fetchRows("blog_posts", "select=slug,canonical_url,updated_at,published_at&status=eq.published&published_at=not.is.null&order=published_at.desc&limit=1000"),
-      fetchRows("digital_library", "select=id,title,updated_at,created_at&order=created_at.desc&limit=1000"),
-    ]);
+    const posts = await fetchRows("blog_posts", "select=slug,canonical_url,updated_at,published_at&status=eq.published&published_at=not.is.null&order=published_at.desc&limit=1000");
+    let books = [];
+    try {
+      books = await fetchRows("digital_library", "select=id,title,updated_at,created_at&order=created_at.desc&limit=1000");
+    } catch (error) {
+      console.warn("Public literature URLs could not be added to the sitemap:", error);
+    }
 
     const urls = new Map();
     const add = (loc, lastmod) => {
