@@ -21,6 +21,16 @@ function getLocalFileName(source: string): string | null {
   }
 }
 
+function containsUnsafeCharacter(value: string, maximumCodePoint: number, rejectBackslash = false): boolean {
+  for (let index = 0; index < value.length; index += 1) {
+    const code = value.charCodeAt(index);
+    if (code <= maximumCodePoint || code === 0x7f || (rejectBackslash && value[index] === "\\")) {
+      return true;
+    }
+  }
+  return false;
+}
+
 async function fileAsBase64(file: File): Promise<string> {
   const bytes = new Uint8Array(await file.arrayBuffer());
   let binary = "";
@@ -95,7 +105,7 @@ export function validatePastedBlogImageUploads(
       typeof path !== "string" ||
       path.length === 0 ||
       path.trim() !== path ||
-      /[\u0000-\u001f\u007f]/.test(path) ||
+      containsUnsafeCharacter(path, 0x1f) ||
       path.startsWith("/") ||
       path.includes("\\") ||
       !/^[a-z\d._/-]+$/i.test(path) ||
@@ -113,7 +123,7 @@ export function validatePastedBlogImageUploads(
       publicUrl.length === 0 ||
       publicUrl.trim() !== publicUrl ||
       /%(?![\da-f]{2})/i.test(publicUrl) ||
-      /[\u0000-\u0020\u007f\\]/.test(publicUrl) ||
+      containsUnsafeCharacter(publicUrl, 0x20, true) ||
       !/^https?:\/\//i.test(publicUrl)
     ) {
       throw new Error("Image upload returned an invalid public URL.");
