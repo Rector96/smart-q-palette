@@ -176,7 +176,6 @@ export default function BlogArticleEditor({
           .map((item) => item.getAsFile())
           .filter(Boolean) as File[];
         if (!imageFiles.length || !onUploadImage || !getCoverUrl) return false;
-        event.preventDefault();
         void (async () => {
           for (const file of imageFiles) {
             try {
@@ -186,7 +185,8 @@ export default function BlogArticleEditor({
             } catch { /* The upload callback reports failures. */ }
           }
         })();
-        return true;
+        // Let ProseMirror paste Word HTML and tables while uploaded images are inserted asynchronously.
+        return false;
       },
       attributes: {
         class:
