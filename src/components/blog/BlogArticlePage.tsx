@@ -19,7 +19,7 @@ import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import type { BlogPostWithCategory } from "@/lib/blog-types";
-import { extractTableOfContents, slugifyHeading } from "@/lib/blog-utils";
+import { extractTableOfContents, formatPlainTextArticleMarkdown, slugifyHeading } from "@/lib/blog-utils";
 import { getBlogCoverImageUrl } from "@/lib/blog-public";
 import {
   getBlogImageLayoutStyle,
@@ -62,9 +62,13 @@ export default function BlogArticlePage({
   bookmarked = false,
   onBookmark,
 }: BlogArticlePageProps) {
-  const toc = useMemo(
-    () => extractTableOfContents(post.content_markdown),
+  const formattedContent = useMemo(
+    () => formatPlainTextArticleMarkdown(post.content_markdown),
     [post.content_markdown],
+  );
+  const toc = useMemo(
+    () => extractTableOfContents(formattedContent),
+    [formattedContent],
   );
   const [fontSize, setFontSize] = useState(18);
   const [readerDark, setReaderDark] = useState(false);
@@ -459,7 +463,7 @@ export default function BlogArticlePage({
                     },
                   }}
                 >
-                  {post.content_markdown}
+                  {formattedContent}
                 </ReactMarkdown>
               </div>
             </div>
