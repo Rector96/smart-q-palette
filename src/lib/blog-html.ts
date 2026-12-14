@@ -50,7 +50,7 @@ export function sanitizeBlogHtml(html: string): string {
         }
       }
       if (element.tagName === "H2" || element.tagName === "H3") {
-        const base = element.textContent?.toLowerCase().normalize("NFKD").replace(/[\\u0300-\\u036f]/g, "").replace(/[^a-z0-9\\s-]/g, "").trim().replace(/\\s+/g, "-").replace(/-+/g, "-") || "section";
+        const base = element.textContent?.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9\s-]/g, "").trim().replace(/\s+/g, "-").replace(/-+/g, "-") || "section";
         element.setAttribute("id", base);
       }
       if (element.tagName === "A") {
