@@ -1,3 +1,5 @@
+import { slugifyHeading } from "@/lib/blog-utils";
+
 const ALLOWED_TAGS = new Set(["P","H1","H2","H3","H4","H5","H6","STRONG","B","EM","I","U","S","UL","OL","LI","BLOCKQUOTE","PRE","CODE","A","TABLE","THEAD","TBODY","TFOOT","TR","TH","TD","HR","BR","FIGURE","IMG","FIGCAPTION","SPAN","DIV"]);
 const ALLOWED_ATTRS = new Set(["href","target","rel","src","alt","title","id","width","height","colspan","rowspan","scope","style"]);
 const SAFE_STYLE_PROPERTIES = new Set(["text-align","color","background-color","font-weight","font-style","text-decoration","vertical-align","width","max-width","height","border","border-collapse","padding","margin-left","margin-right","margin-top","margin-bottom","display","border-radius","font-size"]);
@@ -51,7 +53,7 @@ export function sanitizeBlogHtml(html: string): string {
         }
       }
       if (element.tagName === "H2" || element.tagName === "H3") {
-        const base = element.textContent?.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9\s-]/g, "").trim().replace(/\s+/g, "-").replace(/-+/g, "-") || "section";
+        const base = slugifyHeading(element.textContent ?? "section");
         const count = headingCounts.get(base) ?? 0;
         headingCounts.set(base, count + 1);
         element.setAttribute("id", count === 0 ? base : base + "-" + (count + 1));
