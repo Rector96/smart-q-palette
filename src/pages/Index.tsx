@@ -14,7 +14,6 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/
 import SubscriptionModal from "@/components/SubscriptionModal";
 import Logo from "@/components/Logo";
 import SEOHead from "@/components/SEOHead";
-import PWAInstallButton from "@/components/PWAInstallButton";
 
 const fadeUp = {
   initial: { opacity: 0, y: 20 },
@@ -135,7 +134,6 @@ const Index = () => {
                   </Button>
                 </>
               )}
-              <PWAInstallButton />
             </div>
             {!isLoggedIn && (
               <div className="mt-3 text-xs text-muted-foreground">
