@@ -3,6 +3,11 @@ import path from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createServer, loadEnv } from "vite";
+import { JSDOM } from "jsdom";
+
+const articleDom = new JSDOM("");
+globalThis.DOMParser = articleDom.window.DOMParser;
+globalThis.Node = articleDom.window.Node;
 
 const outputDir = path.resolve("dist");
 const template = await readFile(path.join(outputDir, "index.html"), "utf8");
