@@ -26,6 +26,22 @@ import {
   parseBlogImageMetadata,
 } from "@/lib/blog-image-metadata";
 
+function copyShareLink(value: string): Promise<void> {
+  if (navigator.clipboard?.writeText) return navigator.clipboard.writeText(value);
+  return new Promise((resolve, reject) => {
+    const field = document.createElement("textarea");
+    field.value = value;
+    field.setAttribute("readonly", "");
+    field.style.position = "fixed";
+    field.style.opacity = "0";
+    document.body.appendChild(field);
+    field.select();
+    const copied = document.execCommand("copy");
+    field.remove();
+    copied ? resolve() : reject(new Error("Copy failed"));
+  });
+}
+
 interface BlogArticlePageProps {
   post: BlogPostWithCategory;
   bookmarked?: boolean;
@@ -82,7 +98,7 @@ export default function BlogArticlePage({
         await navigator.share({ title: post.title, text: post.excerpt, url });
         return;
       }
-      await navigator.clipboard.writeText(url);
+      await copyShareLink(url);
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1800);
       toast.success("Article link copied. Its cover preview will appear when shared.");
