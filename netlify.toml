@@ -1,4 +1,10 @@
 [[redirects]]
+  from = "/sitemap.xml"
+  to = "/.netlify/functions/sitemap"
+  status = 200
+  force = true
+
+[[redirects]]
   from = "/share/:token"
   to = "/.netlify/functions/result-share?token=:token"
   status = 200
