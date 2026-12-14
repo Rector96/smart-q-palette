@@ -19,7 +19,7 @@ import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import type { BlogPostWithCategory } from "@/lib/blog-types";
-import { extractTableOfContents, slugifyHeading } from "@/lib/blog-utils";
+import { extractTableOfContents, formatPlainTextArticleMarkdown, slugifyHeading } from "@/lib/blog-utils";
 import { getBlogCoverImageUrl } from "@/lib/blog-public";
 import {
   getBlogImageLayoutStyle,
@@ -62,9 +62,13 @@ export default function BlogArticlePage({
   bookmarked = false,
   onBookmark,
 }: BlogArticlePageProps) {
-  const toc = useMemo(
-    () => extractTableOfContents(post.content_markdown),
+  const formattedContent = useMemo(
+    () => formatPlainTextArticleMarkdown(post.content_markdown),
     [post.content_markdown],
+  );
+  const toc = useMemo(
+    () => extractTableOfContents(formattedContent),
+    [formattedContent],
   );
   const [fontSize, setFontSize] = useState(18);
   const [readerDark, setReaderDark] = useState(false);
@@ -377,16 +381,21 @@ export default function BlogArticlePage({
               }
             >
               {post.cover_image_path && (
-                <figure className="-mx-4 -mt-6 mb-7 overflow-hidden border-b border-border/70 bg-muted sm:-mx-8 sm:-mt-9 sm:mb-8">
-                  <img
-                    src={getBlogCoverImageUrl(post.cover_image_path)}
-                    alt={post.cover_image_alt || post.title}
-                    className="max-h-[560px] min-h-48 w-full object-cover sm:min-h-64"
-                  />
-                </figure>
+                <div className={`my-7 flex w-full ${(post.cover_image_alignment ?? "center") === "left" ? "justify-start" : (post.cover_image_alignment ?? "center") === "right" ? "justify-end" : "justify-center"}`}>
+                  <figure style={{ width: `${post.cover_image_width ?? 100}%`, maxWidth: "100%" }}>
+                    <img src={getBlogCoverImageUrl(post.cover_image_path)}
+                      alt={post.cover_image_alt || post.title}
+                      className="max-h-[560px] w-full rounded-xl object-contain" />
+                    {post.cover_image_caption && (
+                      <figcaption className="mt-2 text-center text-sm text-muted-foreground">
+                        {post.cover_image_caption}
+                      </figcaption>
+                    )}
+                  </figure>
+                </div>
               )}
               <div
-                className="prose prose-slate max-w-none break-words leading-relaxed dark:prose-invert prose-headings:scroll-mt-24 prose-headings:break-words prose-p:my-5 prose-p:leading-[1.85] prose-li:my-2 prose-a:text-primary prose-img:rounded-xl prose-table:text-sm"
+                className="prose prose-slate max-w-none break-words whitespace-pre-line leading-relaxed dark:prose-invert prose-headings:scroll-mt-24 prose-headings:break-words prose-p:my-5 prose-p:leading-[1.85] prose-li:my-2 prose-a:text-primary prose-img:rounded-xl prose-table:text-sm"
                 style={{
                   fontSize: `${fontSize}px`,
                   overflowWrap: "anywhere",
@@ -454,7 +463,7 @@ export default function BlogArticlePage({
                     },
                   }}
                 >
-                  {post.content_markdown}
+                  {formattedContent}
                 </ReactMarkdown>
               </div>
             </div>

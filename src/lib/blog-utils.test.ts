@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { estimateReadingTime, extractTableOfContents, slugifyHeading } from "./blog-utils";
+import { estimateReadingTime, extractTableOfContents, formatPlainTextArticleMarkdown, slugifyHeading } from "./blog-utils";
 
 describe("blog content utilities", () => {
   it("estimates a minimum one-minute reading time", () => {
@@ -25,5 +25,24 @@ describe("blog content utilities", () => {
 
   it("ignores h1, h4, and fenced code headings", () => {
     expect(extractTableOfContents("# Title\n#### Deep\n```md\n## Not a heading\n```")).toEqual([]);
+  });
+
+  it("formats pasted plain-text JAMB section headings and paragraph spacing", () => {
+    const source = [
+      "Quick facts: 2027 UTME dates and fees",
+      "ePIN sales: December 3, 2026 to January 15, 2027",
+      "Registration period: December 7, 2026 to January 17, 2027",
+      "Step 1: Create your JAMB profile code",
+      "Your profile code is the key to everything else.",
+    ].join("\n");
+
+    const formatted = formatPlainTextArticleMarkdown(source);
+    expect(formatted).toContain("## Quick facts: 2027 UTME dates and fees");
+    expect(formatted).toContain("## Step 1: Create your JAMB profile code");
+    expect(formatted).toContain("ePIN sales: December 3, 2026 to January 15, 2027\n\nRegistration period:");
+    expect(extractTableOfContents(formatted).map((item) => item.text)).toEqual([
+      "Quick facts: 2027 UTME dates and fees",
+      "Step 1: Create your JAMB profile code",
+    ]);
   });
 });
