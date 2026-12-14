@@ -40,7 +40,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import type { BlogCategory } from "@/lib/blog-types";
-import { estimateReadingTime, slugifyHeading } from "@/lib/blog-utils";
+import { estimateReadingTime, formatPlainTextArticleMarkdown, slugifyHeading } from "@/lib/blog-utils";
 
 export interface BlogEditorDraft {
   title: string;
@@ -142,6 +142,7 @@ export default function BlogArticleEditor({
   const [draft, setDraft] = useState<BlogEditorDraft>({
     ...emptyBlogEditorDraft,
     ...initialDraft,
+    content_markdown: formatPlainTextArticleMarkdown(initialDraft?.content_markdown ?? ""),
   });
   const [view, setView] = useState<EditorView>("write");
   const [imageAlt, setImageAlt] = useState("");
