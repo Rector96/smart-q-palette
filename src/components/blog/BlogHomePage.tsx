@@ -20,7 +20,8 @@ function copyShareLink(value: string): Promise<void> {
     field.select();
     const copied = document.execCommand("copy");
     field.remove();
-    copied ? resolve() : reject(new Error("Copy failed"));
+    if (copied) resolve();
+    else reject(new Error("Copy failed"));
   });
 }
 
