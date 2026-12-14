@@ -14,9 +14,27 @@ type InstallPromptEvent = Event & {
   userChoice: Promise<{ outcome: "accepted" | "dismissed"; platform: string }>;
 };
 
+const INSTALL_STATE_KEY = "rockcbt:pwa-installed:v1";
+
 const isStandalone = () =>
   (window.matchMedia?.("(display-mode: standalone)").matches ?? false) ||
   Boolean((navigator as Navigator & { standalone?: boolean }).standalone);
+
+const hasSavedInstallState = () => {
+  try {
+    return window.localStorage.getItem(INSTALL_STATE_KEY) === "true";
+  } catch {
+    return false;
+  }
+};
+
+const saveInstallState = () => {
+  try {
+    window.localStorage.setItem(INSTALL_STATE_KEY, "true");
+  } catch {
+    // The browser may block storage; standalone detection still works.
+  }
+};
 
 const isAppleMobile = () =>
   /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
@@ -24,28 +42,48 @@ const isAppleMobile = () =>
 
 const PWAInstallButton = () => {
   const [installPrompt, setInstallPrompt] = useState<InstallPromptEvent | null>(null);
-  const [installed, setInstalled] = useState(() => typeof window !== "undefined" && isStandalone());
+  const [installed, setInstalled] = useState(() =>
+    typeof window !== "undefined" && (isStandalone() || hasSavedInstallState()),
+  );
   const [showGuide, setShowGuide] = useState(false);
   const [isApple, setIsApple] = useState(false);
 
   useEffect(() => {
     setIsApple(isAppleMobile());
 
+    // Remember installations across page reloads and future visits.
+    if (isStandalone()) {
+      saveInstallState();
+      setInstalled(true);
+    } else if (hasSavedInstallState()) {
+      setInstalled(true);
+    }
+
     const handleBeforeInstall = (event: Event) => {
       event.preventDefault();
       setInstallPrompt(event as InstallPromptEvent);
     };
     const handleInstalled = () => {
+      saveInstallState();
       setInstalled(true);
       setInstallPrompt(null);
       setShowGuide(false);
     };
 
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key === INSTALL_STATE_KEY && event.newValue === "true") {
+        setInstalled(true);
+        setInstallPrompt(null);
+      }
+    };
+
     window.addEventListener("beforeinstallprompt", handleBeforeInstall);
     window.addEventListener("appinstalled", handleInstalled);
+    window.addEventListener("storage", handleStorage);
     return () => {
       window.removeEventListener("beforeinstallprompt", handleBeforeInstall);
       window.removeEventListener("appinstalled", handleInstalled);
+      window.removeEventListener("storage", handleStorage);
     };
   }, []);
 
@@ -56,7 +94,10 @@ const PWAInstallButton = () => {
       try {
         await installPrompt.prompt();
         const choice = await installPrompt.userChoice;
-        if (choice.outcome === "accepted") setInstalled(true);
+        if (choice.outcome === "accepted") {
+          saveInstallState();
+          setInstalled(true);
+        }
         setInstallPrompt(null);
         return;
       } catch {
@@ -71,6 +112,7 @@ const PWAInstallButton = () => {
 
   return (
     <>
+      <div className="inline-flex">
       <Button
         type="button"
         variant="default"
@@ -83,6 +125,7 @@ const PWAInstallButton = () => {
         </span>
         <span>Install App</span>
       </Button>
+      </div>
 
       <Dialog open={showGuide} onOpenChange={setShowGuide}>
         <DialogContent className="w-[calc(100%-2rem)] max-w-sm rounded-2xl">
