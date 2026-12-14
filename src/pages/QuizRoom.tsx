@@ -192,6 +192,7 @@ const QuizRoom = () => {
   const [answerSyncState, setAnswerSyncState] = useState<"synced" | "saving" | "pending">("synced");
   const pendingAnswerSyncRef = useRef(false);
   const answerSaveInFlightRef = useRef<Set<number>>(new Set());
+  const syncingPendingAnswersRef = useRef(false);
   const [copied, setCopied] = useState(false);
   const [isAdvancing, setIsAdvancing] = useState(false);
   const [advanceCommitted, setAdvanceCommitted] = useState(false);
@@ -611,7 +612,7 @@ const QuizRoom = () => {
   };
 
   const syncPendingQuizAnswers = useCallback(async () => {
-    if (!user || !room || !isParticipant || hasSubmitted || room.status !== "live" || !navigator.onLine) return;
+    if (!user || !room || !isParticipant || hasSubmitted || room.status !== "live" || !navigator.onLine || syncingPendingAnswersRef.current) return;
     const pending = readPendingQuizAnswers(room.id, user.id);
     const entries = Object.entries(pending).sort(([a], [b]) => Number(a) - Number(b));
     if (!entries.length) {
@@ -620,6 +621,8 @@ const QuizRoom = () => {
       return;
     }
     setAnswerSyncState("saving");
+    syncingPendingAnswersRef.current = true;
+    try {
     for (const [indexText, option] of entries) {
       const questionIndex = Number(indexText);
       if (answerSaveInFlightRef.current.has(questionIndex)) continue;
@@ -642,6 +645,9 @@ const QuizRoom = () => {
     pendingAnswerSyncRef.current = Object.keys(remaining).length > 0;
     setAnswerSyncState(pendingAnswerSyncRef.current ? "pending" : "synced");
     if (!pendingAnswerSyncRef.current) await refreshRoom();
+    } finally {
+      syncingPendingAnswersRef.current = false;
+    }
   }, [user, room, isParticipant, hasSubmitted, refreshRoom]);
 
   useEffect(() => {
