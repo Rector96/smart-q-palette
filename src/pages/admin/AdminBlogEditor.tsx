@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 import { toast } from "sonner";
@@ -8,24 +8,53 @@ import { useAuth } from "@/contexts/AuthContext";
 import { getBlogCoverImageUrl, loadAdminBlogData, loadBlogPostForAdmin, saveBlogDraft, uploadBlogCoverImage, uploadBlogInlineImage } from "@/lib/blog-admin";
 import type { BlogCategory } from "@/lib/blog-types";
 
+function draftStorageKey(userId: string, postId?: string) {
+  return `rockcbt:blog-editor-draft:v1:${userId}:${postId || "new"}`;
+}
+
 export default function AdminBlogEditorPage() {
   const { id } = useParams<{ id: string }>();
   const { user } = useAuth();
   const navigate = useNavigate();
   const [initialDraft, setInitialDraft] = useState<BlogEditorDraft>(emptyBlogEditorDraft);
-  const [loading, setLoading] = useState(Boolean(id));
+  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [categories, setCategories] = useState<BlogCategory[]>([]);
 
   useEffect(() => {
     let active = true;
+    if (!user?.id) return () => { active = false; };
+    const storageKey = draftStorageKey(user.id, id);
+
+    const restoreLocalDraft = (serverUpdatedAt?: string | null) => {
+      try {
+        const raw = localStorage.getItem(storageKey);
+        if (!raw) return false;
+        const saved = JSON.parse(raw) as { savedAt?: number; draft?: BlogEditorDraft };
+        if (!saved.draft || typeof saved.savedAt !== "number") return false;
+        const serverTime = serverUpdatedAt ? new Date(serverUpdatedAt).getTime() : 0;
+        if (serverTime && serverTime >= saved.savedAt) return false;
+        setInitialDraft({ ...emptyBlogEditorDraft, ...saved.draft });
+        toast.info("Your unfinished article has been restored.");
+        return true;
+      } catch {
+        return false;
+      }
+    };
+
     loadAdminBlogData().then((data) => { if (active) setCategories(data.categories); })
       .catch((error) => { if (active) toast.error(error instanceof Error ? error.message : "Could not load blog categories."); });
-    if (!id) return () => { active = false; };
+
+    if (!id) {
+      restoreLocalDraft();
+      setLoading(false);
+      return () => { active = false; };
+    }
+
     loadBlogPostForAdmin(id).then((post) => {
       if (!active) return;
-      setInitialDraft({
+      const serverDraft: BlogEditorDraft = {
         title: post.title, slug: post.slug, excerpt: post.excerpt,
         content_markdown: post.content_markdown, seo_title: post.seo_title ?? "",
         seo_description: post.seo_description ?? "", author_name: post.author_name,
@@ -33,11 +62,12 @@ export default function AdminBlogEditorPage() {
         reviewed_at: post.reviewed_at ? new Date(post.reviewed_at).toISOString().slice(0, 10) : "",
         category_id: post.category_id ?? "", cover_image_path: post.cover_image_path ?? "",
         cover_image_alt: post.cover_image_alt ?? "",
-      });
+      };
+      if (!restoreLocalDraft(post.updated_at)) setInitialDraft(serverDraft);
     }).catch((error) => toast.error(error instanceof Error ? error.message : "Could not load article."))
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [id]);
+  }, [id, user?.id]);
 
   const handleUploadCover = async (file: File): Promise<string> => {
     setUploading(true);
@@ -64,11 +94,21 @@ const handleUploadInlineImage = async (file: File): Promise<string> => {
   }
 };
 
+  const handleDraftChange = useCallback((draft: BlogEditorDraft) => {
+    if (!user?.id) return;
+    try {
+      localStorage.setItem(draftStorageKey(user.id, id), JSON.stringify({ savedAt: Date.now(), draft }));
+    } catch {
+      // Continue editing if browser storage is unavailable or full.
+    }
+  }, [id, user?.id]);
+
   const handleSave = async (draft: BlogEditorDraft) => {
     if (!user) { toast.error("Your session has expired. Please sign in again."); return; }
     setSaving(true);
     try {
       await saveBlogDraft(draft, user.id, id);
+      try { localStorage.removeItem(draftStorageKey(user.id, id)); } catch { /* Ignore unavailable browser storage. */ }
       toast.success("Draft saved.");
   navigate("/admin/blog", { replace: true });
     } catch (error) {
@@ -81,6 +121,6 @@ const handleUploadInlineImage = async (file: File): Promise<string> => {
       <Button asChild variant="ghost" size="sm"><Link to="/admin/blog"><ArrowLeft className="mr-2 h-4 w-4" /> Back to blog management</Link></Button>
     </div>
     {loading ? <div className="mx-auto max-w-7xl animate-pulse rounded-xl bg-muted h-48" /> :
-    <BlogArticleEditor key={id ?? "new"} initialDraft={initialDraft} categories={categories} onUploadCover={handleUploadCover} onUploadImage={handleUploadInlineImage} getCoverUrl={getBlogCoverImageUrl} uploading={uploading} onSave={handleSave} saving={saving} />}
+    <BlogArticleEditor key={id ?? "new"} initialDraft={initialDraft} categories={categories} onDraftChange={handleDraftChange} onUploadCover={handleUploadCover} onUploadImage={handleUploadInlineImage} getCoverUrl={getBlogCoverImageUrl} uploading={uploading} onSave={handleSave} saving={saving} />}
   </main>;
 }
