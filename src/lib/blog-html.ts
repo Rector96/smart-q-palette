@@ -1,5 +1,5 @@
 const ALLOWED_TAGS = new Set(["P","H1","H2","H3","H4","H5","H6","STRONG","B","EM","I","U","S","UL","OL","LI","BLOCKQUOTE","PRE","CODE","A","TABLE","THEAD","TBODY","TFOOT","TR","TH","TD","HR","BR","FIGURE","IMG","FIGCAPTION","SPAN","DIV"]);
-const ALLOWED_ATTRS = new Set(["href","target","rel","src","alt","title","width","height","colspan","rowspan","scope","style"]);
+const ALLOWED_ATTRS = new Set(["href","target","rel","src","alt","title","id","width","height","colspan","rowspan","scope","style"]);
 const SAFE_STYLE_PROPERTIES = new Set(["text-align","color","background-color","font-weight","font-style","text-decoration","vertical-align","width","max-width","height","border","border-collapse","padding"]);
 
 function safeUrl(value: string, image = false): string | null {
@@ -25,7 +25,7 @@ export function sanitizeBlogHtml(html: string): string {
   const parsed = new DOMParser().parseFromString(html, "text/html");
   const clean = (node: Node): void => {
     for (const child of Array.from(node.childNodes)) {
-      if (child.nodeType !== Node.ELEMENT_NODE) continue;
+      if (child.nodeType !== 1) continue;
       const element = child as HTMLElement;
       if (!ALLOWED_TAGS.has(element.tagName)) {
         clean(element);
@@ -48,6 +48,10 @@ export function sanitizeBlogHtml(html: string): string {
           if (style) element.setAttribute("style", style);
           else element.removeAttribute("style");
         }
+      }
+      if (element.tagName === "H2" || element.tagName === "H3") {
+        const base = element.textContent?.toLowerCase().normalize("NFKD").replace(/[\\u0300-\\u036f]/g, "").replace(/[^a-z0-9\\s-]/g, "").trim().replace(/\\s+/g, "-").replace(/-+/g, "-") || "section";
+        element.setAttribute("id", base);
       }
       if (element.tagName === "A") {
         element.setAttribute("rel", "noopener noreferrer");
