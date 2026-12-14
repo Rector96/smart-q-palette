@@ -78,22 +78,10 @@ export default function BlogShell({
 
       <div className="min-w-0 overflow-x-clip">
         {!readerMode && (
-          <header className="safe-area-top sticky top-0 z-40 flex items-center justify-between gap-2 border-b border-border bg-background/95 px-3 py-2.5 backdrop-blur sm:px-4 lg:hidden">
+          <header className="safe-area-top sticky top-0 z-40 flex items-center gap-2 border-b border-border bg-background/95 px-3 py-2.5 backdrop-blur sm:px-4 lg:hidden">
             <Link to="/" className="min-w-0 shrink" aria-label="ROCKCBT homepage">
               <Logo size="sm" showText />
             </Link>
-
-            <div className="flex shrink-0 items-center gap-2">
-              <Link to="/" className="rounded-lg px-2.5 py-2 text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground" aria-label="Back to ROCKCBT home">
-                Back to ROCKCBT
-              </Link>
-              <Link
-                to="/select-subjects?mode=practice"
-                className="rounded-xl bg-primary px-3 py-2.5 text-xs font-semibold text-primary-foreground shadow-sm transition-opacity hover:opacity-90"
-              >
-                Free practice
-              </Link>
-            </div>
           </header>
         )}
 
