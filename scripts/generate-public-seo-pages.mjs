@@ -54,6 +54,12 @@ function buildHtml({ route, title, description, markup, schema, canonicalOverrid
     }
   }
   html = html.replace(/<meta\s+property="og:type"\s+content="[^"]*"\s*\/?\s*>/i, '<meta property="og:type" content="' + ogType + '" />');
+  if (/<meta\s+property="og:site_name"/i.test(html)) html = html.replace(/(<meta\s+property="og:site_name"\s+content=")[^"]*(")/i, "$1ROCKCBT$2");
+  else html = html.replace("</head>", '<meta property="og:site_name" content="ROCKCBT" />\n</head>');
+  if (/<meta\s+property="og:locale"/i.test(html)) html = html.replace(/(<meta\s+property="og:locale"\s+content=")[^"]*(")/i, "$1en_NG$2");
+  else html = html.replace("</head>", '<meta property="og:locale" content="en_NG" />\n</head>');
+  if (/<meta\s+name="twitter:card"/i.test(html)) html = html.replace(/(<meta\s+name="twitter:card"\s+content=")[^"]*(")/i, "$1summary_large_image$2");
+  else html = html.replace("</head>", '<meta name="twitter:card" content="summary_large_image" />\n</head>');
   html = html.replace(/<meta\s+name="twitter:title"\s+content="[^"]*"\s*\/?\s*>/i, '<meta name="twitter:title" content="' + safeTitle + '" />');
   html = html.replace(/<meta\s+name="twitter:description"\s+content="[^"]*"\s*\/?\s*>/i, '<meta name="twitter:description" content="' + safeDescription + '" />');
   if (/<meta\s+name="robots"\s+content="[^"]*"/i.test(html)) {
@@ -203,7 +209,7 @@ if (!categories || !posts) {
       const canonical = post.canonical_url || "https://rockcbt.com" + route + "/";
       const title = post.seo_title || post.title + " | ROCKCBT Learning Hub";
       const description = post.seo_description || post.excerpt;
-      const coverImageUrl = post.cover_image_path ? supabaseUrl.replace(/\/$/, "") + "/storage/v1/object/public/blog-images/" + post.cover_image_path.split("/").map(encodeURIComponent).join("/") : undefined;
+      const coverImageUrl = post.cover_image_path ? supabaseUrl.replace(/\/$/, "") + "/storage/v1/object/public/blog-images/" + post.cover_image_path.split("/").map(encodeURIComponent).join("/") : "https://rockcbt.com/rockcbt-share-card.png";
       const schema = {
         "@context": "https://schema.org",
         "@type": "Article",
