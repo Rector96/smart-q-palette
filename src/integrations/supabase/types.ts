@@ -991,6 +991,69 @@ export type Database = {
           },
         ]
       }
+      blog_categories: {
+        Row: {
+          id: string; name: string; slug: string; description: string | null;
+          display_order: number; is_active: boolean; created_at: string; updated_at: string;
+        };
+        Insert: {
+          id?: string; name: string; slug: string; description?: string | null;
+          display_order?: number; is_active?: boolean; created_at?: string; updated_at?: string;
+        };
+        Update: {
+          id?: string; name?: string; slug?: string; description?: string | null;
+          display_order?: number; is_active?: boolean; created_at?: string; updated_at?: string;
+        };
+        Relationships: [];
+      };
+      blog_posts: {
+        Row: {
+          id: string; category_id: string | null; title: string; slug: string; excerpt: string;
+          content_markdown: string; status: string; featured: boolean; author_name: string;
+          reviewer_name: string | null; reviewed_at: string | null; cover_image_path: string | null;
+          cover_image_alt: string | null; seo_title: string | null; seo_description: string | null;
+          canonical_url: string | null; tags: string[]; reading_time_minutes: number;
+          interactive_quiz: Json | null; resources: Json; published_at: string | null;
+          created_by: string | null; updated_by: string | null; created_at: string; updated_at: string;
+        };
+        Insert: {
+          id?: string; category_id?: string | null; title: string; slug: string; excerpt?: string;
+          content_markdown?: string; status?: string; featured?: boolean; author_name?: string;
+          reviewer_name?: string | null; reviewed_at?: string | null; cover_image_path?: string | null;
+          cover_image_alt?: string | null; seo_title?: string | null; seo_description?: string | null;
+          canonical_url?: string | null; tags?: string[]; reading_time_minutes?: number;
+          interactive_quiz?: Json | null; resources?: Json; published_at?: string | null;
+          created_by?: string | null; updated_by?: string | null; created_at?: string; updated_at?: string;
+        };
+        Update: {
+          id?: string; category_id?: string | null; title?: string; slug?: string; excerpt?: string;
+          content_markdown?: string; status?: string; featured?: boolean; author_name?: string;
+          reviewer_name?: string | null; reviewed_at?: string | null; cover_image_path?: string | null;
+          cover_image_alt?: string | null; seo_title?: string | null; seo_description?: string | null;
+          canonical_url?: string | null; tags?: string[]; reading_time_minutes?: number;
+          interactive_quiz?: Json | null; resources?: Json; published_at?: string | null;
+          created_by?: string | null; updated_by?: string | null; created_at?: string; updated_at?: string;
+        };
+        Relationships: [
+          { foreignKeyName: "blog_posts_category_id_fkey"; columns: ["category_id"]; isOneToOne: false; referencedRelation: "blog_categories"; referencedColumns: ["id"]; }
+        ];
+      };
+      blog_post_views: {
+        Row: { id: number; post_id: string; session_id: string; viewed_on: string; created_at: string };
+        Insert: { id?: never; post_id: string; session_id: string; viewed_on?: string; created_at?: string };
+        Update: { id?: never; post_id?: string; session_id?: string; viewed_on?: string; created_at?: string };
+        Relationships: [
+          { foreignKeyName: "blog_post_views_post_id_fkey"; columns: ["post_id"]; isOneToOne: false; referencedRelation: "blog_posts"; referencedColumns: ["id"]; }
+        ];
+      };
+      blog_bookmarks: {
+        Row: { user_id: string; post_id: string; created_at: string };
+        Insert: { user_id: string; post_id: string; created_at?: string };
+        Update: { user_id?: string; post_id?: string; created_at?: string };
+        Relationships: [
+          { foreignKeyName: "blog_bookmarks_post_id_fkey"; columns: ["post_id"]; isOneToOne: false; referencedRelation: "blog_posts"; referencedColumns: ["id"]; }
+        ];
+      };
     }
     Views: {
       [_ in never]: never
@@ -1086,6 +1149,14 @@ export type Database = {
           _user_id: string
         }
         Returns: boolean
+      }
+      record_blog_post_view: {
+        Args: { p_post_id: string; p_session_id: string };
+        Returns: boolean;
+      }
+      get_blog_post_view_counts: {
+        Args: Record<PropertyKey, never>;
+        Returns: { post_id: string; views_total: number; views_7d: number; views_30d: number; last_viewed_at: string | null }[];
       }
       is_current_user_admin: {
         Args: Record<PropertyKey, never>

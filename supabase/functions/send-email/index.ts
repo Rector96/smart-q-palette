@@ -242,6 +242,95 @@ serve(async (req) => {
       }
     }
 
+    if (type === "test") {
+      const authorization = req.headers.get("Authorization") ?? "";
+      const token = authorization.replace(/^Bearer\s+/i, "");
+
+      if (!token || token === authorization) {
+        return new Response(JSON.stringify({ error: "Authentication required" }), {
+          status: 401,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
+      const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
+      const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+      const admin = createClient(supabaseUrl, serviceKey, {
+        auth: { autoRefreshToken: false, persistSession: false },
+      });
+
+      const { data: authData, error: authError } = await admin.auth.getUser(token);
+      const user = authData.user;
+
+      if (authError || !user?.email || !user.email_confirmed_at) {
+        return new Response(JSON.stringify({ error: "A verified signed-in account is required" }), {
+          status: 403,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
+      const { data: adminRole, error: roleError } = await admin
+        .from("user_roles")
+        .select("role")
+        .eq("user_id", user.id)
+        .eq("role", "admin")
+        .maybeSingle();
+
+      if (roleError || !adminRole) {
+        return new Response(JSON.stringify({ error: "Administrator access required" }), {
+          status: 403,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+
+      const { subject, body: messageBody } = payload;
+      if (
+        typeof subject !== "string" || !subject.trim() ||
+        typeof messageBody !== "string" || !messageBody.trim()
+      ) {
+        throw new Error("Missing subject or body");
+      }
+
+      const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (character) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+      })[character] || character);
+
+      const safeSubject = escapeHtml(subject.trim().slice(0, 155));
+      const htmlBody = messageBody.slice(0, 20000).split("\n").map((line: string) =>
+        line.trim()
+          ? `<p style="color:#555;font-size:14px;line-height:1.7;margin:0 0 8px;">${escapeHtml(line)}</p>`
+          : "<br/>"
+      ).join("");
+
+      const response = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${RESEND_API_KEY}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          from: "ROCKCBT <noreply@rockcbt.com>",
+          to: [user.email],
+          subject: `[TEST] ${safeSubject}`,
+          html: emailTemplate(safeSubject, htmlBody, "Visit ROCKCBT", BRAND.url),
+        }),
+      });
+
+      const resendResult = await response.json();
+      if (!response.ok) {
+        console.error("Test email rejected by Resend:", response.status, resendResult);
+        throw new Error("Resend could not accept the test email");
+      }
+
+      return new Response(JSON.stringify({
+        success: true,
+        accepted: true,
+        recipient: user.email,
+        resend_message_id: resendResult.id || null,
+      }), {
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
     if (type === "broadcast") {
       const authorization = req.headers.get("Authorization") ?? "";
       const token = authorization.replace(/^Bearer\s+/i, "");
@@ -346,6 +435,8 @@ serve(async (req) => {
 
       return new Response(JSON.stringify({
         success: true,
+        completed: true,
+        allAccepted: failedCount === 0,
         sent: sentCount,
         failed: failedCount,
         total: validEmails.length,

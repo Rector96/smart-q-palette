@@ -15,6 +15,7 @@ interface DeliveryResult {
   failed: number;
   total: number;
   failedEmails?: string[];
+  allAccepted: boolean;
 }
 
 const AdminEmail = () => {
@@ -24,6 +25,36 @@ const AdminEmail = () => {
   const [sending, setSending] = useState(false);
   const [result, setResult] = useState<DeliveryResult | null>(null);
 
+  const handleSendTest = async () => {
+    if (!subject.trim() || !body.trim()) {
+      toast({ title: "Fill in subject and message", variant: "destructive" });
+      return;
+    }
+    if (!confirm("Send a test email to your verified administrator email only?")) return;
+
+    setSending(true);
+    try {
+      const res = await supabase.functions.invoke("send-email", {
+        body: { type: "test", subject: subject.trim(), body: body.trim() },
+      });
+
+      if (res.error) throw new Error(res.error.message);
+      if (!res.data?.success) throw new Error(res.data?.error || "Test email was not accepted.");
+
+      toast({
+        title: "Test email accepted by Resend",
+        description: `Recipient: ${res.data.recipient}`,
+      });
+    } catch (e: unknown) {
+      toast({
+        title: "Test email failed",
+        description: e instanceof Error ? e.message : "Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setSending(false);
+    }
+  };
   const handleSend = async () => {
     if (!subject.trim() || !body.trim()) {
       toast({ title: "Fill in subject and message", variant: "destructive" });
@@ -39,13 +70,35 @@ const AdminEmail = () => {
 
       if (res.error) throw new Error(res.error.message);
       const data = res.data;
+      if (!data || data.success !== true || data.completed !== true) {
+        throw new Error(data?.error || "The server did not confirm broadcast completion.");
+      }
+      if (
+        typeof data.sent !== "number" ||
+        typeof data.failed !== "number" ||
+        typeof data.total !== "number" ||
+        data.sent < 0 ||
+        data.failed < 0 ||
+        data.total < 0 ||
+        data.sent + data.failed !== data.total ||
+        typeof data.allAccepted !== "boolean" ||
+        data.allAccepted !== (data.failed === 0)
+      ) {
+        throw new Error("The server returned an incomplete or inconsistent report. Check function logs before retrying.");
+      }
+
       setResult({
-        sent: data?.sent || 0,
-        failed: data?.failed || 0,
-        total: data?.total || 0,
-        failedEmails: data?.failedEmails,
+        sent: data.sent,
+        failed: data.failed,
+        total: data.total,
+        failedEmails: data.failedEmails,
+        allAccepted: data.allAccepted,
       });
-      toast({ title: `Emails sent to ${data?.sent || 0} of ${data?.total || 0} users!` });
+      toast({
+        title: data.allAccepted
+          ? "All submissions accepted by Resend"
+          : "Broadcast completed with failed submissions",
+      });
     } catch (e: unknown) {
       toast({
         title: "Error sending",
@@ -64,7 +117,8 @@ const AdminEmail = () => {
           <div className="h-16 w-16 bg-[hsl(var(--success))]/10 rounded-full flex items-center justify-center mx-auto">
             <CheckCircle2 className="h-8 w-8 text-[hsl(var(--success))]" />
           </div>
-          <h2 className="text-lg font-bold">Broadcast Complete!</h2>
+          <h2 className="text-lg font-bold">{result.allAccepted ? "All Submissions Accepted" : "Broadcast Completed with Failures"}</h2>
+          <p className="text-xs text-muted-foreground">Counts show Resend submission acceptance, not confirmed inbox delivery.</p>
           
           <Card className="border-border/50 text-left">
             <CardContent className="p-4 space-y-2">
@@ -73,7 +127,7 @@ const AdminEmail = () => {
                 <span className="font-bold">{result.total}</span>
               </div>
               <div className="flex justify-between text-sm">
-                <span className="text-muted-foreground">✅ Sent Successfully</span>
+                <span className="text-muted-foreground">✅ Accepted by Resend</span>
                 <span className="font-bold text-[hsl(var(--success))]">{result.sent}</span>
               </div>
               <div className="flex justify-between text-sm">
@@ -147,6 +201,9 @@ const AdminEmail = () => {
               <p className="text-xs text-muted-foreground">Formatted into a branded ROCKCBT email template. Sent from noreply@rockcbt.com</p>
             </div>
 
+            <Button variant="outline" className="w-full h-10 gap-2" onClick={handleSendTest} disabled={sending || !subject.trim() || !body.trim()}>
+              {sending ? <><Loader2 className="h-4 w-4 animate-spin" /> Sending test...</> : <><Mail className="h-4 w-4" /> Send Test to My Email</>}
+            </Button>
             <Button className="w-full h-11 gap-2" onClick={handleSend} disabled={sending || !subject.trim() || !body.trim()}>
               {sending ? <><Loader2 className="h-4 w-4 animate-spin" /> Sending to all users...</> : <><Send className="h-4 w-4" /> Send to All Users</>}
             </Button>

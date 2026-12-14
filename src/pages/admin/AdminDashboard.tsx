@@ -92,6 +92,7 @@ const AdminDashboard = () => {
     { icon: Banknote, title: "Referral payouts", description: "Approve Paystack transfer codes and track referral withdrawals.", to: "/admin/referrals", action: "Manage referral payouts" },
     { icon: ClipboardList, title: "Admin audit history", description: "Review account, access and payment actions performed by administrators.", to: "/admin/audit", action: "Review audit history" },
     { icon: BookOpen, title: "Question bank", description: "Manage subjects, questions and learning content.", to: "/admin/content", action: "Manage content" },
+    { icon: BookOpen, title: "Learning Hub", description: "Write, review and publish student guides, exam tips and learning resources.", to: "/admin/blog", action: "Manage Learning Hub" },
     { icon: Library, title: "Digital library", description: "Manage books and learning resources.", to: "/admin/library", action: "Open library" },
     { icon: Mail, title: "Communication", description: "Send important updates to your users.", to: "/admin/email", action: "Send message" },
     { icon: Settings, title: "Platform settings", description: "Review administrator and platform settings.", to: "/admin/settings", action: "Open settings" },

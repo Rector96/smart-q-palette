@@ -29,6 +29,8 @@ const Privacy = lazy(() => import("./pages/Privacy"));
 const Terms = lazy(() => import("./pages/Terms"));
 const About = lazy(() => import("./pages/About"));
 const Contact = lazy(() => import("./pages/Contact"));
+const Blog = lazy(() => import("./pages/Blog"));
+const BlogArticle = lazy(() => import("./pages/BlogArticle"));
 const SharedExamRedirect = lazy(() => import("./pages/SharedExamRedirect"));
 const ReferralRedirect = lazy(() => import("./pages/ReferralRedirect"));
 const NotFound = lazy(() => import("./pages/NotFound"));
@@ -49,6 +51,8 @@ const AdminLibrary = lazy(() => import("./pages/admin/AdminLibrary"));
 const AdminEmail = lazy(() => import("./pages/admin/AdminEmail"));
 const AdminReferrals = lazy(() => import("./pages/admin/AdminReferrals"));
 const AdminAuditLog = lazy(() => import("./pages/admin/AdminAuditLog"));
+const AdminBlog = lazy(() => import("./pages/admin/AdminBlog"));
+const AdminBlogEditor = lazy(() => import("./pages/admin/AdminBlogEditor"));
 
 const RouteTransition = ({ children }: { children: ReactNode }) => {
   const location = useLocation();
@@ -80,9 +84,11 @@ const RouteIndexing = () => {
       "/contact",
       "/privacy",
       "/terms",
+      "/blog",
     ]);
 
-    const isIndexable = indexablePaths.has(location.pathname);
+    const isBlogPage = /^\/blog\/[^/]+$/.test(location.pathname);
+    const isIndexable = indexablePaths.has(location.pathname) || isBlogPage;
 
     let robots = document.querySelector(
       'meta[name="robots"]'
@@ -121,6 +127,8 @@ const App = () => (
               <Route path="/terms" element={<Terms />} />
               <Route path="/about" element={<About />} />
               <Route path="/contact" element={<Contact />} />
+              <Route path="/blog" element={<Blog />} />
+              <Route path="/blog/:slug" element={<BlogArticle />} />
               <Route path="/s/:code" element={<SharedExamRedirect />} />
               <Route path="/r/:code" element={<ReferralRedirect />} />
               <Route path="/exam/:code" element={<TakeExam />} />
@@ -158,6 +166,9 @@ const App = () => (
               <Route path="/admin/email" element={<AdminRoute><AdminEmail /></AdminRoute>} />
               <Route path="/admin/referrals" element={<AdminRoute><AdminReferrals /></AdminRoute>} />
               <Route path="/admin/audit" element={<AdminRoute><AdminAuditLog /></AdminRoute>} />
+              <Route path="/admin/blog" element={<AdminRoute><AdminBlog /></AdminRoute>} />
+              <Route path="/admin/blog/new" element={<AdminRoute><AdminBlogEditor /></AdminRoute>} />
+              <Route path="/admin/blog/:id/edit" element={<AdminRoute><AdminBlogEditor /></AdminRoute>} />
               <Route path="*" element={<NotFound />} />
               </Routes>
             </RouteTransition>
