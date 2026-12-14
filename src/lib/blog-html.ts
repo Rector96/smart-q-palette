@@ -1,6 +1,7 @@
 import { slugifyHeading } from "@/lib/blog-utils";
 
 const ALLOWED_TAGS = new Set(["P","H1","H2","H3","H4","H5","H6","STRONG","B","EM","I","U","S","UL","OL","LI","BLOCKQUOTE","PRE","CODE","A","TABLE","COLGROUP","COL","THEAD","TBODY","TFOOT","TR","TH","TD","HR","BR","FIGURE","IMG","FIGCAPTION","SPAN","DIV"]);
+const DROP_CONTENT_TAGS = new Set(["SCRIPT","STYLE","IFRAME","OBJECT","EMBED","SVG","MATH"]);
 const ALLOWED_ATTRS = new Set(["href","target","rel","src","alt","title","id","width","height","colspan","rowspan","colwidth","scope","style"]);
 const SAFE_STYLE_PROPERTIES = new Set(["text-align","color","background-color","font-weight","font-style","text-decoration","vertical-align","width","max-width","height","border","border-collapse","padding","margin-left","margin-right","margin-top","margin-bottom","display","border-radius","font-size"]);
 
@@ -30,6 +31,10 @@ export function sanitizeBlogHtml(html: string): string {
     for (const child of Array.from(node.childNodes)) {
       if (child.nodeType !== 1) continue;
       const element = child as HTMLElement;
+      if (DROP_CONTENT_TAGS.has(element.tagName)) {
+        element.remove();
+        continue;
+      }
       if (!ALLOWED_TAGS.has(element.tagName)) {
         clean(element);
         element.replaceWith(...Array.from(element.childNodes));
