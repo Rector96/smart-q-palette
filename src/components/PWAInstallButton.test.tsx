@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import PWAInstallButton from "./PWAInstallButton";
+import { MemoryRouter } from "react-router-dom";
 
 describe("PWAInstallButton", () => {
   afterEach(() => {
@@ -12,7 +13,7 @@ describe("PWAInstallButton", () => {
   it("does not render when launched in standalone mode", () => {
     vi.stubGlobal("matchMedia", vi.fn().mockReturnValue({ matches: true }));
 
-    render(<PWAInstallButton />);
+    render(<MemoryRouter><PWAInstallButton /></MemoryRouter>);
 
     expect(screen.queryByRole("button", { name: "Install ROCKCBT app" })).toBeNull();
   });
