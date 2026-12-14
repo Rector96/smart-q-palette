@@ -153,7 +153,7 @@ const readPendingQuizAnswers = (roomId: string, userId: string): PendingQuizAnsw
     const parsed: unknown = JSON.parse(raw);
     if (!isRecord(parsed)) return {};
     return Object.fromEntries(Object.entries(parsed).filter(([index, value]) =>
-      /^\\d+$/.test(index) && (value === null || (typeof value === "string" && /^[A-E]$/.test(value))),
+      /^\d+$/.test(index) && (value === null || (typeof value === "string" && /^[A-E]$/.test(value))),
     ).map(([index, value]) => [Number(index), value as string | null]));
   } catch {
     return {};
