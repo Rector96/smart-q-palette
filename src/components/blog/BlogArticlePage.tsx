@@ -19,7 +19,17 @@ import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import type { BlogPostWithCategory } from "@/lib/blog-types";
-import { extractTableOfContents, formatPlainTextArticleMarkdown, slugifyHeading } from "@/lib/blog-utils";
+import {
+  extractTableOfContents,
+  formatPlainTextArticleMarkdown,
+  slugifyHeading,
+} from "@/lib/blog-utils";
+import {
+  addBlogHeadingIds,
+  extractBlogArticleTableOfContents,
+  hasBlogPostContent,
+  sanitizeBlogRichContent,
+} from "@/lib/blog-rich-content";
 import { getBlogCoverImageUrl } from "@/lib/blog-public";
 import {
   getBlogImageLayoutStyle,
@@ -62,13 +72,23 @@ export default function BlogArticlePage({
   bookmarked = false,
   onBookmark,
 }: BlogArticlePageProps) {
+  const sanitizedHtml = useMemo(
+    () => post.content_html ? sanitizeBlogRichContent(post.content_html) : "",
+    [post.content_html],
+  );
+  const hasSanitizedHtmlContent = useMemo(
+    () => Boolean(sanitizedHtml && hasBlogPostContent("", sanitizedHtml)),
+    [sanitizedHtml],
+  );
   const formattedContent = useMemo(
     () => formatPlainTextArticleMarkdown(post.content_markdown),
     [post.content_markdown],
   );
   const toc = useMemo(
-    () => extractTableOfContents(formattedContent),
-    [formattedContent],
+    () => hasSanitizedHtmlContent
+      ? extractBlogArticleTableOfContents(post.content_markdown, sanitizedHtml)
+      : extractTableOfContents(formattedContent),
+    [formattedContent, hasSanitizedHtmlContent, post.content_markdown, sanitizedHtml],
   );
   const [fontSize, setFontSize] = useState(18);
   const [readerDark, setReaderDark] = useState(false);
@@ -395,13 +415,19 @@ export default function BlogArticlePage({
                 </div>
               )}
               <div
-                className="prose prose-slate max-w-none break-words whitespace-pre-line leading-relaxed dark:prose-invert prose-headings:scroll-mt-24 prose-headings:break-words prose-p:my-5 prose-p:leading-[1.85] prose-li:my-2 prose-a:text-primary prose-img:rounded-xl prose-table:text-sm"
+                className="prose prose-slate max-w-none break-words whitespace-pre-line leading-relaxed dark:prose-invert prose-headings:scroll-mt-24 prose-headings:break-words prose-p:my-5 prose-p:leading-[1.85] prose-li:my-2 prose-a:text-primary prose-img:rounded-xl prose-table:text-sm [&_table]:block [&_table]:w-full [&_table]:overflow-x-auto"
                 style={{
                   fontSize: `${fontSize}px`,
                   overflowWrap: "anywhere",
                 }}
               >
-                <ReactMarkdown
+                {hasSanitizedHtmlContent ? (
+                  <div
+                    dangerouslySetInnerHTML={{
+                      __html: addBlogHeadingIds(sanitizedHtml, toc),
+                    }}
+                  />
+                ) : <ReactMarkdown
                   components={{
                     table: ({ children, ...props }) => (
                       <div className="my-6 w-full max-w-full overflow-x-auto rounded-lg border">
@@ -464,9 +490,9 @@ export default function BlogArticlePage({
                   }}
                 >
                   {formattedContent}
-                </ReactMarkdown>
+                </ReactMarkdown>}
               </div>
-            </div>
+              </div>
 
             <section className="mt-8 rounded-2xl border border-primary/10 bg-gradient-to-br from-primary/[0.07] via-card to-indigo-500/[0.06] p-5 sm:p-7">
               <div className="flex items-start gap-4">

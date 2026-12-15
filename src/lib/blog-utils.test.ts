@@ -11,6 +11,21 @@ describe("blog content utilities", () => {
     expect(estimateReadingTime(`# Heading\n\n${content}`)).toBe(2);
   });
 
+  it("estimates reading time from visible HTML-only article text", () => {
+    const content = Array.from({ length: 440 }, () => "student").join(" ");
+    expect(estimateReadingTime(`<article><p>${content}</p></article>`)).toBe(2);
+  });
+
+  it("does not count HTML attributes, including quoted greater-than signs", () => {
+    const hiddenAttributeWords = Array.from({ length: 220 }, () => "hidden").join(" ");
+    const html =
+      `<p title="not visible > ${hiddenAttributeWords}">` +
+      `<strong data-label="also hidden > ${hiddenAttributeWords}">Visible text</strong> ` +
+      "<em>with formatting</em></p>";
+
+    expect(estimateReadingTime(html)).toBe(1);
+  });
+
   it("creates stable, URL-friendly heading identifiers", () => {
     expect(slugifyHeading("  JAMB: English & Comprehension! ")).toBe("jamb-english-comprehension");
   });
@@ -25,6 +40,19 @@ describe("blog content utilities", () => {
 
   it("ignores h1, h4, and fenced code headings", () => {
     expect(extractTableOfContents("# Title\n#### Deep\n```md\n## Not a heading\n```")).toEqual([]);
+  });
+
+  it("extracts rendered setext and nested Markdown headings with unique IDs", () => {
+    expect(
+      extractTableOfContents(
+        "Repeated\n--------\n\n> ### **Repeated**\n\n## Repeated\n\nRepeated\n--------",
+      ),
+    ).toEqual([
+      { id: "repeated", text: "Repeated", level: 2 },
+      { id: "repeated-2", text: "Repeated", level: 3 },
+      { id: "repeated-3", text: "Repeated", level: 2 },
+      { id: "repeated-4", text: "Repeated", level: 2 },
+    ]);
   });
 
   it("formats pasted plain-text JAMB section headings and paragraph spacing", () => {

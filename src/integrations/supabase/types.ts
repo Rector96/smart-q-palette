@@ -1009,7 +1009,7 @@ export type Database = {
       blog_posts: {
         Row: {
           id: string; category_id: string | null; title: string; slug: string; excerpt: string;
-          content_markdown: string; status: string; featured: boolean; author_name: string;
+          content_markdown: string; content_html: string | null; status: string; featured: boolean; author_name: string;
           reviewer_name: string | null; reviewed_at: string | null; cover_image_path: string | null;
           cover_image_alt: string | null; cover_image_width: number; cover_image_alignment: "left" | "center" | "right";
           cover_image_caption: string | null; seo_title: string | null; seo_description: string | null;
@@ -1019,7 +1019,7 @@ export type Database = {
         };
         Insert: {
           id?: string; category_id?: string | null; title: string; slug: string; excerpt?: string;
-          content_markdown?: string; status?: string; featured?: boolean; author_name?: string;
+          content_markdown?: string; content_html?: string | null; status?: string; featured?: boolean; author_name?: string;
           reviewer_name?: string | null; reviewed_at?: string | null; cover_image_path?: string | null;
           cover_image_alt?: string | null; cover_image_width?: number; cover_image_alignment?: "left" | "center" | "right";
           cover_image_caption?: string | null; seo_title?: string | null; seo_description?: string | null;
@@ -1029,7 +1029,7 @@ export type Database = {
         };
         Update: {
           id?: string; category_id?: string | null; title?: string; slug?: string; excerpt?: string;
-          content_markdown?: string; status?: string; featured?: boolean; author_name?: string;
+          content_markdown?: string; content_html?: string | null; status?: string; featured?: boolean; author_name?: string;
           reviewer_name?: string | null; reviewed_at?: string | null; cover_image_path?: string | null;
           cover_image_alt?: string | null; cover_image_width?: number; cover_image_alignment?: "left" | "center" | "right";
           cover_image_caption?: string | null; seo_title?: string | null; seo_description?: string | null;
