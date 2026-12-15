@@ -94,6 +94,7 @@ const Exam = () => {
   const practiceFeedbackPendingRef = useRef<Set<string>>(new Set());
   const submitRef = useRef<() => Promise<void>>(async () => {});
   const submittingRef = useRef(false);
+  const pendingSubmitRef = useRef(false);
   const startRequestPendingRef = useRef(false);
   const startRequestStorageKeyRef = useRef<string | null>(null);
   const draftStorageKeyRef = useRef<string | null>(null);
@@ -225,7 +226,7 @@ const Exam = () => {
             exam_hint: null,
           }))
         : responseData.questions as QuestionWithShuffledOptions[];
-      let restoredDraft: { sessionId?: string; answers?: Record<string, string>; flagged?: string[]; currentIndex?: number; activeSubject?: string; subjectQuestionIndexes?: Record<string, number>; questionTimeSpent?: Record<string, number>; deadline?: number } | null = null;
+      let restoredDraft: { sessionId?: string; answers?: Record<string, string>; flagged?: string[]; currentIndex?: number; activeSubject?: string; subjectQuestionIndexes?: Record<string, number>; questionTimeSpent?: Record<string, number>; deadline?: number; submitRequested?: boolean } | null = null;
       try {
         const rawDraft = localStorage.getItem(draftStorageKey);
         const parsed = rawDraft ? JSON.parse(rawDraft) : null;
@@ -233,6 +234,7 @@ const Exam = () => {
       } catch {
         localStorage.removeItem(draftStorageKey);
       }
+      pendingSubmitRef.current = restoredDraft?.submitRequested === true;
       questionTimeSpentRef.current = restoredDraft?.questionTimeSpent && typeof restoredDraft.questionTimeSpent === "object"
         ? Object.fromEntries(Object.entries(restoredDraft.questionTimeSpent).filter(([, value]) => Number.isFinite(value) && Number(value) >= 0).map(([key, value]) => [key, Number(value)]))
         : {};
@@ -433,6 +435,7 @@ const Exam = () => {
       questionTimeSpent: savedQuestionTimes,
       deadline: deadlineRef.current,
       savedAt: now,
+      submitRequested: pendingSubmitRef.current,
     };
     try {
       localStorage.setItem(draftStorageKeyRef.current, JSON.stringify(draft));
@@ -654,6 +657,16 @@ const Exam = () => {
 
   const handleSubmit = async () => {
     if (!user || !sessionId || submittingRef.current) return;
+    pendingSubmitRef.current = true;
+    if (draftStorageKeyRef.current) {
+      try {
+        const rawDraft = localStorage.getItem(draftStorageKeyRef.current);
+        const draft = rawDraft ? JSON.parse(rawDraft) : {};
+        localStorage.setItem(draftStorageKeyRef.current, JSON.stringify({ ...draft, sessionId, answers: answersRef.current, submitRequested: true, savedAt: Date.now() }));
+      } catch (error) {
+        console.warn("Could not persist pending exam submission:", error);
+      }
+    }
     submittingRef.current = true;
     setShowConfirmSubmit(false);
     setSubmissionComplete(false);
@@ -702,6 +715,7 @@ const Exam = () => {
       // lost its response. If the retry reports an already-submitted session,
       // take the student to the saved result instead of trapping them here.
       if (/already been submitted/i.test(submissionMessage)) {
+        pendingSubmitRef.current = false;
         setSubmissionComplete(true);
         if (startRequestStorageKeyRef.current) localStorage.removeItem(startRequestStorageKeyRef.current);
         if (draftStorageKeyRef.current) localStorage.removeItem(draftStorageKeyRef.current);
@@ -718,6 +732,7 @@ const Exam = () => {
       });
       return;
     }
+    pendingSubmitRef.current = false;
     setSubmissionComplete(true);
     if (startRequestStorageKeyRef.current) localStorage.removeItem(startRequestStorageKeyRef.current);
         if (draftStorageKeyRef.current) localStorage.removeItem(draftStorageKeyRef.current);
@@ -728,6 +743,19 @@ const Exam = () => {
     navigate(`/results/${sessionId}`, { state: { showSubmissionOverlay: true } });
   };
   submitRef.current = handleSubmit;
+
+  // A timed exam submission survives refresh and retries when connectivity returns.
+  useEffect(() => {
+    if (!sessionId || !pendingSubmitRef.current) return;
+    const retryPendingSubmission = () => {
+      if (navigator.onLine && pendingSubmitRef.current && !submittingRef.current) {
+        void submitRef.current();
+      }
+    };
+    window.addEventListener("online", retryPendingSubmission);
+    retryPendingSubmission();
+    return () => window.removeEventListener("online", retryPendingSubmission);
+  }, [sessionId]);
 
   const formatTime = (seconds: number) => {
     const safeSeconds = Math.max(0, Math.floor(seconds));
