@@ -490,9 +490,9 @@ export default function BlogArticlePage({
                   }}
                 >
                   {formattedContent}
-                </ReactMarkdown>
+                </ReactMarkdown>}
               </div>
-            </div>
+              </div>
 
             <section className="mt-8 rounded-2xl border border-primary/10 bg-gradient-to-br from-primary/[0.07] via-card to-indigo-500/[0.06] p-5 sm:p-7">
               <div className="flex items-start gap-4">
