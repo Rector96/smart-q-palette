@@ -80,7 +80,7 @@ const LiveQuiz = () => {
   );
   const [numQuestions, setNumQuestions] = useState("10");
   const [durationMinutes, setDurationMinutes] = useState("30");
-  const [hostParticipates, setHostParticipates] = useState(true);
+  const [hostParticipates, setHostParticipates] = useState(false);
   const [aiTopic, setAiTopic] = useState("");
   const [generatedQuestions, setGeneratedQuestions] = useState<LiveQuizQuestionInput[] | null>(null);
   const gameMode = "group";
