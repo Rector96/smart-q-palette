@@ -51,6 +51,9 @@ export interface BlogPost {
   reviewed_at: string | null;
   cover_image_path: string | null;
   cover_image_alt: string | null;
+  cover_image_width: number;
+  cover_image_alignment: "left" | "center" | "right";
+  cover_image_caption: string | null;
   seo_title: string | null;
   seo_description: string | null;
   canonical_url: string | null;

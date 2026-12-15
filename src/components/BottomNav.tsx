@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { Home, BookOpenCheck, Sparkles, User, Gift, Shield, BookOpen } from "lucide-react";
+import { Home, BookOpenCheck, Sparkles, User, Gift, Shield } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { motion } from "framer-motion";
 import { useAdmin } from "@/hooks/useAdmin";
@@ -8,7 +8,6 @@ import { useAdmin } from "@/hooks/useAdmin";
 const NAV_ITEMS = [
   { path: "/dashboard", label: "Home", icon: Home },
   { path: "/select-subjects", label: "Practice", icon: BookOpenCheck },
-  { path: "/blog", label: "Learn", icon: BookOpen },
   { path: "/referrals", label: "Earn", icon: Gift },
   { path: "/ai-tutor", label: "AI Tutor", icon: Sparkles },
   { path: "/profile", label: "Profile", icon: User },
@@ -52,7 +51,7 @@ const BottomNav = () => {
       aria-label="Main navigation"
       className="fixed bottom-0 left-0 right-0 z-50 border-t border-border/70 bg-card/95 shadow-[0_-8px_28px_rgba(15,23,42,0.08)] backdrop-blur-xl supports-[backdrop-filter]:bg-card/85"
     >
-      <div className={`mx-auto grid max-w-xl ${isAdmin ? "grid-cols-7" : "grid-cols-6"} px-1.5 pt-2 pb-1`}>
+      <div className={`mx-auto grid max-w-xl ${isAdmin ? "grid-cols-6" : "grid-cols-5"} px-1.5 pt-2 pb-1`}>
         {navItems.map((item) => {
           const active = isActive(item.path);
           return (

@@ -82,6 +82,15 @@ export default function BlogShell({
             <Link to="/" className="min-w-0 shrink" aria-label="ROCKCBT homepage">
               <Logo size="sm" showText />
             </Link>
+            <div className="ml-auto flex shrink-0 items-center gap-2">
+              <Link
+                to="/"
+                className="rounded-lg px-2.5 py-2 text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                aria-label="Back to ROCKCBT home"
+              >
+                Back to ROCKCBT
+              </Link>
+            </div>
           </header>
         )}
 

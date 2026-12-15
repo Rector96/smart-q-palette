@@ -31,6 +31,7 @@ const About = lazy(() => import("./pages/About"));
 const Contact = lazy(() => import("./pages/Contact"));
 const Blog = lazy(() => import("./pages/Blog"));
 const BlogArticle = lazy(() => import("./pages/BlogArticle"));
+const LiteratureLanding = lazy(() => import("./pages/LiteratureLanding"));
 const SharedExamRedirect = lazy(() => import("./pages/SharedExamRedirect"));
 const ReferralRedirect = lazy(() => import("./pages/ReferralRedirect"));
 const NotFound = lazy(() => import("./pages/NotFound"));
@@ -88,7 +89,8 @@ const RouteIndexing = () => {
     ]);
 
     const isBlogPage = /^\/blog\/[^/]+$/.test(location.pathname);
-    const isIndexable = indexablePaths.has(location.pathname) || isBlogPage;
+    const isLiteraturePage = /^\/literature\/[^/]+$/.test(location.pathname);
+    const isIndexable = indexablePaths.has(location.pathname) || isBlogPage || isLiteraturePage;
 
     let robots = document.querySelector(
       'meta[name="robots"]'
@@ -129,6 +131,7 @@ const App = () => (
               <Route path="/contact" element={<Contact />} />
               <Route path="/blog" element={<Blog />} />
               <Route path="/blog/:slug" element={<BlogArticle />} />
+              <Route path="/literature/:slug" element={<LiteratureLanding />} />
               <Route path="/s/:code" element={<SharedExamRedirect />} />
               <Route path="/r/:code" element={<ReferralRedirect />} />
               <Route path="/exam/:code" element={<TakeExam />} />
