@@ -558,7 +558,7 @@ const QuizRoom = () => {
       setSelectedOption(previous ?? null);
       setAnswered(previous !== undefined && previous !== null);
       const message = errorMessage(err, "Please try again.");
-      if (message.toLowerCase().includes("4 free live quiz participation sessions")) {
+      if (message.toLowerCase().includes("4 free live quiz plays as a participant")) {
         setShowParticipantPaywall(true);
         return;
       }
