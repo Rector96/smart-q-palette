@@ -173,7 +173,6 @@ const QuizRoom = () => {
   const [submittingQuiz, setSubmittingQuiz] = useState(false);
   const [showSubmitConfirm, setShowSubmitConfirm] = useState(false);
   const [showParticipantPaywall, setShowParticipantPaywall] = useState(false);
-  const [showHostPaywall, setShowHostPaywall] = useState(false);
   const [timeLeft, setTimeLeft] = useState(0);
   const [timerWarning, setTimerWarning] = useState<"one-minute" | "thirty-seconds" | "ten-seconds" | null>(null);
   const [passageFontSize, setPassageFontSize] = useState(16);
@@ -624,7 +623,7 @@ const QuizRoom = () => {
       const { data, error } = await supabase.functions.invoke("live-quiz", {
         body: { action: "rematch", room_id: room.id },
       });
-      if (error) throw new Error(await getFunctionErrorMessage(error, "The rematch could not be created."));
+      if (error) throw error;
       if (data?.error) throw new Error(data.error);
       const nextCode = data?.room?.room_code;
       if (!nextCode) throw new Error("The rematch room could not be created.");
@@ -641,12 +640,7 @@ const QuizRoom = () => {
       }
       navigate(`/quiz-room/${nextCode}`);
     } catch (error: unknown) {
-      const message = errorMessage(error, "Please try again.");
-      if (message.toLowerCase().includes("4 free live quiz room creations")) {
-        setShowHostPaywall(true);
-        return;
-      }
-      toast({ title: "Could not start rematch", description: message, variant: "destructive" });
+      toast({ title: "Could not start rematch", description: errorMessage(error, "Please try again."), variant: "destructive" });
     } finally {
       setRematchLoading(false);
     }
@@ -1166,25 +1160,6 @@ const QuizRoom = () => {
           <AlertDialogTitle className="text-lg font-extrabold">You've used all 4 free quiz plays</AlertDialogTitle>
           <AlertDialogDescription className="text-sm leading-relaxed">
             Your free ROCKCBT account includes 4 Live Quiz sessions as a participant for your lifetime. You have used all 4, so your answer cannot be submitted and you cannot continue playing in more Live Quizzes. Upgrade to ROCKCBT PRO for a one-time payment of ₦2,500 to join unlimited quizzes. An administrator can also reset your allowance.
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter className="mt-2 gap-2 sm:gap-2">
-          <AlertDialogCancel className="mt-0 rounded-xl">Maybe Later</AlertDialogCancel>
-          <AlertDialogAction onClick={() => navigate("/dashboard?payment=subscribe")} className="rounded-xl bg-primary px-5 text-primary-foreground hover:bg-primary/90">
-            Upgrade to PRO — ₦2,500
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
-    <AlertDialog open={showHostPaywall} onOpenChange={setShowHostPaywall}>
-      <AlertDialogContent className="w-[calc(100%-2rem)] max-w-md rounded-2xl border-border/70 bg-card p-5 shadow-2xl sm:p-6">
-        <AlertDialogHeader className="space-y-2 text-left">
-          <div className="mb-1 flex h-11 w-11 items-center justify-center rounded-xl bg-primary/10 text-primary">
-            <Crown className="h-5 w-5" />
-          </div>
-          <AlertDialogTitle className="text-lg font-extrabold">You've created all 4 free Live Quiz rooms</AlertDialogTitle>
-          <AlertDialogDescription className="text-sm leading-relaxed">
-            Your free account includes 4 Live Quiz room creations for your lifetime. You cannot create another room or rematch until an administrator resets your allowance or you upgrade to ROCKCBT PRO for a one-time payment of ₦2,500. PRO gives you unlimited room creation.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter className="mt-2 gap-2 sm:gap-2">
