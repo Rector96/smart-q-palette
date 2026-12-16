@@ -1148,6 +1148,10 @@ export type Database = {
         Args: { _target_user_id: string }
         Returns: undefined
       }
+      admin_reset_live_quiz_limits: {
+        Args: { _target_user_id: string }
+        Returns: Json
+      }
       admin_set_user_subscription: {
         Args: { _target_user_id: string; _is_subscribed: boolean }
         Returns: undefined
