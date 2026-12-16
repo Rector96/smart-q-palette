@@ -247,48 +247,57 @@ const LiveQuiz = () => {
   ];
 
   return (
-    <div className="min-h-screen bg-background">
-      <DesktopHeader profileName={profile.full_name} isPro={profile.is_subscribed} />
-      <header className="live-quiz-mobile-header border-b border-border bg-card/80 backdrop-blur-sm sticky top-0 z-10 lg:hidden">
-        <div className="max-w-3xl mx-auto px-4 py-3 flex items-center gap-3">
-          <Button variant="ghost" size="icon" className="h-11 w-11 shrink-0 rounded-full" onClick={() => view === "menu" ? navigate("/dashboard") : setView("menu")}>
-            <ArrowLeft className="h-4 w-4" />
-          </Button>
-          <h1 className="font-bold text-sm">Live Quiz</h1>
-        </div>
-      </header>
+    <div className="min-h-screen bg-gradient-to-b from-primary/[0.035] via-background to-background">
+      <DesktopHeader
+        profileName={profile.full_name}
+        isPro={profile.is_subscribed}
+        mobileLeadingContent={
+          <div className="flex min-w-0 items-center gap-2">
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={view === "menu" ? "Back to dashboard" : "Back to Live Quiz"}
+              className="h-10 w-10 shrink-0 rounded-full"
+              onClick={() => view === "menu" ? navigate("/dashboard") : setView("menu")}
+            >
+              <ArrowLeft className="h-4 w-4" />
+            </Button>
+            <span className="truncate text-sm font-bold">Live Quiz</span>
+          </div>
+        }
+      />
 
-      <main className="w-full max-w-6xl mx-auto px-3 pb-28 pt-5 sm:px-5 sm:py-8 md:px-6 space-y-5">
+      <main className="mx-auto w-full max-w-6xl space-y-6 px-4 pb-[calc(7rem+env(safe-area-inset-bottom,0px))] pt-6 sm:px-6 sm:pb-10 sm:pt-8 md:px-8">
         {view === "menu" && (
-          <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="mx-auto grid w-full min-w-0 max-w-5xl grid-cols-1 gap-4 sm:grid-cols-2">
-            <div className="col-span-full mb-2 space-y-3 px-2 text-center">
-              <div className="h-16 w-16 bg-gradient-to-br from-primary/15 to-primary/5 rounded-3xl flex items-center justify-center mx-auto shadow-sm">
+          <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="mx-auto grid w-full min-w-0 max-w-3xl grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5">
+            <div className="col-span-full mb-2 space-y-3 rounded-3xl border border-primary/10 bg-gradient-to-br from-card via-card to-primary/[0.06] px-5 py-7 text-center shadow-sm sm:mb-3 sm:px-8 sm:py-9">
+              <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-3xl bg-gradient-to-br from-primary/20 to-primary/5 shadow-md shadow-primary/10 ring-1 ring-primary/15">
                 <Users className="h-7 w-7 text-primary" />
               </div>
-              <h2 className="text-2xl font-extrabold tracking-tight">Play with friends</h2>
-              <p className="text-sm text-muted-foreground max-w-xs mx-auto">Challenge your friends, join a room and see who knows the most.</p>
+              <h2 className="text-2xl font-extrabold tracking-tight sm:text-3xl">Play with friends</h2>
+              <p className="mx-auto max-w-sm text-sm leading-6 text-muted-foreground">Challenge your friends, join a room and see who knows the most.</p>
             </div>
 
-            <Card className="cursor-pointer border-border/50 hover:border-primary/30 transition-all shadow-sm hover:shadow-md rounded-2xl active:scale-[0.99]" onClick={() => setView("create")}>
-              <CardContent className="flex min-h-[104px] items-center gap-4 p-4 sm:p-5">
-                <div className="h-12 w-12 rounded-2xl bg-primary/10 flex items-center justify-center shrink-0">
+            <Card className="group cursor-pointer rounded-3xl border border-primary/10 bg-card shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/35 hover:shadow-lg hover:shadow-primary/10 active:scale-[0.99]" onClick={() => setView("create")}>
+              <CardContent className="flex min-h-[120px] items-center gap-4 p-5 sm:p-6">
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-primary/20 to-primary/5 ring-1 ring-primary/10 transition-transform group-hover:scale-105">
                   <Plus className="h-5 w-5 text-primary" />
                 </div>
-                <div className="flex-1">
-                  <p className="font-bold text-base">Create a quiz</p>
-                  <p className="text-sm text-muted-foreground">Choose a subject and invite your friends to play.</p>
+                <div className="min-w-0 flex-1">
+                  <p className="font-bold text-base tracking-tight">Create a quiz</p>
+                  <p className="mt-1 text-sm leading-5 text-muted-foreground">Choose a subject and invite your friends to play.</p>
                 </div>
               </CardContent>
             </Card>
 
-            <Card className="cursor-pointer border-border/50 hover:border-primary/30 transition-all shadow-sm hover:shadow-md rounded-2xl active:scale-[0.99]" onClick={() => setView("join")}>
-              <CardContent className="flex items-center gap-4 p-4">
-                <div className="h-11 w-11 rounded-xl bg-primary/10 flex items-center justify-center shrink-0">
+            <Card className="group cursor-pointer rounded-3xl border border-primary/10 bg-card shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/35 hover:shadow-lg hover:shadow-primary/10 active:scale-[0.99]" onClick={() => setView("join")}>
+              <CardContent className="flex min-h-[120px] items-center gap-4 p-5 sm:p-6">
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-secondary/30 to-primary/10 ring-1 ring-primary/10 transition-transform group-hover:scale-105">
                   <LogIn className="h-5 w-5 text-primary" />
                 </div>
-                <div className="flex-1">
-                  <p className="font-bold text-base">Join with a code</p>
-                  <p className="text-sm text-muted-foreground">Got an invite? Enter the quiz code to join.</p>
+                <div className="min-w-0 flex-1">
+                  <p className="font-bold text-base tracking-tight">Join with a code</p>
+                  <p className="mt-1 text-sm leading-5 text-muted-foreground">Got an invite? Enter the quiz code to join.</p>
                 </div>
               </CardContent>
             </Card>
