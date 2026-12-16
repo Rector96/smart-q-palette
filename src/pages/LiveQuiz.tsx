@@ -200,11 +200,16 @@ const LiveQuiz = () => {
       if (!code) throw new Error("No room code was returned.");
       navigate(`/quiz-room/${code}`);
     } catch (err: unknown) {
-      toast({
-        title: "Unable to create quiz",
-        description: err instanceof Error ? err.message : "Please try again.",
-        variant: "destructive",
-      });
+      const message = err instanceof Error ? err.message : "Please try again.";
+      if (message.toLowerCase().includes("free live quiz")) {
+        setShowPaywall(true);
+      } else {
+        toast({
+          title: "Unable to create quiz",
+          description: message,
+          variant: "destructive",
+        });
+      }
     } finally {
       setLoading(false);
     }
