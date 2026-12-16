@@ -1159,7 +1159,7 @@ const QuizRoom = () => {
           </div>
           <AlertDialogTitle className="text-lg font-extrabold">You've used all 4 free quiz plays</AlertDialogTitle>
           <AlertDialogDescription className="text-sm leading-relaxed">
-            Your free ROCKCBT account includes 4 Live Quiz sessions as a participant for your lifetime. You have used all 4, so your answer cannot be submitted and you cannot continue playing in more Live Quizzes. Upgrade to ROCKCBT PRO for a one-time payment of ₦2,500 to join unlimited quizzes. An administrator can also reset your allowance.
+            Your free ROCKCBT account includes 4 lifetime Live Quiz plays as a participant in rooms hosted by other people. Hosting or participating in your own room does not use this allowance. You have used all 4, so your answer cannot be submitted and you cannot continue playing in other people's Live Quizzes. Upgrade to ROCKCBT PRO for a one-time payment of ₦2,500 to join unlimited quizzes. An administrator can also reset your allowance.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter className="mt-2 gap-2 sm:gap-2">
