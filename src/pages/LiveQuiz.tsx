@@ -13,7 +13,7 @@ import { useToast } from "@/hooks/use-toast";
 import { motion } from "framer-motion";
 import { SUBJECTS } from "@/lib/subjects";
 import { SDASHAPI_SUBJECTS } from "@/lib/sdashapi";
-import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 
 import "./LiveQuiz.css";
 
@@ -434,6 +434,8 @@ const LiveQuiz = () => {
       {/* Paywall Modal */}
       <Dialog open={showPaywall} onOpenChange={setShowPaywall}>
         <DialogContent className="max-w-sm p-0 overflow-hidden rounded-3xl border-0 shadow-2xl">
+          <DialogTitle className="sr-only">Free Live Quiz Limit Reached</DialogTitle>
+          <DialogDescription className="sr-only">You have used both free Live Quiz sessions. Upgrade to ROCKCBT PRO to create more rooms.</DialogDescription>
           <div className="h-20 bg-gradient-to-r from-primary via-[hsl(262,83%,58%)] to-primary relative overflow-hidden flex items-center justify-center">
             <div className="text-center">
               <Crown className="h-7 w-7 text-primary-foreground mx-auto mb-1" />
@@ -451,7 +453,7 @@ const LiveQuiz = () => {
               ))}
             </div>
             <Button className="w-full h-11" onClick={() => { setShowPaywall(false); navigate("/dashboard?payment=subscribe"); }}>
-              <CreditCard className="h-4 w-4 mr-2" /> Upgrade to PRO â€” â‚¦2,500
+              <CreditCard className="h-4 w-4 mr-2" /> Upgrade to PRO — ₦2,500
             </Button>
             <Button variant="ghost" className="w-full" onClick={() => setShowPaywall(false)}>Maybe Later</Button>
             <div className="flex items-center justify-center gap-1 text-[10px] text-muted-foreground">
