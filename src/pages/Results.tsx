@@ -4,12 +4,15 @@ import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import {
+  ArrowUpRight,
   ArrowLeft,
   BookOpen,
   CheckCircle2,
   Clock,
   RotateCcw,
+  Target,
   XCircle,
+  Zap,
 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
@@ -274,10 +277,6 @@ const Results = () => {
         (answerFilter === "correct" ? answer.is_correct : !answer.is_correct)),
     [answerFilter, history],
   );
-  const weakTopics = Object.entries(topicBreakdown)
-    .filter(([topic, result]) => topic !== "Unknown" && result.total > 0 && result.correct / result.total < 0.5)
-    .map(([topic]) => topic)
-    .slice(0, 3);
   const weakestTopic = Object.entries(topicBreakdown)
     .filter(([topic, result]) => topic !== "Unknown" && result.total > 0 && result.correct / result.total <= 0.5)
     .map(([topic, result]) => ({
@@ -299,7 +298,12 @@ const Results = () => {
   const wrongAnswers = history.length === totalQuestions
     ? history.filter((answer) => !answer.is_correct && answer.selected_answer?.toUpperCase() !== "X").length
     : Math.max(0, totalQuestions - correctAnswers);
-  const durationMinutes = Math.floor((Number(session.duration_seconds) || 0) / 60);
+  const durationSeconds = Math.max(0, Math.floor(Number(session.duration_seconds) || 0));
+  const durationMinutes = Math.floor(durationSeconds / 60);
+  const durationRemainder = durationSeconds % 60;
+  const durationLabel = durationMinutes > 0
+    ? `${durationMinutes} min${durationRemainder ? ` ${durationRemainder}s` : ""}`
+    : `${durationRemainder} sec`;
   const allowedDurationMinutes = Math.ceil((Number(session.allowed_duration_seconds) || 3600) / 60);
   const isUntimedPractice = ["practice", "revision"].includes(String(session.mode || "").toLowerCase());
   const subjectBreakdown = history.reduce<Record<string, { correct: number; total: number }>>((result, answer) => {
@@ -310,6 +314,12 @@ const Results = () => {
     return result;
   }, {});
   const roundedScore = Math.round(Number(session.score_percentage) || 0);
+  const scoreRingCircumference = 2 * Math.PI * 42;
+  const scoreEncouragement = roundedScore >= 70
+    ? "Excellent work. Keep building on this result!"
+    : roundedScore >= 40
+      ? "Good effort. A little more practice will help."
+      : "Every score is a starting point. Keep practising!";
 
   return (
     <main className="cbt-results-page">
@@ -325,20 +335,11 @@ const Results = () => {
           <span>Back</span>
         </Button>
         <div className="cbt-results-heading">
-          <h1><BookOpen aria-hidden="true" />{getSessionShareSubject(session)}</h1>
-          <p>
-            {roundedScore < 70 && weakTopics.length > 0
-              ? <>You need more practice in {weakTopics.map((topic, index) => (
-                <span key={topic}>
-                  {index > 0 && (index === weakTopics.length - 1 ? " and " : ", ")}
-                  <strong>{topic}</strong>
-                </span>
-              ))}.</>
-              : roundedScore >= 70
-                ? "Strong work. Keep building on what you know."
-                : "Review the explanations below and try again."}
-          </p>
-          <p className="cbt-results-scoreline">Score: <strong>{roundedScore}%</strong> <span>·</span> Unanswered: <strong>{unansweredAnswers}/{totalQuestions}</strong>{sessionStatus.toLowerCase() === "expired" && <> <span>·</span> <strong>Time expired — submitted automatically</strong></>}</p>
+          <span className="cbt-results-heading-icon"><BookOpen aria-hidden="true" /></span>
+          <div className="cbt-results-heading-copy">
+            <span className="cbt-results-heading-kicker">Exam result</span>
+            <h1>{getSessionShareSubject(session)}</h1>
+          </div>
         </div>
         <div className="cbt-results-actions">
           <Button type="button" className="cbt-results-retry" onClick={() => navigate("/select-subjects?mode=practice")}>
@@ -358,6 +359,76 @@ const Results = () => {
         </div>
       </header>
 
+      <section className="cbt-results-overview" aria-label="CBT result summary">
+        <div className="cbt-results-score-summary">
+          <div
+            className="cbt-results-score-ring"
+            role="img"
+            aria-label={`You scored ${correctAnswers} out of ${totalQuestions}, ${roundedScore}% accuracy`}
+          >
+            <svg viewBox="0 0 100 100" aria-hidden="true">
+              <circle className="cbt-results-score-accent" cx="50" cy="50" r="47" />
+              <circle className="cbt-results-score-track" cx="50" cy="50" r="42" />
+              <circle
+                className="cbt-results-score-progress"
+                cx="50"
+                cy="50"
+                r="42"
+                style={{ strokeDasharray: `${(roundedScore * scoreRingCircumference) / 100} ${scoreRingCircumference}` }}
+              />
+            </svg>
+            <div>
+              <span>You scored</span>
+              <strong>{correctAnswers}<small>/{totalQuestions}</small></strong>
+            </div>
+          </div>
+          <p className="cbt-results-score-encouragement">{scoreEncouragement}</p>
+        </div>
+
+        <div className="cbt-results-overview-details">
+          <section className="cbt-results-stats" aria-label="Your exam statistics">
+            <div className="cbt-results-stat cbt-results-stat-correct">
+              <CheckCircle2 aria-hidden="true" />
+              <span className="cbt-results-stat-label">Correct</span>
+              <strong>{correctAnswers}/{totalQuestions}</strong>
+            </div>
+            <div className="cbt-results-stat cbt-results-stat-score">
+              <Target aria-hidden="true" />
+              <span className="cbt-results-stat-label">Accuracy</span>
+              <strong>{roundedScore}%</strong>
+            </div>
+            <div className="cbt-results-stat cbt-results-stat-time">
+              <Clock aria-hidden="true" />
+              <span className="cbt-results-stat-label">Time used</span>
+              <strong>{durationLabel}</strong>
+            </div>
+          </section>
+
+          {weakestTopic && (
+            <button
+              type="button"
+              className="cbt-results-weakspot"
+              onClick={() => navigate("/select-subjects?mode=practice")}
+              aria-label={`Practice ${weakestTopic.topic}, your lowest-scoring topic`}
+            >
+              <span className="cbt-results-weakspot-icon"><Zap aria-hidden="true" /></span>
+              <span className="cbt-results-weakspot-copy">
+                <small>Weak spot</small>
+                <strong>{weakestTopic.topic} · {weakestTopic.accuracy}%</strong>
+              </span>
+              <span className="cbt-results-weakspot-action">Practice topic</span>
+              <ArrowUpRight aria-hidden="true" className="cbt-results-weakspot-arrow" />
+            </button>
+          )}
+
+          <p className="cbt-results-overview-note">
+            {wrongAnswers} wrong · {unansweredAnswers} unanswered
+            {!isUntimedPractice && <> · {allowedDurationMinutes} min allowed</>}
+            {sessionStatus.toLowerCase() === "expired" && <> · Time expired — submitted automatically</>}
+          </p>
+        </div>
+      </section>
+
       <CBTResultSharePanel
         sessionId={session.id}
         userId={user?.id || ""}
@@ -375,27 +446,6 @@ const Results = () => {
 
       <div className="cbt-results-grid">
         <div className="cbt-results-left-column">
-          <section className="cbt-results-stats" aria-label="CBT result summary">
-            <div className="cbt-results-stat cbt-results-stat-correct">
-              <CheckCircle2 aria-hidden="true" />
-              <span>Correct: {correctAnswers}/{totalQuestions}</span>
-            </div>
-            <div className="cbt-results-stat cbt-results-stat-wrong">
-              <XCircle aria-hidden="true" />
-              <span>Wrong: {wrongAnswers}/{totalQuestions}</span>
-            </div>
-            <div className="cbt-results-stat cbt-results-stat-time">
-              <Clock aria-hidden="true" />
-              <span>Time used: {durationMinutes} min</span>
-            </div>
-            {!isUntimedPractice && (
-            <div className="cbt-results-stat cbt-results-stat-time">
-              <Clock aria-hidden="true" />
-              <span>Time allowed: {allowedDurationMinutes} min</span>
-            </div>
-            )}
-          </section>
-
           {Object.keys(subjectBreakdown).length > 1 && (
             <section className="cbt-results-topic-panel" aria-labelledby="cbt-subject-title">
               <div className="cbt-results-panel-heading">
