@@ -566,6 +566,7 @@ export type Database = {
           ai_tutor_usage?: number | null
           created_at?: string
           free_live_quiz_used?: number
+          free_live_quiz_participations?: number
           email?: string | null
           full_name?: string | null
           id?: string
