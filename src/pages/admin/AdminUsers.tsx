@@ -12,7 +12,7 @@ import { FREE_EXAM_TRIAL_LIMIT } from "@/lib/accessPolicy";
 
 interface Profile {
   id: string; user_id: string; full_name: string | null; email: string | null;
-  is_subscribed: boolean; trial_count: number; created_at: string; anonymized_at: string | null;
+  is_subscribed: boolean; trial_count: number; free_live_quiz_used: number; free_live_quiz_participations: number; created_at: string; anonymized_at: string | null;
 }
 
 const AdminUsers = () => {
@@ -31,7 +31,7 @@ const AdminUsers = () => {
     const requestVersion = ++fetchVersion.current;
     setLoading(true);
     setLoadError(null);
-    const profileFields = "id,user_id,full_name,email,is_subscribed,trial_count,created_at,anonymized_at";
+    const profileFields = "id,user_id,full_name,email,is_subscribed,trial_count,free_live_quiz_used,free_live_quiz_participations,created_at,anonymized_at";
 
     try {
       const profileQueries = term ? [
@@ -122,6 +122,16 @@ const AdminUsers = () => {
     await fetchUsers(search.trim());
   };
 
+  const resetLiveQuizLimits = async (userId: string) => {
+    if (!window.confirm("Reset this customer's Live Quiz host and participant allowances to zero? They will receive four free uses in each category again.")) return;
+    setBusyId(userId);
+    const { error } = await supabase.rpc("admin_reset_live_quiz_limits", { _target_user_id: userId });
+    setBusyId(null);
+    if (error) { toast({ title: "Action failed", description: error.message, variant: "destructive" }); return; }
+    toast({ title: "Live Quiz allowances reset", description: "The customer now has four free room creations and four free participant plays available." });
+    await fetchUsers(search.trim());
+  };
+
   const anonymizeStudent = async (user: Profile) => {
     const accepted = window.confirm(
       "Remove this student's account? Their personal details and bank destination details will be anonymized, public result cards revoked, and login disabled. Exam statistics, payments, refunds, referral balances and audit history will be retained. This cannot be undone.",
@@ -186,12 +196,14 @@ const AdminUsers = () => {
                   <div className="flex flex-wrap items-center gap-2"><p className="truncate text-sm font-semibold">{u.full_name || "Unnamed customer"}</p><Badge variant={u.is_subscribed ? "default" : "secondary"}>{u.is_subscribed ? "Paid access" : "Free account"}</Badge>{isAdminAccount && <Badge variant="outline" className="border-primary/30 text-primary">Administrator</Badge>}{isSupport && <Badge variant="outline" className="border-primary/30 text-primary"><Headset className="mr-1 h-3 w-3" /> Customer care</Badge>}</div>
                   <p className="mt-1 break-all text-sm text-muted-foreground">{u.email || "No email on profile"}</p>
                   <p className="mt-1 text-xs text-muted-foreground">Joined {new Date(u.created_at).toLocaleDateString()} · Trial uses: {u.trial_count}/{FREE_EXAM_TRIAL_LIMIT}</p>
+                   <p className="mt-1 text-xs text-muted-foreground">Live Quiz rooms created: {u.free_live_quiz_used || 0}/4 · quizzes played: {u.free_live_quiz_participations || 0}/4</p>
                 </div>
                 {isAdmin && <div className="flex flex-wrap gap-2">
                   <Button variant={u.is_subscribed ? "outline" : "default"} size="sm" onClick={() => void toggleSubscription(u.user_id, u.is_subscribed)} disabled={busyId === u.user_id}>
                     {u.is_subscribed ? <><UserX className="mr-1.5 h-3.5 w-3.5" /> Remove access</> : <><Crown className="mr-1.5 h-3.5 w-3.5" /> Grant access</>}
                   </Button>
                   <Button variant="outline" size="sm" onClick={() => void resetTrials(u.user_id)} disabled={busyId === u.user_id}><UserCheck className="mr-1.5 h-3.5 w-3.5" /> Reset trials</Button>
+                   <Button variant="outline" size="sm" onClick={() => void resetLiveQuizLimits(u.user_id)} disabled={busyId === u.user_id}><UserCheck className="mr-1.5 h-3.5 w-3.5" /> Reset Live Quiz uses</Button>
                   <Button variant="outline" size="sm" onClick={() => void toggleSupportRole(u.user_id)} disabled={busyId === u.user_id}><Headset className="mr-1.5 h-3.5 w-3.5" /> {isSupport ? "Remove care role" : "Make care agent"}</Button>
                   <Button variant="destructive" size="sm" onClick={() => void anonymizeStudent(u)} disabled={busyId === u.user_id || isStaffAccount} title={isStaffAccount ? "Staff accounts cannot be removed from the student list" : "Anonymize personal data and disable this student login"}>
                     {busyId === u.user_id ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : <Trash2 className="mr-1.5 h-3.5 w-3.5" />}
