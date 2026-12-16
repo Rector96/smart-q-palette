@@ -14,24 +14,35 @@ grant select (free_live_quiz_participations) on public.profiles to authenticated
 grant update (free_live_quiz_used, free_live_quiz_participations) on public.profiles to authenticated;
 
 create or replace function private.guard_profile_privileged_fields()
-returns trigger language plpgsql set search_path = '' as $$
+returns trigger language plpgsql set search_path = '' as $
 begin
-  if (new.is_subscribed is distinct from old.is_subscribed
-      or new.subscription_admin_override is distinct from old.subscription_admin_override
-      or new.trial_count is distinct from old.trial_count
-      or new.free_live_quiz_used is distinct from old.free_live_quiz_used
+  -- Live Quiz allowances are admin-only; moderators must not be able to reset their own quotas.
+  if (new.free_live_quiz_used is distinct from old.free_live_quiz_used
       or new.free_live_quiz_participations is distinct from old.free_live_quiz_participations) then
     if auth.uid() is null then
       if current_user not in ('service_role','postgres') then
-        raise exception 'Only an administrator or trusted server may change privileged account fields' using errcode='42501';
+        raise exception 'Only an administrator or trusted server may change Live Quiz allowances' using errcode='42501';
+      end if;
+    elsif not private.has_role(auth.uid(),'admin'::public.app_role) then
+      raise exception 'Administrator access required to change Live Quiz allowances' using errcode='42501';
+    end if;
+  end if;
+
+  -- Preserve the existing administrator/customer-care permissions for other protected profile fields.
+  if (new.is_subscribed is distinct from old.is_subscribed
+      or new.subscription_admin_override is distinct from old.subscription_admin_override
+      or new.trial_count is distinct from old.trial_count) then
+    if auth.uid() is null then
+      if current_user not in ('service_role','postgres') then
+        raise exception 'Only an administrator or trusted server may change subscription and trial fields' using errcode='42501';
       end if;
     elsif not (private.has_role(auth.uid(),'admin'::public.app_role) or private.has_role(auth.uid(),'moderator'::public.app_role)) then
-      raise exception 'Administrator or customer-care access required to change privileged account fields' using errcode='42501';
+      raise exception 'Administrator or customer-care access required to change subscription and trial fields' using errcode='42501';
     end if;
   end if;
   return new;
 end;
-$$;
+$;
 
 drop trigger if exists profiles_guard_privileged_fields on public.profiles;
 create trigger profiles_guard_privileged_fields
