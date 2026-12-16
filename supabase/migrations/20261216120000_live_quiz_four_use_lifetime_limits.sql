@@ -90,15 +90,25 @@ create or replace function private.consume_live_quiz_participation()
 returns trigger language plpgsql security definer set search_path = '' as $consume$
 declare
   v_already_consumed boolean;
+  v_host_id uuid;
 begin
-  select free_usage_consumed
-    into v_already_consumed
-    from public.quiz_participants
-    where room_id=new.room_id and user_id=new.user_id
-    for update;
+  select p.free_usage_consumed, r.host_id
+    into v_already_consumed, v_host_id
+    from public.quiz_participants p
+    join public.quiz_rooms r on r.id=p.room_id
+    where p.room_id=new.room_id and p.user_id=new.user_id
+    for update of p;
 
   if not found then raise exception 'NOT_A_PARTICIPANT'; end if;
   if v_already_consumed then return new; end if;
+
+  -- A room creator is not charged for participating in their own room.
+  if v_host_id = new.user_id then
+    update public.quiz_participants
+      set free_usage_consumed=true
+      where room_id=new.room_id and user_id=new.user_id;
+    return new;
+  end if;
 
   update public.profiles
     set free_live_quiz_participations =
