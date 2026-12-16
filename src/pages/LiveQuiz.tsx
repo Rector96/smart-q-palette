@@ -435,7 +435,7 @@ const LiveQuiz = () => {
       {/* Paywall Modal */}
       <Dialog open={showPaywall} onOpenChange={setShowPaywall}>
         <DialogContent className="max-w-sm p-0 overflow-hidden rounded-3xl border-0 shadow-2xl">
-          <DialogTitle className="sr-only">Free Live Quiz Limit Reached</DialogTitle>
+          <DialogTitle className="sr-only">Free Room Creation Limit Reached</DialogTitle>
           <DialogDescription className="sr-only">You have used all four free Live Quiz room creations. Upgrade to ROCKCBT PRO for unlimited room creation.</DialogDescription>
           <div className="h-20 bg-gradient-to-r from-primary via-[hsl(262,83%,58%)] to-primary relative overflow-hidden flex items-center justify-center">
             <div className="text-center">
