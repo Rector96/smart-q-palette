@@ -660,7 +660,7 @@ let questions: GeneratedQuizQuestion[] | null = null;
     console.error("live-quiz failed:", error);
     const status = statusFor(message);
     const safeMessage = message.includes("LIVE_QUIZ_PARTICIPANT_LIMIT_REACHED")
-      ? "You have used all 4 free Live Quiz participation sessions. Upgrade to ROCKCBT PRO for ₦2,500 (one-time lifetime payment) to answer more quizzes."
+      ? "You have used all 4 free Live Quiz plays as a participant. Upgrade to ROCKCBT PRO for ₦2,500 (one-time lifetime payment) to answer more quizzes."
       : message.includes("LIVE_QUIZ_LIMIT_REACHED")
         ? "You have used your 2 free live quiz sessions. Subscribe for unlimited access."
       : message.includes("ROOM_FULL")
