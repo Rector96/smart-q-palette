@@ -23,7 +23,7 @@ function shuffle<T>(items: T[]): T[] {
 }
 
 function statusFor(message: string): number {
-  if (message.includes("LIVE_QUIZ_LIMIT_REACHED")) return 403;
+  if (message.includes("LIVE_QUIZ_LIMIT_REACHED") || message.includes("LIVE_QUIZ_PARTICIPANT_LIMIT_REACHED")) return 403;
   if (message.includes("ROOM_NOT_FOUND") || message.includes("PROFILE_NOT_FOUND")) return 404;
   if (message.includes("ROOM_FULL") || message.includes("already")) return 409;
   if (message.includes("HOST_ONLY") || message.includes("NOT_A_PARTICIPANT")) return 403;
@@ -626,8 +626,10 @@ let questions: GeneratedQuizQuestion[] | null = null;
         : "Unexpected server error";
     console.error("live-quiz failed:", error);
     const status = statusFor(message);
-    const safeMessage = message.includes("LIVE_QUIZ_LIMIT_REACHED")
-      ? "You have used your 2 free live quiz sessions. Subscribe for unlimited access."
+    const safeMessage = message.includes("LIVE_QUIZ_PARTICIPANT_LIMIT_REACHED")
+      ? "You have used all 4 free Live Quiz participation sessions. Upgrade to ROCKCBT PRO for ₦2,500 (one-time lifetime payment) to answer more quizzes."
+      : message.includes("LIVE_QUIZ_LIMIT_REACHED")
+        ? "You have used all 4 free Live Quiz room creations. Upgrade to ROCKCBT PRO for ₦2,500 (one-time lifetime payment) to create more quiz rooms."
       : message.includes("ROOM_FULL")
         ? "This 1-vs-1 battle already has two players."
         : message.includes("ROOM_NOT_FOUND")
