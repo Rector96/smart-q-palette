@@ -24,6 +24,29 @@ $$;
 grant select (free_live_quiz_participations) on public.profiles to authenticated;
 grant update (free_live_quiz_participations) on public.profiles to authenticated;
 
+-- Clients may update participant presence, but cannot forge or clear the quota idempotency flag.
+create or replace function private.guard_live_quiz_participant_usage_flag()
+returns trigger language plpgsql set search_path = '' as $participant_guard$
+begin
+  if TG_OP = 'INSERT' then
+    if coalesce(new.free_usage_consumed,false)
+       and current_user not in ('service_role','postgres') then
+      raise exception 'Only the trusted server may set the Live Quiz usage flag' using errcode='42501';
+    end if;
+  elsif new.free_usage_consumed is distinct from old.free_usage_consumed
+        and current_user not in ('service_role','postgres') then
+    raise exception 'Only the trusted server may change the Live Quiz usage flag' using errcode='42501';
+  end if;
+  return new;
+end;
+$participant_guard$;
+revoke all on function private.guard_live_quiz_participant_usage_flag() from public,anon,authenticated;
+
+drop trigger if exists quiz_participants_guard_usage_flag on public.quiz_participants;
+create trigger quiz_participants_guard_usage_flag
+  before insert or update on public.quiz_participants
+  for each row execute function private.guard_live_quiz_participant_usage_flag();
+
 create or replace function private.guard_profile_privileged_fields()
 returns trigger language plpgsql set search_path = '' as $guard$
 begin
