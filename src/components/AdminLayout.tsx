@@ -10,6 +10,7 @@ import {
   LogOut,
   Mail,
   Menu,
+  Newspaper,
   Settings,
   Shield,
   Users,
@@ -39,6 +40,7 @@ const navigation = [
       { label: "Question bank", to: "/admin/content", icon: BookOpen, adminOnly: true },
       { label: "Learning Hub", to: "/admin/blog", icon: BookOpen, adminOnly: true },
       { label: "Digital library", to: "/admin/library", icon: Library, adminOnly: true },
+      { label: "Learning Hub", to: "/admin/blog", icon: Newspaper, adminOnly: true },
     ],
   },
   {
@@ -181,7 +183,7 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
             type="button"
             className="absolute inset-0 bg-slate-950/50"
             onClick={() => setMobileNavOpen(false)}
-            aria-label="Close admin navigation"
+            aria-label="Close navigation"
           />
           <aside className="relative h-full w-[min(18rem,85vw)] shadow-2xl">
             <AdminSidebar {...sidebarProps} onClose={() => setMobileNavOpen(false)} />
