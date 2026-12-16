@@ -532,6 +532,7 @@ export type Database = {
           ai_tutor_usage: number | null
           created_at: string
           free_live_quiz_used: number
+          free_live_quiz_participations: number
           email: string | null
           full_name: string | null
           id: string
@@ -548,6 +549,7 @@ export type Database = {
           ai_tutor_usage?: number | null
           created_at?: string
           free_live_quiz_used?: number
+          free_live_quiz_participations?: number
           email?: string | null
           full_name?: string | null
           id?: string
@@ -699,6 +701,7 @@ export type Database = {
           room_id: string
           score: number
           user_id: string
+          free_usage_consumed: boolean
         }
         Insert: {
           display_name?: string
@@ -708,6 +711,7 @@ export type Database = {
           room_id: string
           score?: number
           user_id: string
+          free_usage_consumed?: boolean
         }
         Update: {
           display_name?: string
@@ -717,6 +721,7 @@ export type Database = {
           room_id?: string
           score?: number
           user_id?: string
+          free_usage_consumed?: boolean
         }
         Relationships: [
           {
