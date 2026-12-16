@@ -122,12 +122,12 @@ revoke all on function private.consume_live_quiz_participation() from public,ano
 
 drop trigger if exists quiz_answers_consume_live_quiz_participation on public.quiz_answers;
 create trigger quiz_answers_consume_live_quiz_participation
-  before insert on public.quiz_answers
+  before insert or update on public.quiz_answers
   for each row execute function private.consume_live_quiz_participation();
 
 drop trigger if exists quiz_attempt_answers_consume_live_quiz_participation on public.quiz_attempt_answers;
 create trigger quiz_attempt_answers_consume_live_quiz_participation
-  before insert on public.quiz_attempt_answers
+  before insert or update on public.quiz_attempt_answers
   for each row execute function private.consume_live_quiz_participation();
 
 create or replace function public.admin_reset_live_quiz_participations(_target_user_id uuid)
