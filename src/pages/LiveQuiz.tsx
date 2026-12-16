@@ -437,11 +437,11 @@ const LiveQuiz = () => {
           <div className="h-20 bg-gradient-to-r from-primary via-[hsl(262,83%,58%)] to-primary relative overflow-hidden flex items-center justify-center">
             <div className="text-center">
               <Crown className="h-7 w-7 text-primary-foreground mx-auto mb-1" />
-              <p className="text-primary-foreground font-bold text-sm">Free Sessions Used</p>
+              <p className="text-primary-foreground font-bold text-sm">Free Live Quiz Limit Reached</p>
             </div>
           </div>
           <div className="p-6 space-y-4">
-            <p className="text-muted-foreground text-center text-sm">You have used your 2 free live quiz sessions. Subscribe for unlimited access!</p>
+            <p className="text-muted-foreground text-center text-sm">You have used both of your 2 free Live Quiz sessions. Upgrade to ROCKCBT PRO to create more rooms and continue practising.</p>
             <div className="space-y-2">
               {paywallBenefits.map((b, i) => (
                 <div key={i} className="flex items-center gap-2">
@@ -451,7 +451,7 @@ const LiveQuiz = () => {
               ))}
             </div>
             <Button className="w-full h-11" onClick={() => { setShowPaywall(false); navigate("/dashboard?payment=subscribe"); }}>
-              <CreditCard className="h-4 w-4 mr-2" /> Subscribe Now â€” â‚¦2,500
+              <CreditCard className="h-4 w-4 mr-2" /> Upgrade to PRO â€” â‚¦2,500
             </Button>
             <Button variant="ghost" className="w-full" onClick={() => setShowPaywall(false)}>Maybe Later</Button>
             <div className="flex items-center justify-center gap-1 text-[10px] text-muted-foreground">
