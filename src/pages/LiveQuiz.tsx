@@ -120,7 +120,7 @@ const LiveQuiz = () => {
 
   const checkAccess = (): boolean => {
     if (profile.is_subscribed) return true;
-    if ((profile.free_live_quiz_used || 0) < 4) return true;
+    if ((profile.free_live_quiz_used || 0) < 2) return true;
     setShowPaywall(true);
     return false;
   };
@@ -130,7 +130,6 @@ const LiveQuiz = () => {
       toast({ title: "Please select a subject.", variant: "destructive" });
       return;
     }
-    if (!checkAccess()) return;
     const questionCount = Number(numQuestions);
     const durationSeconds = Number(durationMinutes) * 60;
     if (!Number.isInteger(questionCount) || questionCount < 5 || questionCount > 50) {
@@ -435,16 +434,16 @@ const LiveQuiz = () => {
       {/* Paywall Modal */}
       <Dialog open={showPaywall} onOpenChange={setShowPaywall}>
         <DialogContent className="max-w-sm p-0 overflow-hidden rounded-3xl border-0 shadow-2xl">
-          <DialogTitle className="sr-only">Free Room Creation Limit Reached</DialogTitle>
-          <DialogDescription className="sr-only">You have used all four free Live Quiz room creations. Upgrade to ROCKCBT PRO for unlimited room creation.</DialogDescription>
+          <DialogTitle className="sr-only">Free Live Quiz Limit Reached</DialogTitle>
+          <DialogDescription className="sr-only">You have used both free Live Quiz sessions. Upgrade to ROCKCBT PRO to create more rooms.</DialogDescription>
           <div className="h-20 bg-gradient-to-r from-primary via-[hsl(262,83%,58%)] to-primary relative overflow-hidden flex items-center justify-center">
             <div className="text-center">
               <Crown className="h-7 w-7 text-primary-foreground mx-auto mb-1" />
-              <p className="text-primary-foreground font-bold text-sm">Free Room Creation Limit Reached</p>
+              <p className="text-primary-foreground font-bold text-sm">Free Live Quiz Limit Reached</p>
             </div>
           </div>
           <div className="p-6 space-y-4">
-            <p className="text-muted-foreground text-center text-sm">You have created all 4 free Live Quiz rooms allowed on this account. This is a lifetime allowance, so you cannot create another room unless an administrator resets your allowance or you upgrade to ROCKCBT PRO for ₦2,500 once. PRO gives you unlimited room creation.</p>
+            <p className="text-muted-foreground text-center text-sm">You have used both of your 2 free Live Quiz sessions. Upgrade to ROCKCBT PRO to create more rooms and continue practising.</p>
             <div className="space-y-2">
               {paywallBenefits.map((b, i) => (
                 <div key={i} className="flex items-center gap-2">
