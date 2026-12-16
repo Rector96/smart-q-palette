@@ -14,7 +14,7 @@ grant select (free_live_quiz_participations) on public.profiles to authenticated
 grant update (free_live_quiz_used, free_live_quiz_participations) on public.profiles to authenticated;
 
 create or replace function private.guard_profile_privileged_fields()
-returns trigger language plpgsql set search_path = '' as $
+returns trigger language plpgsql set search_path = '' as $guard$
 begin
   -- Live Quiz allowances are admin-only; moderators must not be able to reset their own quotas.
   if (new.free_live_quiz_used is distinct from old.free_live_quiz_used
@@ -42,7 +42,7 @@ begin
   end if;
   return new;
 end;
-$;
+$guard$;
 
 drop trigger if exists profiles_guard_privileged_fields on public.profiles;
 create trigger profiles_guard_privileged_fields
