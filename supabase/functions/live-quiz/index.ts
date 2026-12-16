@@ -619,7 +619,11 @@ let questions: GeneratedQuizQuestion[] | null = null;
 
     return respond({ error: "Unknown Live Quiz action." }, 400);
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Unexpected server error";
+    const message = error instanceof Error
+      ? error.message
+      : error && typeof error === "object" && "message" in error
+        ? String((error as { message: unknown }).message)
+        : "Unexpected server error";
     console.error("live-quiz failed:", error);
     const status = statusFor(message);
     const safeMessage = message.includes("LIVE_QUIZ_LIMIT_REACHED")
