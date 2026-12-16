@@ -28,14 +28,10 @@ create or replace function private.guard_profile_privileged_fields()
 returns trigger language plpgsql set search_path = '' as $guard$
 begin
   -- Only administrators and trusted server functions may change the participant allowance.
-  if new.free_live_quiz_participations is distinct from old.free_live_quiz_participations then
-    if auth.uid() is null then
-      if current_user not in ('service_role','postgres') then
-        raise exception 'Only an administrator or trusted server may change Live Quiz participant allowances' using errcode='42501';
-      end if;
-    elsif not private.has_role(auth.uid(),'admin'::public.app_role) then
-      raise exception 'Administrator access required to change Live Quiz participant allowances' using errcode='42501';
-    end if;
+  if new.free_live_quiz_participations is distinct from old.free_live_quiz_participations
+     and current_user not in ('service_role','postgres')
+     and (auth.uid() is null or not private.has_role(auth.uid(),'admin'::public.app_role)) then
+    raise exception 'Administrator or trusted server access required to change Live Quiz participant allowances' using errcode='42501';
   end if;
 
   -- Preserve existing administrator/customer-care permissions for other protected profile fields.
@@ -64,7 +60,8 @@ create or replace function private.audit_live_quiz_participation_resets()
 returns trigger language plpgsql security definer set search_path = '' as $audit$
 begin
   if auth.uid() is not null
-     and new.free_live_quiz_participations is distinct from old.free_live_quiz_participations then
+     and old.free_live_quiz_participations > 0
+     and new.free_live_quiz_participations = 0 then
     insert into public.admin_audit_logs(actor_user_id,action,target_user_id,details)
     values(
       auth.uid(),
