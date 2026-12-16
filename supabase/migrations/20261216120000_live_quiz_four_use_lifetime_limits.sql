@@ -41,8 +41,10 @@ on public.profiles for each row execute function private.guard_profile_privilege
 create or replace function private.audit_live_quiz_usage_changes()
 returns trigger language plpgsql security definer set search_path = '' as $$
 begin
-  if new.free_live_quiz_used is distinct from old.free_live_quiz_used
-     or new.free_live_quiz_participations is distinct from old.free_live_quiz_participations then
+  if auth.uid() is not null and (
+     new.free_live_quiz_used is distinct from old.free_live_quiz_used
+     or new.free_live_quiz_participations is distinct from old.free_live_quiz_participations
+  ) then
     insert into public.admin_audit_logs(actor_user_id,action,target_user_id,details)
     values(auth.uid(),'user.live_quiz_limits_changed',new.user_id,jsonb_build_object(
       'old_host_uses',old.free_live_quiz_used,'new_host_uses',new.free_live_quiz_used,
