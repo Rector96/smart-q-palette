@@ -12,7 +12,7 @@ import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import {
   ArrowLeft, ArrowRight, Flag, Clock, Check, CheckCircle2, XCircle,
-  BookOpen, Send, Loader2, Share2, X, Shuffle, MoreHorizontal, ChevronDown, ListOrdered
+  BookOpen, Send, Loader2, Share2, X, Shuffle, MoreHorizontal, ChevronDown, ListOrdered, Volume2, VolumeX
 } from "lucide-react";
 import ScientificCalculator from "@/components/ScientificCalculator";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -81,6 +81,7 @@ const Exam = () => {
   const [passageFontSize, setPassageFontSize] = useState(16);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [showNav, setShowNav] = useState(false);
+  const [readAloudEnabled, setReadAloudEnabled] = useState(false);
   const handleCBTTourStepChange = useCallback((step: number) => setShowNav(step === 4), []);
   const [showSubscription, setShowSubscription] = useState(false);
   const [showConfirmSubmit, setShowConfirmSubmit] = useState(false);
@@ -414,6 +415,37 @@ const Exam = () => {
     activeQuestionTimingRef.current = { id: currentQuestion?.id ?? null, startedAt: now };
   }, [currentQuestion?.id]);
   activeQuestionIdRef.current = currentQuestion?.id ?? null;
+
+  const speakCurrentQuestion = useCallback(() => {
+    if (!currentQuestion || typeof window === "undefined" || !("speechSynthesis" in window)) return;
+
+    const parts: string[] = [];
+    if (currentQuestion.passage?.trim()) {
+      parts.push("Comprehension passage.", currentQuestion.passage);
+    }
+    parts.push("Question.", currentQuestion.question_text, "Answer options.");
+    currentQuestion.options.forEach((option) => {
+      parts.push(`Option ${option.label}.`, option.text);
+    });
+
+    const utterance = new SpeechSynthesisUtterance(parts.join(". "));
+    utterance.rate = 0.95;
+    window.speechSynthesis.speak(utterance);
+  }, [currentQuestion?.id, currentQuestion?.passage, currentQuestion?.question_text, currentQuestion?.options]);
+
+  useEffect(() => {
+    if (!readAloudEnabled || !currentQuestion || submitting || submissionComplete) {
+      if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+      return;
+    }
+
+    window.speechSynthesis.cancel();
+    speakCurrentQuestion();
+
+    return () => {
+      window.speechSynthesis.cancel();
+    };
+  }, [readAloudEnabled, currentQuestion?.id, submitting, submissionComplete, speakCurrentQuestion]);
 
   useEffect(() => {
     if (!sessionId || draftRestoredSessionRef.current !== sessionId || !draftStorageKeyRef.current || submissionComplete) return;
@@ -890,6 +922,26 @@ const Exam = () => {
           <div className="flex shrink-0 items-center gap-1">
             <div data-tour="exam-calculator" className="shrink-0">
               <ScientificCalculator mobile />
+              <Button
+                type="button"
+                variant={readAloudEnabled ? "default" : "outline"}
+                size="icon"
+                className="h-11 w-11 rounded-xl shrink-0"
+                onClick={() => {
+                  if (!("speechSynthesis" in window)) {
+                    toast({ title: "Read aloud unavailable", description: "This browser does not support speech playback." });
+                    return;
+                  }
+                  if (readAloudEnabled) window.speechSynthesis.cancel();
+                  setReadAloudEnabled((enabled) => !enabled);
+                }}
+                aria-label={readAloudEnabled ? "Turn read aloud off" : "Read question aloud"}
+                aria-pressed={readAloudEnabled}
+                disabled={!currentQuestion || submitting}
+                title={readAloudEnabled ? "Turn read aloud off" : "Read question aloud"}
+              >
+                {readAloudEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
+              </Button>
             </div>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -999,6 +1051,26 @@ const Exam = () => {
           </div>
           <div className="flex shrink-0 items-center gap-2">
             <ScientificCalculator />
+            <Button
+              type="button"
+              variant={readAloudEnabled ? "default" : "outline"}
+              size="icon"
+              className="h-9 w-9 rounded-xl shrink-0"
+              onClick={() => {
+                if (!("speechSynthesis" in window)) {
+                  toast({ title: "Read aloud unavailable", description: "This browser does not support speech playback." });
+                  return;
+                }
+                if (readAloudEnabled) window.speechSynthesis.cancel();
+                  setReadAloudEnabled((enabled) => !enabled);
+              }}
+              aria-label={readAloudEnabled ? "Turn read aloud off" : "Read question aloud"}
+              aria-pressed={readAloudEnabled}
+              disabled={!currentQuestion || submitting}
+              title={readAloudEnabled ? "Turn read aloud off" : "Read question aloud"}
+            >
+              {readAloudEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
+            </Button>
             {isTimed && (
               <span className={cn("flex h-9 items-center gap-1.5 rounded-xl border px-3 font-mono text-sm font-bold tabular-nums", timeLeft < 300 ? "border-red-200 bg-red-50 text-red-600" : "border-slate-200 bg-slate-50 text-slate-700")} aria-live="polite">
                 <Clock className="h-4 w-4" />{formatTime(timeLeft)}
