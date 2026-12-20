@@ -6,13 +6,32 @@ import {
   Check,
   Clock3,
   Search,
+  Share2,
   Sparkles,
 } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import type { BlogCategory, BlogPostWithCategory } from "@/lib/blog-types";
 import { getBlogCoverImageUrl } from "@/lib/blog-public";
+
+function copyShareLink(value: string): Promise<void> {
+  if (navigator.clipboard?.writeText) return navigator.clipboard.writeText(value);
+  return new Promise((resolve, reject) => {
+    const field = document.createElement("textarea");
+    field.value = value;
+    field.setAttribute("readonly", "");
+    field.style.position = "fixed";
+    field.style.opacity = "0";
+    document.body.appendChild(field);
+    field.select();
+    const copied = document.execCommand("copy");
+    field.remove();
+    if (copied) resolve();
+    else reject(new Error("Copy failed"));
+  });
+}
 
 interface BlogHomePageProps {
   posts: BlogPostWithCategory[];
@@ -154,6 +173,25 @@ export default function BlogHomePage({
   const featured = visiblePosts.find((post) => post.featured) || visiblePosts[0];
   const latest = visiblePosts.filter((post) => post.id !== featured?.id);
 
+  const shareBlog = async () => {
+    const url = window.location.origin + "/blog/";
+    try {
+      if (typeof navigator.share === "function") {
+        await navigator.share({
+          title: "ROCKCBT Learning Hub",
+          text: "Explore JAMB, WAEC and NECO exam guides, study strategies and learning resources from ROCKCBT.",
+          url,
+        });
+        return;
+      }
+      await copyShareLink(url);
+      toast.success("Blog link copied. You can now share it anywhere.");
+    } catch (error) {
+      if (error instanceof Error && error.name === "AbortError") return;
+      toast.error("Could not share the Blog link. Please copy the page address.");
+    }
+  };
+
   const changeCategory = (slug: string | null) => {
     setActiveCategory(slug);
     onCategorySelect?.(slug);
@@ -195,7 +233,12 @@ export default function BlogHomePage({
               </p>
             </div>
 
-            <div className="relative w-full lg:max-w-sm lg:shrink-0">
+            <div className="flex flex-col gap-3 sm:flex-row lg:items-center">
+              <Button type="button" variant="outline" className="h-11 shrink-0 rounded-xl" onClick={shareBlog}>
+                <Share2 className="mr-2 h-4 w-4" />
+                Share Blog
+              </Button>
+              <div className="relative w-full lg:max-w-sm">
               <Search
                 aria-hidden="true"
                 className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
@@ -207,6 +250,7 @@ export default function BlogHomePage({
                 className="h-11 rounded-xl border-border/80 bg-card pl-10 shadow-sm transition-shadow focus-visible:shadow-md"
                 aria-label="Search articles"
               />
+              </div>
             </div>
           </div>
 

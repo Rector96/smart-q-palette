@@ -34,6 +34,9 @@ function createDraft(
     category_id: "",
     cover_image_path: "",
     cover_image_alt: "",
+    cover_image_width: 100,
+    cover_image_alignment: "center",
+    cover_image_caption: "",
   };
 }
 

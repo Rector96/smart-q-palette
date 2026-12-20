@@ -1,9 +1,11 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import PWAInstallButton from "./PWAInstallButton";
+import { MemoryRouter } from "react-router-dom";
 
 describe("PWAInstallButton", () => {
   afterEach(() => {
+    window.localStorage.removeItem("rockcbt:pwa-installed:v1");
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
@@ -11,13 +13,13 @@ describe("PWAInstallButton", () => {
   it("does not render when launched in standalone mode", () => {
     vi.stubGlobal("matchMedia", vi.fn().mockReturnValue({ matches: true }));
 
-    render(<PWAInstallButton />);
+    render(<MemoryRouter><PWAInstallButton /></MemoryRouter>);
 
     expect(screen.queryByRole("button", { name: "Install ROCKCBT app" })).toBeNull();
   });
 
   it("hides the install button when the app is installed", () => {
-    render(<PWAInstallButton />);
+    render(<MemoryRouter><PWAInstallButton /></MemoryRouter>);
 
     expect(screen.getByRole("button", { name: "Install ROCKCBT app" })).toBeTruthy();
 
@@ -27,10 +29,19 @@ describe("PWAInstallButton", () => {
 
     expect(screen.queryByRole("button", { name: "Install ROCKCBT app" })).toBeNull();
     expect(screen.queryByText("ROCKCBT Installed")).toBeNull();
+    expect(window.localStorage.getItem("rockcbt:pwa-installed:v1")).toBe("true");
   });
 
-  it("hides the install button after an accepted install prompt", async () => {
-    render(<PWAInstallButton />);
+  it("keeps the install button hidden after a page reload", () => {
+    window.localStorage.setItem("rockcbt:pwa-installed:v1", "true");
+
+    render(<MemoryRouter><PWAInstallButton /></MemoryRouter>);
+
+    expect(screen.queryByRole("button", { name: "Install ROCKCBT app" })).toBeNull();
+  });
+
+  it("hides the install button after an accepted install prompt and remembers it", async () => {
+    render(<MemoryRouter><PWAInstallButton /></MemoryRouter>);
 
     const installEvent = new Event("beforeinstallprompt");
     Object.assign(installEvent, {
@@ -46,6 +57,7 @@ describe("PWAInstallButton", () => {
 
     await waitFor(() => {
       expect(screen.queryByRole("button", { name: "Install ROCKCBT app" })).toBeNull();
+      expect(window.localStorage.getItem("rockcbt:pwa-installed:v1")).toBe("true");
     });
   });
 });

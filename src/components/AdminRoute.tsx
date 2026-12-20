@@ -4,6 +4,7 @@ import { Navigate, useLocation } from "react-router-dom";
 import { ShieldAlert } from "lucide-react";
 import PageLoader from "@/components/PageLoader";
 import { Button } from "@/components/ui/button";
+import AdminLayout from "@/components/AdminLayout";
 
 const AdminRoute = ({ children }: { children: React.ReactNode }) => {
   const { user, loading: authLoading } = useAuth();
@@ -34,7 +35,7 @@ const AdminRoute = ({ children }: { children: React.ReactNode }) => {
   const supportAllowed = ["/admin", "/admin/users", "/admin/payments"].includes(location.pathname);
   if (!isAdmin && !(isSupportAgent && supportAllowed)) return <Navigate to="/dashboard" replace />;
 
-  return <>{children}</>;
+  return <AdminLayout>{children}</AdminLayout>;
 };
 
 export default AdminRoute;

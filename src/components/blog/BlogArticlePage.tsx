@@ -16,9 +16,14 @@ import {
   Sun,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import type { BlogPostWithCategory } from "@/lib/blog-types";
-import { slugifyHeading } from "@/lib/blog-utils";
+import {
+  extractTableOfContents,
+  formatPlainTextArticleMarkdown,
+  slugifyHeading,
+} from "@/lib/blog-utils";
 import {
   addBlogHeadingIds,
   extractBlogArticleTableOfContents,
@@ -30,6 +35,23 @@ import {
   getBlogImageLayoutStyle,
   parseBlogImageMetadata,
 } from "@/lib/blog-image-metadata";
+
+function copyShareLink(value: string): Promise<void> {
+  if (navigator.clipboard?.writeText) return navigator.clipboard.writeText(value);
+  return new Promise((resolve, reject) => {
+    const field = document.createElement("textarea");
+    field.value = value;
+    field.setAttribute("readonly", "");
+    field.style.position = "fixed";
+    field.style.opacity = "0";
+    document.body.appendChild(field);
+    field.select();
+    const copied = document.execCommand("copy");
+    field.remove();
+    if (copied) resolve();
+    else reject(new Error("Copy failed"));
+  });
+}
 
 interface BlogArticlePageProps {
   post: BlogPostWithCategory;
@@ -58,12 +80,15 @@ export default function BlogArticlePage({
     () => Boolean(sanitizedHtml && hasBlogPostContent("", sanitizedHtml)),
     [sanitizedHtml],
   );
+  const formattedContent = useMemo(
+    () => formatPlainTextArticleMarkdown(post.content_markdown),
+    [post.content_markdown],
+  );
   const toc = useMemo(
-    () => extractBlogArticleTableOfContents(
-      post.content_markdown,
-      hasSanitizedHtmlContent ? sanitizedHtml : undefined,
-    ),
-    [hasSanitizedHtmlContent, post.content_markdown, sanitizedHtml],
+    () => hasSanitizedHtmlContent
+      ? extractBlogArticleTableOfContents(post.content_markdown, sanitizedHtml)
+      : extractTableOfContents(formattedContent),
+    [formattedContent, hasSanitizedHtmlContent, post.content_markdown, sanitizedHtml],
   );
   const [fontSize, setFontSize] = useState(18);
   const [readerDark, setReaderDark] = useState(false);
@@ -92,17 +117,19 @@ export default function BlogArticlePage({
   }, []);
 
   const shareArticle = async () => {
-    const url = window.location.href;
+    const url = window.location.origin + "/blog/" + encodeURIComponent(post.slug) + "/";
     try {
-      if (navigator.share) {
+      if (typeof navigator.share === "function") {
         await navigator.share({ title: post.title, text: post.excerpt, url });
-      } else if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(url);
-        setCopied(true);
-        window.setTimeout(() => setCopied(false), 1800);
+        return;
       }
-    } catch {
-      // Dismissing the native share sheet is an expected reader action.
+      await copyShareLink(url);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
+      toast.success("Article link copied. Its cover preview will appear when shared.");
+    } catch (error) {
+      if (error instanceof Error && error.name === "AbortError") return;
+      toast.error("Could not share this article. Please copy the page address.");
     }
   };
 
@@ -374,16 +401,21 @@ export default function BlogArticlePage({
               }
             >
               {post.cover_image_path && (
-                <figure className="-mx-4 -mt-6 mb-7 overflow-hidden border-b border-border/70 bg-muted sm:-mx-8 sm:-mt-9 sm:mb-8">
-                  <img
-                    src={getBlogCoverImageUrl(post.cover_image_path)}
-                    alt={post.cover_image_alt || post.title}
-                    className="max-h-[560px] min-h-48 w-full object-cover sm:min-h-64"
-                  />
-                </figure>
+                <div className={`my-7 flex w-full ${(post.cover_image_alignment ?? "center") === "left" ? "justify-start" : (post.cover_image_alignment ?? "center") === "right" ? "justify-end" : "justify-center"}`}>
+                  <figure style={{ width: `${post.cover_image_width ?? 100}%`, maxWidth: "100%" }}>
+                    <img src={getBlogCoverImageUrl(post.cover_image_path)}
+                      alt={post.cover_image_alt || post.title}
+                      className="max-h-[560px] w-full rounded-xl object-contain" />
+                    {post.cover_image_caption && (
+                      <figcaption className="mt-2 text-center text-sm text-muted-foreground">
+                        {post.cover_image_caption}
+                      </figcaption>
+                    )}
+                  </figure>
+                </div>
               )}
               <div
-                className="prose prose-slate max-w-none break-words leading-relaxed dark:prose-invert prose-headings:scroll-mt-24 prose-headings:break-words prose-p:my-5 prose-p:leading-[1.85] prose-li:my-2 prose-a:text-primary prose-img:rounded-xl prose-table:text-sm [&_table]:block [&_table]:w-full [&_table]:overflow-x-auto"
+                className="prose prose-slate max-w-none break-words whitespace-pre-line leading-relaxed dark:prose-invert prose-headings:scroll-mt-24 prose-headings:break-words prose-p:my-5 prose-p:leading-[1.85] prose-li:my-2 prose-a:text-primary prose-img:rounded-xl prose-table:text-sm [&_table]:block [&_table]:w-full [&_table]:overflow-x-auto"
                 style={{
                   fontSize: `${fontSize}px`,
                   overflowWrap: "anywhere",
@@ -462,10 +494,10 @@ export default function BlogArticlePage({
                     },
                   }}
                 >
-                  {post.content_markdown}
+                  {formattedContent}
                 </ReactMarkdown>}
               </div>
-            </div>
+              </div>
 
             <section className="mt-8 rounded-2xl border border-primary/10 bg-gradient-to-br from-primary/[0.07] via-card to-indigo-500/[0.06] p-5 sm:p-7">
               <div className="flex items-start gap-4">
