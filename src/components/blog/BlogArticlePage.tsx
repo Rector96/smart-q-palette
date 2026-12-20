@@ -454,6 +454,11 @@ export default function BlogArticlePage({
                         </h2>
                       );
                     },
+                    h1: ({ children, ...props }) => (
+                    <h2 {...props}>
+                     {children}
+                     </h2>
+                    ),
                     h3: ({ children, ...props }) => {
                       const id =
                         headingIds[headingIndex++] ||

@@ -51,12 +51,25 @@ describe("blog rich content", () => {
     const html = sanitizeBlogRichContent(
       '<p class="MsoHeading2" style="font-size: 16pt">Study strategy</p>',
     );
-
     expect(html).toContain("<h2");
     expect(html).toContain("Study strategy</h2>");
     expect(html).toContain("font-size: 16pt");
   });
 
+  it("converts article-body H1 headings to H2 in both sanitizers", () => {
+    const input =
+      '<h1>Article body heading</h1><p class="MsoHeading1">Word heading</p><p class="MsoHeading2">Section heading</p>';
+
+    for (const html of [
+      sanitizeBlogRichContent(input),
+      sanitizeBlogRichContentForServer(input),
+    ]) {
+      expect(html).toContain("<h2>Article body heading</h2>");
+      expect(html).toContain("<h2>Word heading</h2>");
+      expect(html).toContain("<h2>Section heading</h2>");
+      expect(html).not.toMatch(/<h1\b/i);
+    }
+  });
   it("applies the same HTML safety policy during SEO prerendering", () => {
     const html = sanitizeBlogRichContentForServer(
       '<p><script>alert(1)</script><span style="font-family: Arial; color: #123456; background-image: url(https://attacker.example)">Safe text</span></p><img src="data:image/png;base64,abc">',
@@ -68,7 +81,6 @@ describe("blog rich content", () => {
     expect(html).not.toContain("background-image");
     expect(html).not.toContain("data:image");
   });
-
   it("applies compatible browser and server policies to unsafe markup, URLs, and CSS", () => {
     const unsafeHtml =
       '<p src="https://images.example.test/not-an-image" onclick="alert(1)" style="color: red; background-image: url(https://attacker.example)">Safe <iframe src="https://attacker.example">embed</iframe></p><a href="javascript:alert(1)">unsafe link</a><img src="/local.png"><img src="javascript:alert(1)"><script>alert(1)</script>';

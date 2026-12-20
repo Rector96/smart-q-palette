@@ -59,7 +59,6 @@ if (typeof window !== "undefined") {
     }
   });
 }
-
 export function sanitizeBlogRichContent(html: string): string {
   if (typeof document === "undefined") return sanitizeBlogRichContentForServer(html);
 
@@ -71,7 +70,7 @@ export function sanitizeBlogRichContent(html: string): string {
     );
     if (!level) return;
 
-    const heading = parsed.createElement(`h${level}`);
+    const heading = parsed.createElement(`h${level === 1 ? 2 : level}`);
     Array.from(paragraph.attributes).forEach((attribute) => {
       if (attribute.name !== "class") heading.setAttribute(attribute.name, attribute.value);
     });
@@ -79,6 +78,15 @@ export function sanitizeBlogRichContent(html: string): string {
     paragraph.replaceWith(heading);
   });
 
+  // Article title is already the page's H1; body H1s must become H2s.
+  parsed.body.querySelectorAll("h1").forEach((heading) => {
+    const replacement = parsed.createElement("h2");
+    Array.from(heading.attributes).forEach((attribute) => {
+      replacement.setAttribute(attribute.name, attribute.value);
+    });
+    replacement.replaceChildren(...Array.from(heading.childNodes));
+    heading.replaceWith(replacement);
+  });
   const safeHtml = DOMPurify.sanitize(parsed.body.innerHTML, {
     ALLOWED_TAGS: BLOG_RICH_ALLOWED_TAGS,
     ALLOWED_ATTR: getBlogRichAllowedAttributes(),
@@ -92,7 +100,6 @@ export function sanitizeBlogRichContent(html: string): string {
   });
   return sanitized.body.innerHTML;
 }
-
 export function hasBlogPostContent(markdown: string, html: string | null | undefined): boolean {
   if (markdown.trim()) return true;
   const safeHtml = sanitizeBlogRichContent(html ?? "");
