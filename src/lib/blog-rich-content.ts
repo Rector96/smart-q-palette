@@ -63,7 +63,6 @@ export function sanitizeBlogRichContent(html: string): string {
   if (typeof document === "undefined") return sanitizeBlogRichContentForServer(html);
 
   const parsed = new DOMParser().parseFromString(html, "text/html");
-
   parsed.body.querySelectorAll("p").forEach((paragraph) => {
     const level = getBlogWordHeadingLevel(
       paragraph.getAttribute("class"),
@@ -88,7 +87,6 @@ export function sanitizeBlogRichContent(html: string): string {
     replacement.replaceChildren(...Array.from(heading.childNodes));
     heading.replaceWith(replacement);
   });
-
   const safeHtml = DOMPurify.sanitize(parsed.body.innerHTML, {
     ALLOWED_TAGS: BLOG_RICH_ALLOWED_TAGS,
     ALLOWED_ATTR: getBlogRichAllowedAttributes(),

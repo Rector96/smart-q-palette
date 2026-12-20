@@ -172,6 +172,7 @@ const QuizRoom = () => {
   const [hasSubmitted, setHasSubmitted] = useState(false);
   const [submittingQuiz, setSubmittingQuiz] = useState(false);
   const [showSubmitConfirm, setShowSubmitConfirm] = useState(false);
+  const [showParticipantPaywall, setShowParticipantPaywall] = useState(false);
   const [timeLeft, setTimeLeft] = useState(0);
   const [timerWarning, setTimerWarning] = useState<"one-minute" | "thirty-seconds" | "ten-seconds" | null>(null);
   const [passageFontSize, setPassageFontSize] = useState(16);
@@ -556,7 +557,12 @@ const QuizRoom = () => {
       });
       setSelectedOption(previous ?? null);
       setAnswered(previous !== undefined && previous !== null);
-      toast({ title: "Answer not saved", description: errorMessage(err, "Please try again."), variant: "destructive" });
+      const message = errorMessage(err, "Please try again.");
+      if (message.toLowerCase().includes("4 free live quiz plays as a participant")) {
+        setShowParticipantPaywall(true);
+        return;
+      }
+      toast({ title: "Answer not saved", description: message, variant: "destructive" });
     }
   };
 
@@ -1141,6 +1147,25 @@ const QuizRoom = () => {
           <AlertDialogCancel disabled={submittingQuiz} className="mt-0 rounded-xl">Continue quiz</AlertDialogCancel>
           <AlertDialogAction disabled={submittingQuiz} onClick={() => { void finalizeQuiz(); }} className="rounded-xl bg-primary px-5 text-primary-foreground hover:bg-primary/90">
             Submit quiz
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+    <AlertDialog open={showParticipantPaywall} onOpenChange={setShowParticipantPaywall}>
+      <AlertDialogContent className="w-[calc(100%-2rem)] max-w-md rounded-2xl border-border/70 bg-card p-5 shadow-2xl sm:p-6">
+        <AlertDialogHeader className="space-y-2 text-left">
+          <div className="mb-1 flex h-11 w-11 items-center justify-center rounded-xl bg-primary/10 text-primary">
+            <Crown className="h-5 w-5" />
+          </div>
+          <AlertDialogTitle className="text-lg font-extrabold">You've used all 4 free quiz plays</AlertDialogTitle>
+          <AlertDialogDescription className="text-sm leading-relaxed">
+            Your free ROCKCBT account includes 4 lifetime Live Quiz plays as a participant in rooms hosted by other people. Hosting or participating in your own room does not use this allowance. You have used all 4, so your answer cannot be submitted and you cannot continue playing in other people's Live Quizzes. Upgrade to ROCKCBT PRO for a one-time payment of ₦2,500 to join unlimited quizzes. An administrator can also reset your allowance.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter className="mt-2 gap-2 sm:gap-2">
+          <AlertDialogCancel className="mt-0 rounded-xl">Maybe Later</AlertDialogCancel>
+          <AlertDialogAction onClick={() => navigate("/dashboard?payment=subscribe")} className="rounded-xl bg-primary px-5 text-primary-foreground hover:bg-primary/90">
+            Upgrade to PRO — ₦2,500
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

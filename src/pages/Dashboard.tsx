@@ -189,12 +189,12 @@ const Dashboard = () => {
   );
 
   return (
-    <div className="min-h-[100dvh] overflow-x-clip bg-[#F8FAFC]">
+    <div className="min-h-[100dvh] overflow-x-clip bg-[#EEF5FF]">
       <SEOHead title="Dashboard - ROCKCBT" description="Your personalized exam dashboard. Track progress, start practice sessions, and access all features." path="/dashboard" />
       <DesktopHeader profileName={profile.full_name} isPro={isPro} />
       <main className="mx-auto w-full max-w-[1320px] px-3 pb-28 pt-4 sm:px-5 sm:pb-8 lg:px-6 lg:pb-8 xl:px-7">
         <div className="dashboard-overview">
-          <section className="dashboard-welcome relative isolate overflow-hidden rounded-[26px] bg-gradient-to-br from-[#1E40AF] via-[#1D4ED8] to-[#2563EB] p-5 text-white shadow-lg shadow-blue-900/10 sm:p-7">
+          <section className="dashboard-welcome relative isolate overflow-hidden rounded-[26px] bg-gradient-to-br from-[#1E3A8A] via-[#1D4ED8] to-[#2563EB] p-5 text-white shadow-lg shadow-blue-900/10 sm:p-7">
             <div className="pointer-events-none absolute -right-16 -top-24 h-64 w-64 rounded-full border border-white/15 bg-white/[0.04]" />
             <div className="pointer-events-none absolute right-16 top-20 h-40 w-40 rounded-full border border-white/10 bg-white/[0.04]" />
             <div className="relative z-10 flex h-full flex-col items-start">
@@ -236,7 +236,7 @@ const Dashboard = () => {
                         </svg>
                       </span>
                     ) : (
-                      <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${index === 2 ? "bg-indigo-50" : index === 3 ? "bg-amber-50" : "bg-blue-50"}`}>
+                      <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${index === 2 ? "bg-sky-50" : index === 3 ? "bg-amber-50" : "bg-blue-50"}`}>
                         <stat.icon className={`h-5 w-5 ${stat.color}`} />
                       </span>
                     )}
@@ -259,7 +259,7 @@ const Dashboard = () => {
                 {allModeCards.map((mode, index) => {
                   const Icon = mode.icon;
                   const locked = !isPro && attemptsLeft <= 0 && mode.id !== "revision" && mode.id !== "library" && mode.id !== "live-quiz";
-                  const iconColors = ["bg-blue-50 text-blue-600", "bg-cyan-50 text-cyan-700", "bg-violet-50 text-violet-600", "bg-amber-50 text-amber-600", "bg-emerald-50 text-emerald-600", "bg-indigo-50 text-indigo-600"];
+                  const iconColors = ["bg-blue-50 text-blue-600", "bg-sky-50 text-sky-700", "bg-blue-50 text-blue-700", "bg-amber-50 text-amber-600", "bg-emerald-50 text-emerald-600", "bg-cyan-50 text-cyan-700"];
                   return (
                     <motion.div key={mode.id} whileTap={{ scale: 0.98 }} data-tour={mode.id === "library" ? "library" : mode.id === "live-quiz" ? "live-quiz" : undefined}>
                       <Card role="button" tabIndex={0} aria-label={`${mode.name}${locked ? ", locked, upgrade to Pro required" : ""}. ${mode.description}`} onKeyDown={(event) => activateCardOnKeyDown(event, () => { if (locked) { setShowSubscription(true); return; } mode.action(); })} className="h-full cursor-pointer rounded-2xl border border-slate-100 bg-white shadow-sm transition hover:border-blue-200 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2" onClick={() => { if (locked) { setShowSubscription(true); return; } mode.action(); }}>
@@ -295,7 +295,7 @@ const Dashboard = () => {
                     <motion.div key={subject.id} whileTap={{ scale: 0.97 }}>
                       <Card role="button" tabIndex={0} aria-label={`Practice ${subject.name}`} onKeyDown={(event) => activateCardOnKeyDown(event, () => navigate(`/select-subjects?mode=practice&subject=${subject.id}`))} className="h-full cursor-pointer rounded-2xl border border-slate-100 bg-white shadow-sm transition hover:border-blue-200 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2" onClick={() => navigate(`/select-subjects?mode=practice&subject=${subject.id}`)}>
                         <CardContent className="dashboard-subject-content flex min-h-16 h-full items-center gap-2.5 p-3">
-                          <span className={`dashboard-subject-icon flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${["bg-blue-50 text-blue-600","bg-indigo-50 text-indigo-600","bg-cyan-50 text-cyan-700","bg-violet-50 text-violet-600","bg-emerald-50 text-emerald-600"][index % 5]}`}><subject.icon className="h-4 w-4" /></span>
+                          <span className={`dashboard-subject-icon flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${["bg-blue-50 text-blue-600","bg-sky-50 text-sky-700","bg-cyan-50 text-cyan-700","bg-blue-100 text-blue-700","bg-emerald-50 text-emerald-600"][index % 5]}`}><subject.icon className="h-4 w-4" /></span>
                           <span className="min-w-0 flex-1">
                             <span className="dashboard-subject-name block truncate text-[13px] font-bold text-slate-800">{subject.name}</span>
                             <span className="mt-0.5 block truncate text-xs text-slate-600">Practice</span>
@@ -324,10 +324,10 @@ const Dashboard = () => {
                 </Card>
               </motion.div>
             )}
-            <Card data-tour="ai-tutor" role="button" tabIndex={0} aria-label="Open AI Tutor" onKeyDown={(event) => { if (event.target === event.currentTarget) activateCardOnKeyDown(event, () => navigate("/ai-tutor")); }} className="dashboard-ai-card cursor-pointer overflow-hidden rounded-2xl border border-indigo-100 shadow-sm transition hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2" onClick={() => navigate("/ai-tutor")}>
+            <Card data-tour="ai-tutor" role="button" tabIndex={0} aria-label="Open AI Tutor" onKeyDown={(event) => { if (event.target === event.currentTarget) activateCardOnKeyDown(event, () => navigate("/ai-tutor")); }} className="dashboard-ai-card cursor-pointer overflow-hidden rounded-2xl border border-blue-100 shadow-sm transition hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2" onClick={() => navigate("/ai-tutor")}>
               <CardContent className="p-4">
                 <div className="mb-3 flex items-center justify-between gap-2">
-                  <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-400 via-blue-500 to-violet-600 text-white shadow-sm"><Sparkles className="h-5 w-5" /></span>
+                  <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-400 via-blue-500 to-blue-700 text-white shadow-sm"><Sparkles className="h-5 w-5" /></span>
                   <Badge className="rounded-full border-0 bg-emerald-100 px-2.5 py-1 text-[10px] font-semibold text-emerald-700 hover:bg-emerald-100">• Online</Badge>
                 </div>
                 <h2 className="text-sm font-bold text-slate-900">AI Tutor</h2>

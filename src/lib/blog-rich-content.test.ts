@@ -47,8 +47,7 @@ describe("blog rich content", () => {
     expect(html).not.toContain("javascript:");
   });
 
-
- it("converts Word heading styles into semantic headings", () => {
+  it("converts Word heading styles into semantic headings", () => {
     const html = sanitizeBlogRichContent(
       '<p class="MsoHeading2" style="font-size: 16pt">Study strategy</p>',
     );
