@@ -15,10 +15,14 @@ export function sanitizeBlogRichContentForServer(html: string): string {
     allowProtocolRelative: false,
     allowedStyles: { "*": getBlogRichStyleRules() },
     transformTags: {
-      p: (_tagName, attributes) => {
-        const level = getBlogWordHeadingLevel(attributes.class, attributes.style);
-        return { tagName: level ? `h${level}` : "p", attribs: attributes };
-      },
+    p: (_tagName, attributes) => {
+  const level = getBlogWordHeadingLevel(attributes.class, attributes.style);
+  return {
+    tagName: level ? `h${level === 1 ? 2 : level}` : "p",
+    attribs: attributes,
+  };
+},
+h1: "h2",
       a: (tagName, attributes) => ({
         tagName,
         attribs: attributes.target === "_blank"
