@@ -99,6 +99,9 @@ Deno.serve(async (req: Request) => {
       return respond({ error: "Choose a total exam duration between 1 minute and 24 hours." }, 400);
     }
     if (!subjects.length || subjects.length > 12) return respond({ error: "Select between 1 and 12 subjects." }, 400);
+    if (subjects.some((subject) => subject.length > 80 || !/^[a-z0-9][a-z0-9 _-]*$/i.test(subject))) {
+      return respond({ error: "One of the selected subjects is invalid." }, 400);
+    }
     if (mode === "practice" && subjects.length !== 1) return respond({ error: "Practice mode allows one subject at a time." }, 400);
     if (mode === "cbt" && subjects.length !== 1) return respond({ error: "CBT Exam mode allows one subject at a time." }, 400);
     if (mode === "mock" && subjects.length !== 4) return respond({ error: "Mock mode requires exactly four subjects." }, 400);
