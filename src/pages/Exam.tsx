@@ -908,8 +908,8 @@ const Exam = () => {
   if (loading) {
     const preparationProgress = [0, 40, 80, 100][preparationStep];
     const preparationItems = [
-      `Connecting to ${examination || "exam"} question bank`,
-      `Loading ${requestedCount} ${subjects.map(getSubjectName).join(", ") || "exam"} (${yearParam}) questions`,
+      `Checking ${useSdashApi ? "SdashAPI" : "ROCKCBT"} question bank`,
+      `Preparing ${requestedCount} ${subjects.map(getSubjectName).join(", ") || "exam"} (${yearParam}) questions${useSdashApi ? "" : " and generating only any missing questions"}`,
       requestedDurationMinutes === 0
         ? "Initializing untimed CBT workspace..."
         : `Initializing ${requestedDurationMinutes}-minute CBT timer & interface...`,
