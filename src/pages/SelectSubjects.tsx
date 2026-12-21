@@ -249,7 +249,7 @@ const SelectSubjects = () => {
                         <GraduationCap className="h-6 w-6 mx-auto mb-2 text-primary" />
                         <p className="text-sm font-semibold">{exam}</p>
                         {catalogProvider !== "sdashapi" && (
-                          <p className="text-[11px] text-muted-foreground mt-1">{hasContent ? "Bank + AI available" : "Preparing practice"}</p>
+                          <p className="text-[11px] text-muted-foreground mt-1">{mode === "revision" ? "Question bank" : hasContent ? "Bank + AI available" : "Preparing practice"}</p>
                         )}
                       </CardContent>
                     </Card>
@@ -288,7 +288,7 @@ const SelectSubjects = () => {
                               {isHot && <span className="absolute -top-2 right-2 rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold text-primary-foreground">HOT</span>}
                               <CardContent className="flex min-h-[112px] flex-col items-center justify-center p-3 text-center">
                                 <p className="text-2xl sm:text-3xl font-bold tracking-tight">{year}</p>
-                                <p className="mt-1 text-sm text-muted-foreground">{catalogProvider === "sdashapi" ? "Past questions" : "Bank + AI"}</p>
+                                <p className="mt-1 text-sm text-muted-foreground">{mode === "revision" ? "Existing questions" : catalogProvider === "sdashapi" ? "Past questions" : "Bank + AI"}</p>
                               </CardContent>
                             </Card>
                           </motion.div>
@@ -296,7 +296,7 @@ const SelectSubjects = () => {
                       })}
                     </div>
                     )}
-                    <p className="text-[10px] text-muted-foreground">{catalogProvider === "sdashapi" ? "SdashAPI publishes global subject and year lists. Exact question availability is checked securely when you start." : "Choose a year and subject. If the local bank is short, ROCKCBT generates original AI practice questions and saves them for reuse; they are not official past-paper questions."}</p>
+                    <p className="text-[10px] text-muted-foreground">{catalogProvider === "sdashapi" ? "SdashAPI publishes global subject and year lists. Exact question availability is checked securely when you start." : mode === "revision" ? "Revision uses only questions already in the ROCKCBT bank; AI will not add new questions." : "Choose a year and subject. If the local bank is short, ROCKCBT generates original AI practice questions and saves them for reuse; they are not official past-paper questions."}</p>
                   </CardContent>
                 </Card>
               </motion.div>
