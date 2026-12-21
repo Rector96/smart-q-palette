@@ -240,7 +240,7 @@ async function ensureAiQuestionCoverage(
     // Re-read after acquiring the lock. A previous request may have finished
     // generating between this request's first bank lookup and lock acquisition.
     let latestQuery = admin.from("questions").select("question_text,subject")
-      .eq("examination", examination).eq("subject", subject).eq("is_published", true);
+      .eq("examination", examination).ilike("subject", subject).eq("is_published", true);
     if (examYear !== null) latestQuery = latestQuery.eq("year", examYear);
     const { data: latestRows, error: latestError } = await latestQuery.limit(1000);
     if (latestError) return { ok: false, status: 503, message: "We could not refresh the question bank. Please try again." };
