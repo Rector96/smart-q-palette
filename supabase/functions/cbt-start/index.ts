@@ -211,7 +211,8 @@ async function ensureAiQuestionCoverage(
     if (examYear !== null) latestQuery = latestQuery.eq("year", examYear);
     const { data: latestRows, error: latestError } = await latestQuery.limit(1000);
     if (latestError) return { ok: false, status: 503, message: "We could not refresh the question bank. Please try again." };
-    const currentRows = latestRows ?? existingRows;
+    const currentRows: Array<{ question_text: string; subject?: string }> =
+      (latestRows ?? existingRows) as Array<{ question_text: string; subject?: string }>;
     const knownTexts = new Set(currentRows.map((row) =>
       row.question_text.toLowerCase().replace(/\s+/g, " ").replace(/[^\p{L}\p{N} ]/gu, "")
     ));
