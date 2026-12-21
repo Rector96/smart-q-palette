@@ -115,7 +115,7 @@ Deno.serve(async (req: Request) => {
           subjectKey(item.subject) === subjectKey(String(row.subject)) ||
           subjectKey(item.name) === subjectKey(String(row.subject))
         );
-        const subject = match?.subject ?? String(row.subject).toLowerCase();
+        const subject = match?.subject ?? String(row.subject).toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
         const name = match?.name ?? String(row.subject);
         const key = `${row.examination}:${row.year}:${subject}`;
         revisionRows.set(key, { examination: row.examination, year: Number(row.year), subject, name });
@@ -141,7 +141,8 @@ Deno.serve(async (req: Request) => {
       );
       if (!match) {
         const value = String(row.subject).trim();
-        subjects.push({ subject: value.toLowerCase(), name: value });
+        const slug = value.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
+        if (slug) subjects.push({ subject: slug, name: value });
       }
     }
 
