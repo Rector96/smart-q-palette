@@ -151,7 +151,7 @@ async function generateAiQuestionBatch(
 }
 
 async function ensureAiQuestionCoverage(
-  admin: ReturnType<typeof createClient>,
+  admin: any,
   examination: string,
   examYear: number | null,
   subject: string,
