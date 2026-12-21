@@ -6,11 +6,45 @@ const corsHeaders = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
+const SUPPORTED_SUBJECTS = [
+  { subject: "accounting", name: "Financial Accounting" },
+  { subject: "agriculture", name: "Agricultural Science" },
+  { subject: "arabic", name: "Arabic Studies" },
+  { subject: "biology", name: "Biology" },
+  { subject: "chemistry", name: "Chemistry" },
+  { subject: "civic_education", name: "Civic Education" },
+  { subject: "commerce", name: "Commerce" },
+  { subject: "computer", name: "Computer Studies" },
+  { subject: "crs", name: "Christian Religious Studies" },
+  { subject: "current_affairs", name: "Current Affairs" },
+  { subject: "economics", name: "Economics" },
+  { subject: "english", name: "English Language" },
+  { subject: "literature", name: "Literature in English" },
+  { subject: "fine_art", name: "Fine Art" },
+  { subject: "general_science", name: "General Science" },
+  { subject: "geography", name: "Geography" },
+  { subject: "government", name: "Government" },
+  { subject: "hausa", name: "Hausa" },
+  { subject: "history", name: "History" },
+  { subject: "home_economics", name: "Home Economics" },
+  { subject: "igbo", name: "Igbo" },
+  { subject: "insurance", name: "Insurance" },
+  { subject: "irs", name: "Islamic Religious Studies" },
+  { subject: "mathematics", name: "Mathematics" },
+  { subject: "music", name: "Music" },
+  { subject: "physics", name: "Physics" },
+  { subject: "yoruba", name: "Yoruba" },
+];
+
 function respond(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
     headers: { ...corsHeaders, "Content-Type": "application/json" },
   });
+}
+
+function subjectKey(value: string) {
+  return value.toLowerCase().replace(/[^a-z0-9]/g, "");
 }
 
 Deno.serve(async (req: Request) => {
@@ -19,7 +53,7 @@ Deno.serve(async (req: Request) => {
 
   try {
     const authHeader = req.headers.get("Authorization");
-    const token = authHeader?.replace(/^Bearer\s+/i, "");
+    const token = authHeader?.replace(/^Bearer\\s+/i, "");
     if (!token || token === authHeader) return respond({ error: "Sign in to continue." }, 401);
 
     const url = Deno.env.get("SUPABASE_URL");
@@ -44,14 +78,41 @@ Deno.serve(async (req: Request) => {
 
     if (error) return respond({ error: "Could not load available examinations." }, 500);
 
-    const unique = new Map<string, { examination: string; year: number; subject: string }>();
+    // Show the supported AI-practice catalogue even when the verified local
+    // question bank is empty for a year/subject. Keep any legacy years already
+    // present in the bank so existing selections are not hidden.
+    const years = new Set<number>();
+    for (let year = 1999; year <= 2025; year++) years.add(year);
     for (const row of data ?? []) {
-      if (!row.examination || !row.year || !row.subject) continue;
-      const item = { examination: row.examination, year: row.year, subject: row.subject };
-      unique.set(`${item.examination.toUpperCase()}|${item.year}|${item.subject.toLowerCase()}`, item);
+      const year = Number(row.year);
+      if (Number.isInteger(year) && year >= 1900 && year <= new Date().getFullYear()) years.add(year);
     }
 
-    return respond({ catalog: [...unique.values()] });
+    const subjects = [...SUPPORTED_SUBJECTS];
+    for (const row of data ?? []) {
+      if (!row.subject || !String(row.subject).trim()) continue;
+      const key = subjectKey(String(row.subject));
+      const match = subjects.find((item) =>
+        subjectKey(item.subject) === key || subjectKey(item.name) === key
+      );
+      if (!match) {
+        const value = String(row.subject).trim();
+        subjects.push({ subject: value.toLowerCase(), name: value });
+      }
+    }
+
+    const catalog = ["JAMB", "WAEC", "NECO"].flatMap((examination) =>
+      [...years].sort((a, b) => b - a).flatMap((year) =>
+        subjects.map((subject) => ({
+          examination,
+          year,
+          subject: subject.subject,
+          name: subject.name,
+        }))
+      )
+    );
+
+    return respond({ catalog, questionSourceMode: "local_with_ai_fallback" });
   } catch (error) {
     console.error("cbt-catalog failed", error);
     return respond({ error: "Unable to load examinations right now." }, 500);
