@@ -30,6 +30,7 @@ type NormalizedQuestion = {
   solution: string | null;
   image: string | null;
   topic: string | null;
+  source: "sdashapi" | "question_bank";
 };
 
 function respond(body: unknown, status = 200) {
@@ -37,6 +38,15 @@ function respond(body: unknown, status = 200) {
     status,
     headers: { ...corsHeaders, "Content-Type": "application/json" },
   });
+}
+
+function shuffle<T>(items: T[]): T[] {
+  const result = [...items];
+  for (let i = result.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [result[i], result[j]] = [result[j], result[i]];
+  }
+  return result;
 }
 
 function getSourceQuestions(result: unknown): unknown[] {
@@ -78,6 +88,7 @@ function normalizeQuestions(source: unknown[], subject: string): NormalizedQuest
         answer: String(q.answer ?? "").trim().toUpperCase(),
         solution: typeof q.solution === "string" ? q.solution : null,
         image: typeof q.image === "string" ? q.image : null,
+        source: "sdashapi",
         topic: typeof q.topic === "string"
           ? q.topic.trim() || null
           : q.metadata && typeof q.metadata === "object" &&
@@ -87,12 +98,51 @@ function normalizeQuestions(source: unknown[], subject: string): NormalizedQuest
       };
     })
     .filter((q) => {
-      if (!q.question || Object.keys(q.options).length < 2 ||
+      if (!q.question || !q.options.A || !q.options.B || !q.options.C || !q.options.D ||
           !["A", "B", "C", "D", "E"].includes(q.answer) ||
           !q.options[q.answer] || seen.has(q.id)) return false;
       seen.add(q.id);
       return true;
     });
+}
+
+
+function stableBankQuestionId(id: string): string {
+  const hex = id.replace(/-/g, "").slice(0, 15);
+  return (BigInt("0x" + hex) || 1n).toString();
+}
+
+function normalizeBankQuestion(row: Record<string, unknown>, subject: string): NormalizedQuestion | null {
+  const options: Record<string, string> = {};
+  for (const [letter, column] of [["A", "option_a"], ["B", "option_b"], ["C", "option_c"], ["D", "option_d"], ["E", "option_e"]] as const) {
+    const value = row[column];
+    if (typeof value === "string" && value.trim()) options[letter] = value.trim();
+  }
+  const answer = String(row.correct_answer ?? "").trim().toUpperCase();
+  const question = typeof row.question_text === "string" ? row.question_text.trim() : "";
+  if (!question || !options[answer] || !["A", "B", "C", "D", "E"].includes(answer) ||
+      !options.A || !options.B || !options.C || !options.D || typeof row.id !== "string") return null;
+  return {
+    id: stableBankQuestionId(row.id),
+    subject,
+    question,
+    passage: typeof row.passage === "string" ? row.passage : null,
+    options,
+    answer,
+    solution: typeof row.explanation === "string" ? row.explanation : null,
+    image: typeof row.diagram_url === "string" ? row.diagram_url : null,
+    topic: typeof row.topic === "string" ? row.topic : null,
+    source: "question_bank",
+  };
+}
+
+function questionFingerprint(question: NormalizedQuestion): string {
+  const normalize = (value: string | null) => (value ?? "").toLowerCase().replace(/\s+/g, " ").trim();
+  return [
+    normalize(question.question), normalize(question.passage),
+    ...["A", "B", "C", "D", "E"].map((key) => normalize(question.options[key] ?? "")),
+    question.answer,
+  ].join("|");
 }
 
 Deno.serve(async (req: Request) => {
@@ -118,22 +168,9 @@ Deno.serve(async (req: Request) => {
     if (providerEnvironment !== "sandbox" && providerEnvironment !== "production") {
       return respond({ ok: false, message: "Invalid question-provider environment configuration." }, 500);
     }
-    const accessToken = providerEnvironment === "production"
-      ? Deno.env.get("SDASHAPI_PRODUCTION_ACCESS_TOKEN")
-      : Deno.env.get("SDASHAPI_ACCESS_TOKEN");
     if (!supabaseUrl || !serviceKey) {
       return respond({ ok: false, message: "Server configuration is incomplete." }, 500);
     }
-    if (!accessToken) {
-      return respond({
-        ok: false,
-        code: providerEnvironment === "production" ? "PRODUCTION_PROVIDER_TOKEN_MISSING" : "PROVIDER_TOKEN_MISSING",
-        message: providerEnvironment === "production"
-          ? "The production question-provider token is not configured."
-          : "The sandbox question-provider token is not configured.",
-      }, 503);
-    }
-
     const admin = createClient(supabaseUrl, serviceKey);
     const { data: userData, error: authError } = await admin.auth.getUser(token);
     if (authError || !userData.user) {
@@ -214,63 +251,145 @@ Deno.serve(async (req: Request) => {
       // Sandbox access is limited to V1; production continues using V2.
       const questionApiVersion = providerEnvironment === "sandbox" ? "v1" : "v2";
       const questions: NormalizedQuestion[] = [];
+      const sourceCounts: Record<string, { bank: number; provider: number }> = {};
 
+      // Prefer the canonical ROCKCBT bank. Only published questions with the
+      // exact examination/year/subject tuple are eligible for student use.
       for (const subject of subjects) {
-        const url = new URL(`https://sdashapi.com/api/${questionApiVersion}/q`);
-        url.searchParams.set("subject", subject);
-        url.searchParams.set("type", providerType);
-        url.searchParams.set("year", String(year));
-        url.searchParams.set("limit", String(allocations[subject]));
+        const requested = allocations[subject];
+        const { data: bankRows, error: bankError } = await admin
+          .from("questions")
+          .select("id,subject,topic,question_text,option_a,option_b,option_c,option_d,option_e,correct_answer,explanation,passage,diagram_url")
+          .eq("examination", examination)
+          .eq("year", year)
+          .ilike("subject", subject)
+          .eq("is_published", true)
+          .neq("question_source", "ai_generated")
+          .limit(500);
 
-        let upstream: Response;
-        try {
-          upstream = await fetch(url, {
-            method: "GET",
-            headers: { AccessToken: accessToken, Accept: "application/json" },
-            signal: AbortSignal.timeout(20000),
-          });
-        } catch {
+        if (bankError) {
+          console.error("Question-bank lookup failed:", bankError);
+          return respond({ ok: false, code: "QUESTION_BANK_UNAVAILABLE", message: "The question bank could not be checked safely. Please try again." }, 503);
+        }
+
+        const bankQuestions = (bankRows ?? [])
+          .map((row: Record<string, unknown>) => normalizeBankQuestion(row, subject))
+          .filter((q: NormalizedQuestion | null): q is NormalizedQuestion => q !== null);
+        const selectedBank = shuffle(bankQuestions).slice(0, requested);
+        questions.push(...selectedBank);
+        sourceCounts[subject] = { bank: selectedBank.length, provider: 0 };
+      }
+
+      const missingBySubject = Object.fromEntries(subjects.map((subject) => [
+        subject, Math.max(0, allocations[subject] - sourceCounts[subject].bank),
+      ])) as Record<string, number>;
+      const totalMissing = Object.values(missingBySubject).reduce((sum, count) => sum + count, 0);
+
+      // A full bank hit is completely provider-independent: no token check and
+      // no outbound SdashAPI request occurs.
+      if (totalMissing > 0) {
+        const accessToken = providerEnvironment === "production"
+          ? Deno.env.get("SDASHAPI_PRODUCTION_ACCESS_TOKEN")
+          : Deno.env.get("SDASHAPI_ACCESS_TOKEN");
+        if (!accessToken) {
           return respond({
-            ok: false, code: "PROVIDER_UNAVAILABLE",
-            message: "The question provider could not be reached. Please try again.",
+            ok: false,
+            code: providerEnvironment === "production" ? "PRODUCTION_PROVIDER_TOKEN_MISSING" : "PROVIDER_TOKEN_MISSING",
+            message: providerEnvironment === "production"
+              ? "The question bank is short and the production provider token is not configured."
+              : "The question bank is short and the sandbox provider token is not configured.",
+            availableFromBank: sourceCounts,
+            missingBySubject,
           }, 503);
         }
 
-        const raw = await upstream.text();
-        let result: unknown;
-        try {
-          result = JSON.parse(raw);
-        } catch {
-          return respond({ ok: false, message: "The question provider returned an invalid response." }, 502);
-        }
+        const providerType = examination === "JAMB" ? "utme" : examination === "NECO" ? "neco" : "wassce";
+        // Sandbox access is limited to V1; production continues using V2.
+        const questionApiVersion = providerEnvironment === "sandbox" ? "v1" : "v2";
 
-        if (!upstream.ok) {
-          if (upstream.status === 401) {
-            return respond({ ok: false, code: "PROVIDER_TOKEN_INVALID", message: "The provider token is invalid." }, 503);
-          }
-          if (upstream.status === 403) {
-            return respond({ ok: false, code: "PROVIDER_ACCESS_RESTRICTED", message: "This exam selection is not available on the active provider plan." }, 403);
-          }
-          if (upstream.status === 404) {
-            return respond({ ok: false, code: "NO_QUESTIONS_FOUND", message: "No questions were found for " + subject + " in " + year + "." }, 404);
-          }
-          if (upstream.status === 429) {
-            return respond({ ok: false, code: "PROVIDER_QUOTA_EXCEEDED", message: "The provider request limit has been reached. Try again later." }, 429);
-          }
-          console.error("SdashAPI upstream status:", upstream.status);
-          return respond({ ok: false, message: "Unable to fetch questions right now." }, 502);
-        }
+        for (const subject of subjects) {
+          const missing = missingBySubject[subject];
+          if (missing === 0) continue;
 
-        const normalized = normalizeQuestions(getSourceQuestions(result), subject);
-        if (normalized.length !== allocations[subject]) {
-          return respond({
-            ok: false,
-            code: "INSUFFICIENT_QUESTIONS",
-            message: "The provider returned " + normalized.length + " valid questions for " +
-              subject + ", but " + allocations[subject] + " were requested. Reduce the count or choose another year.",
-          }, 422);
+          const url = new URL(`https://sdashapi.com/api/${questionApiVersion}/q`);
+          url.searchParams.set("subject", subject);
+          url.searchParams.set("type", providerType);
+          url.searchParams.set("year", String(year));
+          url.searchParams.set("limit", String(missing));
+
+          let upstream: Response;
+          try {
+            upstream = await fetch(url, {
+              method: "GET",
+              headers: { AccessToken: accessToken, Accept: "application/json" },
+              signal: AbortSignal.timeout(20000),
+            });
+          } catch {
+            return respond({
+              ok: false, code: "PROVIDER_UNAVAILABLE",
+              message: "The question provider could not be reached. Please try again.",
+              availableFromBank: sourceCounts,
+              missingBySubject,
+            }, 503);
+          }
+
+          const raw = await upstream.text();
+          let result: unknown;
+          try {
+            result = JSON.parse(raw);
+          } catch {
+            return respond({ ok: false, message: "The question provider returned an invalid response." }, 502);
+          }
+
+          if (!upstream.ok) {
+            if (upstream.status === 401) {
+              return respond({ ok: false, code: "PROVIDER_TOKEN_INVALID", message: "The provider token is invalid." }, 503);
+            }
+            if (upstream.status === 403) {
+              return respond({ ok: false, code: "PROVIDER_ACCESS_RESTRICTED", message: "This exam selection is not available on the active provider plan." }, 403);
+            }
+            if (upstream.status === 404) {
+              return respond({ ok: false, code: "NO_QUESTIONS_FOUND", message: "No questions were found for " + subject + " in " + year + ".", availableFromBank: sourceCounts }, 404);
+            }
+            if (upstream.status === 429) {
+              return respond({ ok: false, code: "PROVIDER_QUOTA_EXCEEDED", message: "The provider request limit has been reached. Try again later." }, 429);
+            }
+            console.error("SdashAPI upstream status:", upstream.status);
+            return respond({ ok: false, message: "Unable to fetch questions right now." }, 502);
+          }
+
+          const normalized = normalizeQuestions(getSourceQuestions(result), subject);
+          const seenForSubject = new Set(questions.filter((q) => q.subject === subject).map(questionFingerprint));
+          const uniqueProviderQuestions = normalized.filter((q) => {
+            const fingerprint = questionFingerprint(q);
+            if (seenForSubject.has(fingerprint)) return false;
+            seenForSubject.add(fingerprint);
+            return true;
+          }).slice(0, missing);
+          if (uniqueProviderQuestions.length !== missing) {
+            return respond({
+              ok: false,
+              code: "INSUFFICIENT_UNIQUE_QUESTIONS",
+              message: "Only " + uniqueProviderQuestions.length + " new valid questions were available for " +
+                subject + " in " + year + "; " + missing + " additional questions were required. No incomplete exam was created.",
+              availableFromBank: sourceCounts,
+            }, 422);
+          }
+
+          questions.push(...uniqueProviderQuestions);
+          sourceCounts[subject].provider = uniqueProviderQuestions.length;
         }
-        questions.push(...normalized);
+      }
+
+      // Shuffle the combined bank/provider selection without changing each
+      // subject's requested allocation.
+      const orderedQuestions = shuffle(questions);
+      const actualCounts = Object.fromEntries(subjects.map((subject) => [
+        subject, orderedQuestions.filter((question) => question.subject === subject).length,
+      ]));
+      if (orderedQuestions.length !== Object.values(allocations).reduce((sum, count) => sum + count, 0) ||
+          subjects.some((subject) => actualCounts[subject] !== allocations[subject])) {
+        return respond({ ok: false, code: "QUESTION_ALLOCATION_MISMATCH", message: "The selected questions did not match the requested subject allocations. Please retry." }, 500);
       }
 
       const responseTemplate = {
@@ -280,9 +399,10 @@ Deno.serve(async (req: Request) => {
         subjects,
         subjectQuestionCounts: allocations,
         year,
-        total: questions.length,
+        total: orderedQuestions.length,
+        questionSources: sourceCounts,
         durationSeconds,
-        questions: questions.map((q, index) => ({
+        questions: orderedQuestions.map((q, index) => ({
           position: index + 1,
           subject: q.subject,
           question: q.question,
@@ -304,7 +424,7 @@ Deno.serve(async (req: Request) => {
           p_exam_year: year,
           p_subjects: subjects,
           p_subject_question_counts: allocations,
-          p_questions: questions,
+          p_questions: orderedQuestions,
           p_duration_seconds: durationSeconds,
           p_response_template: responseTemplate,
         },
