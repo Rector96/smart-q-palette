@@ -22,20 +22,33 @@ function shuffle<T>(items: T[]): T[] {
 }
 
 const SUBJECT_SEARCH_PATTERNS: Record<string, string[]> = {
-  accounting: ["%accounting%"],
-  agriculture: ["%agricultural%", "%agriculture%"],
-  agricultural_science: ["%agricultural%", "%agriculture%"],
-  arabic: ["%arabic%"],
-  computer: ["%computer%"],
-  crs: ["%crs%", "%crk%", "%christian religious%"],
-  civic_education: ["%civic%"],
-  current_affairs: ["%current affairs%"],
-  english: ["%english%"],
-  fine_art: ["%fine art%"],
-  general_science: ["%general science%"],
-  home_economics: ["%home economics%"],
-  irs: ["%irs%", "%irk%", "%islamic religious%"],
-  literature: ["%literature%"],
+  accounting: ["accounting", "financial accounting"],
+  agricultural_science: ["agricultural science", "agric. science", "agriculture"],
+  arabic: ["arabic", "arabic studies"],
+  biology: ["biology"],
+  chemistry: ["chemistry"],
+  civic_education: ["civic education"],
+  commerce: ["commerce"],
+  computer: ["computer", "computer studies"],
+  crs: ["crs", "crk", "christian religious studies", "christian religious knowledge"],
+  current_affairs: ["current affairs"],
+  economics: ["economics"],
+  english: ["english", "english language"],
+  literature: ["literature", "literature in english"],
+  fine_art: ["fine art"],
+  general_science: ["general science"],
+  geography: ["geography"],
+  government: ["government"],
+  hausa: ["hausa"],
+  history: ["history"],
+  home_economics: ["home economics"],
+  igbo: ["igbo"],
+  insurance: ["insurance"],
+  irs: ["irs", "irk", "islamic religious studies", "islamic religious knowledge"],
+  mathematics: ["mathematics"],
+  music: ["music"],
+  physics: ["physics"],
+  yoruba: ["yoruba"],
 };
 
 Deno.serve(async (req: Request) => {
@@ -173,7 +186,7 @@ Deno.serve(async (req: Request) => {
       const loadSubjectPool = async () => {
         let query = admin.from("questions")
           .select("id,subject,topic,year,difficulty,question_text,option_a,option_b,option_c,option_d,option_e,diagram_file,correct_answer,explanation,passage,question_type,exam_hint,verification_notes,answer_status,question_source")
-          .or((SUBJECT_SEARCH_PATTERNS[subject.toLowerCase()] ?? [`%${subject.replace(/_/g, " ")}%`]).map((pattern) => `subject.ilike.${pattern}`).join(","))
+          .or((SUBJECT_SEARCH_PATTERNS[subject.toLowerCase()] ?? [subject.replace(/_/g, " ")]).map((pattern) => `subject.ilike.${pattern}`).join(","))
           .eq("examination", examination)
           .eq("is_published", true);
         if (examYear !== null) query = query.eq("year", examYear);
