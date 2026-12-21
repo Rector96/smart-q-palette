@@ -154,7 +154,7 @@ const seenIds = new Set((seenData || []).map((s) => s.question_id));
     }));
 
     const correctOption = options.find((o) => o.originalLabel === q.correct_answer);
-    const verificationNotes = (q as typeof q & { verification_notes?: string | null }).verification_notes;
+    const questionSource = (q as typeof q & { question_source?: string | null }).question_source;
 
     return {
       id: q.id,
@@ -170,7 +170,7 @@ const seenIds = new Set((seenData || []).map((s) => s.question_id));
       diagram_url: q.diagram_url,
       question_type: q.question_type,
       exam_hint: q.exam_hint,
-      question_source: typeof verificationNotes === "string" && verificationNotes.startsWith("AI_GENERATED_PRACTICE:") ? "ai_generated" : "question_bank",
+      question_source: questionSource === "ai_generated" ? "ai_generated" : "question_bank",
     };
   });
 }
