@@ -204,7 +204,7 @@ Deno.serve(async (req: Request) => {
         const claimToken = crypto.randomUUID();
         const now = new Date();
         const nowIso = now.toISOString();
-        const leaseExpiresAt = new Date(now.getTime() + 180_000).toISOString();
+        const leaseExpiresAt = new Date(now.getTime() + 90_000).toISOString();
         const lockKey = {
           examination,
           exam_year: examYear,
