@@ -130,7 +130,7 @@ const AdminContent = () => {
     setReviewingId(question.id);
     const { error } = await supabase
       .from("questions")
-      .update({ is_published: true, answer_status: "VERIFIED" })
+      .update({ is_published: true, answer_status: "VERIFIED_KEY" })
       .eq("id", question.id)
       .eq("source_provider", "sdashapi")
       .eq("is_published", false);
