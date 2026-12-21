@@ -1,4 +1,4 @@
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { reserveExamStart } from "../_shared/exam-start-idempotency.ts";
 
 const corsHeaders = {
@@ -184,7 +184,7 @@ async function generateAiQuestionBatch(
 }
 
 async function ensureAiQuestionCoverage(
-  admin: any,
+  admin: SupabaseClient,
   examination: string,
   examYear: number | null,
   subject: string,
