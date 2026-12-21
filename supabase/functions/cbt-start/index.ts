@@ -227,7 +227,7 @@ async function ensureAiQuestionCoverage(
     for (let attempt = 0; attempt < 8; attempt++) {
       await delay(1500);
       let query = admin.from("questions").select("id", { count: "exact", head: true })
-        .eq("examination", examination).eq("subject", subject).eq("is_published", true);
+        .eq("examination", examination).ilike("subject", subject).eq("is_published", true);
       if (examYear !== null) query = query.eq("year", examYear);
       const { count, error } = await query;
       if (error) return { ok: false, status: 503, message: "We could not check the question bank. Please try again." };
@@ -245,7 +245,7 @@ async function ensureAiQuestionCoverage(
     const { data: latestRows, error: latestError } = await latestQuery.limit(1000);
     if (latestError) return { ok: false, status: 503, message: "We could not refresh the question bank. Please try again." };
     const currentRows: Array<{ question_text: string; subject?: string }> =
-      (latestRows ?? existingRows) as Array<{ question_text: string; subject?: string }>;
+      ((latestRows?.length ? latestRows : existingRows) ?? []) as Array<{ question_text: string; subject?: string }>;
     const knownTexts = new Set(currentRows.map((row) =>
       row.question_text.toLowerCase().replace(/\s+/g, " ").replace(/[^\p{L}\p{N} ]/gu, "")
     ));
@@ -266,7 +266,7 @@ async function ensureAiQuestionCoverage(
       const rows = unique.map((question) => ({
         examination,
         year: examYear,
-        subject: currentRows[0]?.subject || subject,
+        subject: currentRows[0]?.subject || existingRows[0]?.subject || subject,
         topic: question.topic || "General",
         difficulty: question.difficulty || "medium",
         question_text: question.question_text,
