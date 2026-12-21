@@ -405,18 +405,43 @@ const SelectSubjects = () => {
                   <div className="flex items-center gap-2"><Hash className="h-4 w-4 text-primary" /><Label className="text-sm font-semibold">{isMock ? "Questions per Subject" : "Number of Questions"}</Label></div>
                   <span className="text-xs font-semibold text-primary">{totalQuestionCount} total</span>
                 </div>
-                {selected.map((subject) => (
-                  <div key={subject} className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 pb-3 last:border-0 last:pb-0">
-                    <Label htmlFor={`question-count-${subject}`} className="text-sm font-medium">{getSubjectLabel(subject)}</Label>
-                    <div className="flex flex-wrap items-center justify-end gap-2">
-                      {[10, 20, 40, maxQuestionsPerSubject].map((preset) => (
-                        <Button key={preset} type="button" size="sm" variant={Number(questionCounts[subject]) === preset ? "default" : "outline"} className="h-11 min-w-11 px-3 text-xs" onClick={() => setQuestionCounts((current) => ({ ...current, [subject]: String(preset) }))}>{preset}</Button>
-                      ))}
-                      <Input id={`question-count-${subject}`} type="text" inputMode="numeric" value={questionCounts[subject] ?? ""} onChange={(event) => setQuestionCounts((current) => ({ ...current, [subject]: event.target.value.replace(/\D/g, "").slice(0, 2) }))} className="h-11 w-20 text-sm" placeholder="10" />
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  {selected.map((subject) => (
+                    <div
+                      key={subject}
+                      className="min-w-0 rounded-xl border border-border/60 bg-muted/20 p-3 sm:p-4"
+                    >
+                      <Label htmlFor={`question-count-${subject}`} className="mb-2 block text-sm font-semibold">
+                        {getSubjectLabel(subject)}
+                      </Label>
+                      <div className="flex items-center gap-3">
+                        <Input
+                          id={`question-count-${subject}`}
+                          type="number"
+                          inputMode="numeric"
+                          min={1}
+                          max={maxQuestionsPerSubject}
+                          step={1}
+                          value={questionCounts[subject] ?? ""}
+                          onChange={(event) => setQuestionCounts((current) => ({
+                            ...current,
+                            [subject]: event.target.value,
+                          }))}
+                          className="h-12 min-w-0 flex-1 text-base tabular-nums"
+                          placeholder="Enter questions"
+                          aria-describedby={`question-count-help-${subject}`}
+                        />
+                        <span className="shrink-0 text-xs text-muted-foreground">questions</span>
+                      </div>
+                      <p id={`question-count-help-${subject}`} className="mt-2 text-xs text-muted-foreground">
+                        Enter 1–{maxQuestionsPerSubject}
+                      </p>
                     </div>
-                  </div>
-                ))}
-                <p className="text-xs text-muted-foreground">Choose 1–{maxQuestionsPerSubject} questions for each subject. The total updates automatically.</p>
+                  ))}
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Enter the number of questions you want for each subject. You can clear and replace any value; the combined total updates automatically.
+                </p>
               </CardContent>
             </Card>
 
