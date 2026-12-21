@@ -83,6 +83,16 @@ Deno.serve(async (req: Request) => {
     const { data: authData, error: authError } = await admin.auth.getUser(token);
     if (authError || !authData.user) return respond({ error: "Your session is invalid. Please sign in again." }, 401);
 
+    let requestMode = "";
+    try {
+      const body = await req.json();
+      if (body && typeof body === "object" && typeof body.mode === "string") {
+        requestMode = body.mode;
+      }
+    } catch {
+      // Older clients may send an empty body.
+    }
+
     const { data, error } = await admin.from("questions")
       .select("examination,year,subject")
       .eq("is_published", true)
@@ -95,9 +105,26 @@ Deno.serve(async (req: Request) => {
 
     if (error) return respond({ error: "Could not load available examinations." }, 500);
 
-    // Show the supported AI-practice catalogue even when the verified local
-    // question bank is empty for a year/subject. Keep any legacy years already
-    // present in the bank so existing selections are not hidden.
+    // Revision is intentionally restricted to questions already in the bank;
+    // never create new AI questions for a spaced-repetition review session.
+    if (requestMode === "revision") {
+      const revisionRows = new Map<string, { examination: string; year: number; subject: string; name: string }>();
+      for (const row of data ?? []) {
+        if (!row.examination || !row.year || !row.subject) continue;
+        const match = SUPPORTED_SUBJECTS.find((item) =>
+          subjectKey(item.subject) === subjectKey(String(row.subject)) ||
+          subjectKey(item.name) === subjectKey(String(row.subject))
+        );
+        const subject = match?.subject ?? String(row.subject).toLowerCase();
+        const name = match?.name ?? String(row.subject);
+        const key = `${row.examination}:${row.year}:${subject}`;
+        revisionRows.set(key, { examination: row.examination, year: Number(row.year), subject, name });
+      }
+      return respond({ catalog: [...revisionRows.values()], questionSourceMode: "existing_bank_only" });
+    }
+
+    // Show the supported AI-practice catalogue even when the local question
+    // bank is empty for a year/subject. Keep any legacy years already present.
     const years = new Set<number>();
     for (let year = 1999; year <= 2025; year++) years.add(year);
     for (const row of data ?? []) {
