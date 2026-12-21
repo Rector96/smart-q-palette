@@ -116,7 +116,7 @@ export async function generateAiQuestionBatch(
 
   for (const provider of providers) {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 25000);
+    const timeout = setTimeout(() => controller.abort(), 30000);
     try {
       const response = await fetch(provider.url, {
         method: "POST",
@@ -149,6 +149,10 @@ export async function generateAiQuestionBatch(
       console.error(`${provider.name} returned no valid question objects.`);
     } catch (error) {
       console.error(`${provider.name} question generation failed:`, error);
+      if (controller.signal.aborted) {
+        // Do not immediately spend tokens on a second provider after a timeout.
+        break;
+      }
     } finally {
       clearTimeout(timeout);
     }
