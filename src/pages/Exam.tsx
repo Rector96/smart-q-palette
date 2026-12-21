@@ -1212,7 +1212,7 @@ const Exam = () => {
         <main className="exam-question-main w-full px-3 py-4 sm:px-4 sm:py-6">
           {questions.some((question) => question.question_source === "ai_generated") && (
             <div role="note" className="mx-auto mb-3 max-w-4xl rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs leading-relaxed text-amber-950">
-              <strong>AI-generated practice:</strong> This session includes original AI-created questions because the local question bank did not have enough questions. They are not authenticated past-paper questions, and their answers have not been independently verified.
+              <strong>AI-generated practice:</strong> This session includes original AI-created questions because the local question bank did not have enough questions. They are not authenticated past-paper questions, and their answers may require independent verification.
             </div>
           )}
           {currentQuestion && (
