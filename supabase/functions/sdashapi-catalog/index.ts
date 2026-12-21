@@ -59,12 +59,8 @@ Deno.serve(async (req: Request) => {
       });
     }
 
-    const accessToken = providerEnvironment === "production"
-      ? Deno.env.get("SDASHAPI_PRODUCTION_ACCESS_TOKEN")
-      : Deno.env.get("SDASHAPI_ACCESS_TOKEN");
-    // Keep the local test catalog only when sandbox mode has no token.
+    const accessToken = Deno.env.get("SDASHAPI_PRODUCTION_ACCESS_TOKEN");
     if (!accessToken) {
-      if (providerEnvironment === "sandbox") return respond({ ok: true, active: false });
       return respond({
         ok: false,
         active: false,
