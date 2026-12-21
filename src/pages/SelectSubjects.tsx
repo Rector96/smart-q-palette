@@ -77,7 +77,9 @@ const SelectSubjects = () => {
     };
     const loadCatalog = async () => {
       setCatalogLoading(true);
-      const { data: providerData, error: providerError } = await supabase.functions.invoke("sdashapi-catalog", { body: {} });
+      const { data: providerData, error: providerError } = mode === "revision"
+        ? { data: null, error: null }
+        : await supabase.functions.invoke("sdashapi-catalog", { body: {} });
       if (!active) return;
       if (!providerError && providerData?.active === true && Array.isArray(providerData.catalog)) {
         setCatalogProvider("sdashapi");
@@ -85,7 +87,7 @@ const SelectSubjects = () => {
       } else {
         // The SdashAPI catalogue function may not be deployed until provider activation.
         // Keep the unified setup usable with the existing local question bank in the meantime.
-        const { data, error } = await supabase.functions.invoke("cbt-catalog", { body: {} });
+        const { data, error } = await supabase.functions.invoke("cbt-catalog", { body: { mode } });
         if (!active) return;
         if (error || !Array.isArray(data?.catalog)) {
           setCatalogError(
@@ -106,7 +108,7 @@ const SelectSubjects = () => {
     return () => { active = false; };
   }, []);
 
-  // Only show years that have published questions for this examination.
+  // AI practice supports the full year range; revision remains bank-backed.
   const availableYears = useMemo(
     () => [...new Set(catalog
       .filter((item) => item.examination === examination)
