@@ -1,5 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { reserveExamStart } from "../_shared/exam-start-idempotency.ts";
+import { failExamStartReservation, reserveExamStart } from "../_shared/exam-start-idempotency.ts";
+import { generateAiQuestionBatch } from "../_shared/ai-question-generator.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -20,9 +21,42 @@ function shuffle<T>(items: T[]): T[] {
   return result;
 }
 
+const SUBJECT_SEARCH_PATTERNS: Record<string, string[]> = {
+  accounting: ["accounting", "financial accounting"],
+  agricultural_science: ["agricultural science", "agric. science", "agriculture"],
+  arabic: ["arabic", "arabic studies"],
+  biology: ["biology"],
+  chemistry: ["chemistry"],
+  civic_education: ["civic education"],
+  commerce: ["commerce"],
+  computer: ["computer", "computer studies"],
+  crs: ["crs", "crk", "christian religious studies", "christian religious knowledge"],
+  current_affairs: ["current affairs"],
+  economics: ["economics"],
+  english: ["english", "english language"],
+  literature: ["literature", "literature in english"],
+  fine_art: ["fine art"],
+  general_science: ["general science"],
+  geography: ["geography"],
+  government: ["government"],
+  hausa: ["hausa"],
+  history: ["history"],
+  home_economics: ["home economics"],
+  igbo: ["igbo"],
+  insurance: ["insurance"],
+  irs: ["irs", "irk", "islamic religious studies", "islamic religious knowledge"],
+  mathematics: ["mathematics"],
+  music: ["music"],
+  physics: ["physics"],
+  yoruba: ["yoruba"],
+};
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return respond({ error: "Method not allowed" }, 405);
+
+  let releaseFailedReservation: (() => Promise<unknown>) | null = null;
+  let reservationCompleted = false;
 
   try {
     const authHeader = req.headers.get("Authorization");
@@ -81,6 +115,9 @@ Deno.serve(async (req: Request) => {
       return respond({ error: "Choose a total exam duration between 1 minute and 24 hours." }, 400);
     }
     if (!subjects.length || subjects.length > 12) return respond({ error: "Select between 1 and 12 subjects." }, 400);
+    if (subjects.some((subject) => subject.length > 80 || !/^[a-z0-9][a-z0-9 _&./-]*$/i.test(subject))) {
+      return respond({ error: "One of the selected subjects is invalid." }, 400);
+    }
     if (mode === "practice" && subjects.length !== 1) return respond({ error: "Practice mode allows one subject at a time." }, 400);
     if (mode === "cbt" && subjects.length !== 1) return respond({ error: "CBT Exam mode allows one subject at a time." }, 400);
     if (mode === "mock" && subjects.length !== 4) return respond({ error: "Mock mode requires exactly four subjects." }, 400);
@@ -92,6 +129,22 @@ Deno.serve(async (req: Request) => {
       .select("trial_count, is_subscribed").eq("user_id", user.id).single();
     if (profileError || !profile) return respond({ error: "Your student profile could not be loaded." }, 404);
     if (!profile.is_subscribed && profile.trial_count >= 3) return respond({ error: "TRIAL_LIMIT_REACHED" }, 403);
+    const reservation = await reserveExamStart(admin, user.id, "local", requestBody.requestId, {
+      mode, subjects, examination, examYear, subjectQuestionCounts, allowedDurationSeconds, adaptive,
+    }, 300);
+    if (reservation.response) return respond(reservation.response, reservation.status);
+    if (reservation.status !== 200 || !reservation.requestId || !reservation.claimToken) {
+      return respond(reservation.response ?? { error: "Could not safely prepare this exam." }, reservation.status);
+    }
+    releaseFailedReservation = () => failExamStartReservation(
+      admin,
+      user.id,
+      "local",
+      reservation.requestId,
+      reservation.claimToken,
+      "Exam preparation failed before the session was completed.",
+    );
+
 
     const dueReviewIds = new Set<string>();
     if (mode === "revision") {
@@ -123,19 +176,171 @@ Deno.serve(async (req: Request) => {
       passage: string | null;
       question_type: string | null;
       exam_hint: string | null;
+      verification_notes: string | null;
+      answer_status: string;
+      question_source: string;
     };
 
     const questionPools = new Map<string, ExamQuestion[]>();
-    for (const subject of subjects) {
-      let questionQuery = admin.from("questions")
-        .select("id,subject,topic,year,difficulty,question_text,option_a,option_b,option_c,option_d,option_e,diagram_file,correct_answer,explanation,passage,question_type,exam_hint")
-        .eq("subject", subject)
-        .eq("examination", examination)
-        .eq("is_published", true);
-      if (examYear !== null) questionQuery = questionQuery.eq("year", examYear);
-      const { data, error } = await questionQuery.limit(1000);
-      if (error) return respond({ error: "Could not load the question bank." }, 500);
-      questionPools.set(subject, data ?? []);
+    const prepareSubjectPool = async (subject: string): Promise<{ pool?: ExamQuestion[]; error?: Response }> => {
+      const loadSubjectPool = async () => {
+        let query = admin.from("questions")
+          .select("id,subject,topic,year,difficulty,question_text,option_a,option_b,option_c,option_d,option_e,diagram_file,correct_answer,explanation,passage,question_type,exam_hint,verification_notes,answer_status,question_source")
+          .or((SUBJECT_SEARCH_PATTERNS[subject.toLowerCase()] ?? [subject]).map((pattern) => `subject.ilike."${pattern}"`).join(","))
+          .eq("examination", examination)
+          .eq("is_published", true);
+        if (examYear !== null) query = query.eq("year", examYear);
+        return await query.limit(1000);
+      };
+
+      const { data, error } = await loadSubjectPool();
+      if (error) return { error: respond({ error: "Could not load the question bank." }, 500) };
+      let subjectPool = data ?? [];
+      const requiredCount = Number(subjectQuestionCounts[subject]);
+
+      // Revision must use questions already assigned for review. Other modes can
+      // fill a short local bank with one shared, cached AI batch for this selection.
+      if (mode !== "revision" && examYear !== null && subjectPool.length < requiredCount) {
+        const claimToken = crypto.randomUUID();
+        const now = new Date();
+        const nowIso = now.toISOString();
+        const leaseExpiresAt = new Date(now.getTime() + 90_000).toISOString();
+        const lockKey = {
+          examination,
+          exam_year: examYear,
+          subject: subject.toLowerCase(),
+        };
+
+        const { data: insertedLock, error: insertLockError } = await admin
+          .from("ai_question_generation_locks")
+          .insert({ ...lockKey, claim_token: claimToken, lease_expires_at: leaseExpiresAt })
+          .select("claim_token")
+          .maybeSingle();
+
+        let lockAcquired = Boolean(insertedLock);
+        if (!lockAcquired && insertLockError?.code !== "23505") {
+          console.error("AI question lock insert failed:", insertLockError);
+          return { error: respond({ error: "AI question preparation is temporarily unavailable." }, 503) };
+        }
+
+        if (!lockAcquired) {
+          const { data: reclaimedLock, error: reclaimError } = await admin
+            .from("ai_question_generation_locks")
+            .update({ claim_token: claimToken, lease_expires_at: leaseExpiresAt })
+            .eq("examination", lockKey.examination)
+            .eq("exam_year", lockKey.exam_year)
+            .eq("subject", lockKey.subject)
+            .lt("lease_expires_at", nowIso)
+            .select("claim_token")
+            .maybeSingle();
+          if (reclaimError) {
+            console.error("AI question lock reclaim failed:", reclaimError);
+            return { error: respond({ error: "AI question preparation is temporarily unavailable." }, 503) };
+          }
+          lockAcquired = Boolean(reclaimedLock);
+        }
+
+        if (!lockAcquired) {
+          return {
+            error: respond({
+              error: `Questions for ${subject} are being prepared for other students. Please wait briefly and try again.`,
+              code: "AI_QUESTION_GENERATION_IN_PROGRESS",
+            }, 409),
+          };
+        }
+
+        try {
+          // Recheck after acquiring the lock; another request may have filled the
+          // shared bank while this request was waiting.
+          const refreshed = await loadSubjectPool();
+          if (refreshed.error) return { error: respond({ error: "Could not refresh the question bank." }, 500) };
+          subjectPool = refreshed.data ?? [];
+
+          const missingCount = Math.max(0, requiredCount - subjectPool.length);
+          if (missingCount > 0) {
+            const generated = await generateAiQuestionBatch(examination as "JAMB" | "WAEC" | "NECO", examYear, subject, missingCount);
+            const existingTexts = new Set(subjectPool.map((question) =>
+              question.question_text.trim().toLowerCase().replace(/\s+/g, " ")
+            ));
+            const rows = generated
+              .filter((question) => !existingTexts.has(question.question_text.trim().toLowerCase().replace(/\s+/g, " ")))
+              .map((question) => ({
+                subject: subject.toLowerCase(),
+                topic: question.topic || "General",
+                year: examYear,
+                difficulty: question.difficulty,
+                question_text: question.question_text,
+                option_a: question.option_a,
+                option_b: question.option_b,
+                option_c: question.option_c,
+                option_d: question.option_d,
+                correct_answer: question.correct_answer,
+                explanation: question.explanation || null,
+                passage: question.passage || null,
+                examination,
+                answer_status: "UNVERIFIED",
+                question_source: "ai_generated",
+                verification_notes: "Original AI-generated practice question; not an authenticated official past-paper question.",
+                is_published: true,
+              }));
+
+            if (rows.length > 0) {
+              const { error: insertQuestionsError } = await admin.from("questions").insert(rows);
+              if (insertQuestionsError) {
+                console.error("Could not save generated question batch:", insertQuestionsError);
+                return { error: respond({ error: "Generated questions could not be saved. Please try again." }, 500) };
+              }
+            }
+
+            // Keep any valid partial batch. A retry only generates the remaining
+            // missing questions instead of paying for the same questions again.
+            const afterGeneration = await loadSubjectPool();
+            if (afterGeneration.error) return { error: respond({ error: "Could not load the prepared questions." }, 500) };
+            subjectPool = afterGeneration.data ?? [];
+          }
+        } catch (generationError) {
+          console.error("AI question generation failed:", generationError);
+          const reason = generationError instanceof Error ? generationError.message : "";
+          if (reason.includes("not configured")) {
+            return {
+              error: respond({
+                error: "AI question generation is not configured. Add GROQ_API_KEY or GEMINI_API_KEY to Supabase Edge Function secrets.",
+                code: "AI_QUESTION_PROVIDER_NOT_CONFIGURED",
+              }, 503),
+            };
+          }
+          return {
+            error: respond({
+              error: "We could not prepare enough questions right now. Please try again shortly.",
+              code: "AI_QUESTION_GENERATION_FAILED",
+            }, 503),
+          };
+        } finally {
+          const { error: releaseError } = await admin
+            .from("ai_question_generation_locks")
+            .delete()
+            .eq("examination", lockKey.examination)
+            .eq("exam_year", lockKey.exam_year)
+            .eq("subject", lockKey.subject)
+            .eq("claim_token", claimToken);
+          if (releaseError) console.error("Could not release AI question lock:", releaseError);
+        }
+      }
+
+      return { pool: subjectPool };
+    };
+
+    // At most two subject batches run concurrently. This keeps four-subject mock
+    // exams within the free Edge Function wall-clock limit without a burst of
+    // provider requests that could trigger free-tier rate limits.
+    for (let offset = 0; offset < subjects.length; offset += 2) {
+      const batch = await Promise.all(subjects.slice(offset, offset + 2).map(async (subject) => ({
+        subject,
+        ...(await prepareSubjectPool(subject)),
+      })));
+      const failed = batch.find((item) => item.error);
+      if (failed?.error) return failed.error;
+      for (const item of batch) questionPools.set(item.subject, item.pool ?? []);
     }
 
     const candidateQuestionIds = [...new Set(
@@ -155,9 +360,22 @@ Deno.serve(async (req: Request) => {
     const allQuestions: ExamQuestion[] = [];
     for (const subject of subjects) {
       const count = Number(subjectQuestionCounts[subject]);
-      const shuffled = shuffle(questionPools.get(subject) ?? []);
+      const subjectPool = questionPools.get(subject) ?? [];
+      const verifiedPool = subjectPool.filter((question) =>
+        question.answer_status === "VERIFIED_KEY" || question.answer_status === "SOLVED"
+      );
+      const otherPool = subjectPool.filter((question) =>
+        question.answer_status !== "VERIFIED_KEY" && question.answer_status !== "SOLVED"
+      );
+      const shuffled = [...shuffle(verifiedPool), ...shuffle(otherPool)];
       if (shuffled.length < count) {
-        return respond({ error: `${subject} has only ${shuffled.length} available questions for the selected examination and year.` }, 400);
+        if (mode === "revision") {
+          return respond({ error: `${subject} has only ${shuffled.length} questions available for revision right now.` }, 400);
+        }
+        return respond({
+          error: `We prepared ${shuffled.length} of ${count} questions for ${subject}. Please retry; saved questions will be reused and only the missing questions will be generated.`,
+          code: "AI_QUESTION_BANK_INCOMPLETE",
+        }, 503);
       }
       let unseen = shuffled.filter((q) => !seen.has(q.id));
       let previouslySeen = shuffled.filter((q) => seen.has(q.id));
@@ -285,14 +503,6 @@ Deno.serve(async (req: Request) => {
       return respond({ error: "We could not prepare the exact number of questions requested. Please try again." }, 500);
     }
 
-    const reservation = await reserveExamStart(admin, user.id, "local", requestBody.requestId, {
-      mode, subjects, examination, examYear, subjectQuestionCounts, allowedDurationSeconds, adaptive,
-    });
-    if (reservation.response) return respond(reservation.response, reservation.status);
-    if (reservation.status !== 200 || !reservation.requestId || !reservation.claimToken) {
-      return respond(reservation.response ?? { error: "Could not safely prepare this exam." }, reservation.status);
-    }
-
     const questions = prepared.map((item) => ({
       id: item.question.id, subject: item.question.subject, topic: item.question.topic,
       year: item.question.year, difficulty: item.question.difficulty,
@@ -300,6 +510,7 @@ Deno.serve(async (req: Request) => {
       ...((mode === "practice" || mode === "revision") ? { correct_answer: item.displayedCorrect, explanation: item.question.explanation } : {}),
       passage: item.question.passage, diagram_url: item.question.diagram_file, question_type: item.question.question_type,
       exam_hint: item.question.exam_hint,
+      question_source: item.question.question_source === "ai_generated" ? "ai_generated" : "question_bank",
     }));
     const { data: responsePayload, error: sessionError } = await admin.rpc("create_idempotent_cbt_exam_session", {
       p_user_id: user.id,
@@ -329,9 +540,14 @@ Deno.serve(async (req: Request) => {
       console.error("Atomic exam session creation returned an invalid response.");
       return respond({ error: "Could not create your exam session. Please try again." }, 500);
     }
+    reservationCompleted = true;
     return respond(responsePayload);
   } catch (error) {
     console.error("cbt-start failed", error);
     return respond({ error: "Unable to start the exam right now." }, 500);
+  } finally {
+    if (releaseFailedReservation && !reservationCompleted) {
+      await releaseFailedReservation();
+    }
   }
 });

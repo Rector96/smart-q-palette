@@ -908,8 +908,8 @@ const Exam = () => {
   if (loading) {
     const preparationProgress = [0, 40, 80, 100][preparationStep];
     const preparationItems = [
-      `Connecting to ${examination || "exam"} question bank`,
-      `Loading ${requestedCount} ${subjects.map(getSubjectName).join(", ") || "exam"} (${yearParam}) questions`,
+      `Checking ${useSdashApi ? "SdashAPI" : "ROCKCBT"} question bank`,
+      `Preparing ${requestedCount} ${subjects.map(getSubjectName).join(", ") || "exam"} (${yearParam}) questions${useSdashApi ? "" : " and generating only any missing questions"}`,
       requestedDurationMinutes === 0
         ? "Initializing untimed CBT workspace..."
         : `Initializing ${requestedDurationMinutes}-minute CBT timer & interface...`,
@@ -1210,6 +1210,11 @@ const Exam = () => {
       {/* Main Content */}
       <div className="exam-workspace flex-1">
         <main className="exam-question-main w-full px-3 py-4 sm:px-4 sm:py-6">
+          {questions.some((question) => question.question_source === "ai_generated") && (
+            <div role="note" className="mx-auto mb-3 max-w-4xl rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs leading-relaxed text-amber-950">
+              <strong>AI-generated practice:</strong> This session includes original AI-created questions because the local question bank did not have enough questions. They are not authenticated past-paper questions, and their answers may require independent verification.
+            </div>
+          )}
           {currentQuestion && (
             <AnimatePresence mode="wait">
               <motion.div ref={questionCardRef} data-tour="exam-question" className={cn("exam-question-card scroll-mt-24", currentQuestion.passage && "has-comprehension")} key={`${activeSubject}-${currentIndex}`} initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} transition={{ duration: 0.2 }} onAnimationComplete={() => questionCardRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}>

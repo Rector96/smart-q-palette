@@ -46,6 +46,7 @@ jobs:
       - name: Check Supabase Edge Functions
         run: |
           deno check supabase/functions/cbt-start/index.ts
+          deno check supabase/functions/cbt-catalog/index.ts
           deno check supabase/functions/cbt-submit/index.ts
           deno check supabase/functions/custom-exam/index.ts
           deno check supabase/functions/sdashapi-catalog/index.ts

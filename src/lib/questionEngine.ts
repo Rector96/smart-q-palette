@@ -14,6 +14,7 @@ export interface QuestionWithShuffledOptions {
   diagram_url: string | null;
   question_type: string | null;
   exam_hint: string | null;
+  question_source?: "ai_generated" | "question_bank";
 }
 
 function shuffleArray<T>(array: T[]): T[] {
@@ -153,6 +154,7 @@ const seenIds = new Set((seenData || []).map((s) => s.question_id));
     }));
 
     const correctOption = options.find((o) => o.originalLabel === q.correct_answer);
+    const questionSource = (q as typeof q & { question_source?: string | null }).question_source;
 
     return {
       id: q.id,
@@ -168,6 +170,7 @@ const seenIds = new Set((seenData || []).map((s) => s.question_id));
       diagram_url: q.diagram_url,
       question_type: q.question_type,
       exam_hint: q.exam_hint,
+      question_source: questionSource === "ai_generated" ? "ai_generated" : "question_bank",
     };
   });
 }
