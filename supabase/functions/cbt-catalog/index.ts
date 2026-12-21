@@ -44,7 +44,24 @@ function respond(body: unknown, status = 200) {
 }
 
 function subjectKey(value: string) {
-  return value.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const key = value.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const aliases: Record<string, string> = {
+    financialaccounting: "accounting",
+    agriculturalscience: "agriculture",
+    agric: "agriculture",
+    arabicstudies: "arabic",
+    computerscience: "computer",
+    computerstudies: "computer",
+    christianreligiousstudies: "crs",
+    christianreligiousknowledge: "crs",
+    crk: "crs",
+    englishlanguage: "english",
+    literatureinenglish: "literature",
+    islamicreligiousstudies: "irs",
+    islamicreligiousknowledge: "irs",
+    irk: "irs",
+  };
+  return aliases[key] ?? key;
 }
 
 Deno.serve(async (req: Request) => {
