@@ -142,13 +142,14 @@ Deno.serve(async (req: Request) => {
       question_type: string | null;
       exam_hint: string | null;
       verification_notes: string | null;
+      answer_status: string;
     };
 
     const questionPools = new Map<string, ExamQuestion[]>();
     for (const subject of subjects) {
       const loadSubjectPool = async () => {
         let query = admin.from("questions")
-          .select("id,subject,topic,year,difficulty,question_text,option_a,option_b,option_c,option_d,option_e,diagram_file,correct_answer,explanation,passage,question_type,exam_hint,verification_notes")
+          .select("id,subject,topic,year,difficulty,question_text,option_a,option_b,option_c,option_d,option_e,diagram_file,correct_answer,explanation,passage,question_type,exam_hint,verification_notes,answer_status")
           .or((SUBJECT_SEARCH_PATTERNS[subject.toLowerCase()] ?? [`%${subject.replace(/_/g, " ")}%`]).map((pattern) => `subject.ilike.${pattern}`).join(","))
           .eq("examination", examination)
           .eq("is_published", true);
@@ -296,7 +297,14 @@ Deno.serve(async (req: Request) => {
     const allQuestions: ExamQuestion[] = [];
     for (const subject of subjects) {
       const count = Number(subjectQuestionCounts[subject]);
-      const shuffled = shuffle(questionPools.get(subject) ?? []);
+      const subjectPool = questionPools.get(subject) ?? [];
+      const verifiedPool = subjectPool.filter((question) =>
+        question.answer_status === "VERIFIED_KEY" || question.answer_status === "SOLVED"
+      );
+      const otherPool = subjectPool.filter((question) =>
+        question.answer_status !== "VERIFIED_KEY" && question.answer_status !== "SOLVED"
+      );
+      const shuffled = [...shuffle(verifiedPool), ...shuffle(otherPool)];
       if (shuffled.length < count) {
         return respond({ error: `${subject} has only ${shuffled.length} available questions for the selected examination and year.` }, 400);
       }
