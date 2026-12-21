@@ -108,7 +108,7 @@ function normalizeQuestions(source: unknown[], subject: string): NormalizedQuest
 
 
 function stableBankQuestionId(id: string): string {
-  const hex = id.replace(/-/g, "").slice(0, 15);
+  const hex = id.replace(/-/g, "").slice(0, 14);
   return (BigInt("0x" + hex) || 1n).toString();
 }
 
