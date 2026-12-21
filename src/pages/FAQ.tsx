@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import Logo from "@/components/Logo";
 import SEOHead from "@/components/SEOHead";
+import PublicPageFooter from "@/components/PublicPageFooter";
 
 const faqs = [
   { q: "What is ROCKCBT?", a: "ROCKCBT is an AI-powered CBT preparation platform that helps students practice with real exam-style questions for JAMB, WAEC, NECO and more, get instant AI explanations, and track their progress." },
@@ -41,6 +42,7 @@ const FAQ = () => {
           ))}
         </Accordion>
       </main>
+      <PublicPageFooter />
     </div>
   );
 };
