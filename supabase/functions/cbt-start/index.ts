@@ -431,10 +431,6 @@ Deno.serve(async (req: Request) => {
       }
       let unseen = shuffled.filter((q) => !seen.has(q.id));
       let previouslySeen = shuffled.filter((q) => seen.has(q.id));
-      const shuffleBySource = (items: ExamQuestion[]) => [
-        ...shuffle(items.filter((q) => q.question_source !== "ai_generated")),
-        ...shuffle(items.filter((q) => q.question_source === "ai_generated")),
-      ];
       // Measure coverage within this subject only; seen also contains other subjects.
       const subjectSeenRatio = previouslySeen.length / Math.max(shuffled.length, 1);
       if (unseen.length < count && previouslySeen.length > 0 && subjectSeenRatio >= 0.8) {
