@@ -448,7 +448,12 @@ Deno.serve(async (req: Request) => {
       const otherPreviouslySeen = previouslySeen.filter((q) => !dueSet.has(q.id));
       const pool = mode === "revision"
         ? [...shuffle(dueQuestions), ...shuffle(otherPreviouslySeen), ...shuffle(unseen.filter((q) => !dueSet.has(q.id)))]
-        : [...shuffleBySource(unseen), ...shuffleBySource(previouslySeen)];
+        : [
+          ...shuffle(unseen.filter((q) => q.question_source !== "ai_generated")),
+          ...shuffle(previouslySeen.filter((q) => q.question_source !== "ai_generated")),
+          ...shuffle(unseen.filter((q) => q.question_source === "ai_generated")),
+          ...shuffle(previouslySeen.filter((q) => q.question_source === "ai_generated")),
+        ];
 
       if (adaptive) {
         const { data: masteryRows, error: masteryError } = await admin.from("student_topic_mastery")
