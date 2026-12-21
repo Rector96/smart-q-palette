@@ -265,7 +265,7 @@ Deno.serve(async (req: Request) => {
                 examination,
                 answer_status: "UNVERIFIED",
                 question_source: "ai_generated",
-                verification_notes: "Original AI-generated practice question. Not an authenticated official past-paper question; answer not independently verified.",
+                verification_notes: "Original AI-generated practice question; not an authenticated official past-paper question.",
                 is_published: true,
               }));
 
