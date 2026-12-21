@@ -261,6 +261,13 @@ Deno.serve(async (req: Request) => {
           }
         } catch (generationError) {
           console.error("AI question generation failed:", generationError);
+          const reason = generationError instanceof Error ? generationError.message : "";
+          if (reason.includes("not configured")) {
+            return respond({
+              error: "AI question generation is not configured. Add GROQ_API_KEY or GEMINI_API_KEY to Supabase Edge Function secrets.",
+              code: "AI_QUESTION_PROVIDER_NOT_CONFIGURED",
+            }, 503);
+          }
           return respond({
             error: "We could not prepare enough questions right now. Please try again shortly.",
             code: "AI_QUESTION_GENERATION_FAILED",
@@ -306,7 +313,13 @@ Deno.serve(async (req: Request) => {
       );
       const shuffled = [...shuffle(verifiedPool), ...shuffle(otherPool)];
       if (shuffled.length < count) {
-        return respond({ error: `${subject} has only ${shuffled.length} available questions for the selected examination and year.` }, 400);
+        if (mode === "revision") {
+          return respond({ error: `${subject} has only ${shuffled.length} questions available for revision right now.` }, 400);
+        }
+        return respond({
+          error: `We prepared ${shuffled.length} of ${count} questions for ${subject}. Please retry; saved questions will be reused and only the missing questions will be generated.`,
+          code: "AI_QUESTION_BANK_INCOMPLETE",
+        }, 503);
       }
       let unseen = shuffled.filter((q) => !seen.has(q.id));
       let previouslySeen = shuffled.filter((q) => seen.has(q.id));
