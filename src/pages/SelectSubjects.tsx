@@ -137,9 +137,9 @@ const SelectSubjects = () => {
   const availableSubjects = useMemo(() => {
     if (!examination || !selectedYear) return [];
     if (catalogProvider === "local" && mode !== "revision") {
-      return AI_SUBJECT_OPTIONS.map((item) => item.id).sort((a, b) =>
-        getSubjectLabel(a).localeCompare(getSubjectLabel(b))
-      );
+      return [...AI_SUBJECT_OPTIONS]
+        .sort((a, b) => a.name.localeCompare(b.name))
+        .map((item) => item.id);
     }
     const rows = catalog.filter((item) => item.examination === examination && String(item.year) === selectedYear);
     return [...new Map(rows.map((item) => [item.subject.toLowerCase(), item.subject])).values()]
