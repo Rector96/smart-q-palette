@@ -270,7 +270,6 @@ Deno.serve(async (req: Request) => {
         sourceCounts[subject] = { bank: selectedBank.length, provider: 0 };
       }
 
-      const bankFingerprints = new Set(questions.map(questionFingerprint));
       const missingBySubject = Object.fromEntries(subjects.map((subject) => [
         subject, Math.max(0, allocations[subject] - sourceCounts[subject].bank),
       ])) as Record<string, number>;
