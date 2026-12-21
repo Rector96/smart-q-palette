@@ -1081,6 +1081,17 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: { net_revenue: number; refunds: number }[]
       }
+      admin_dashboard_customer_metrics: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          total_customers: number
+          paid_customers: number
+          today_signups: number
+          total_sessions: number
+          completed_sessions: number
+          today_sessions: number
+        }[]
+      }
       admin_question_counts: {
         Args: Record<PropertyKey, never>
         Returns: { examination: string; subject: string; total: number; year: number | null }[]
