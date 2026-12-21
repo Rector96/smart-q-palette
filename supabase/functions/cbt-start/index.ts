@@ -169,7 +169,7 @@ Deno.serve(async (req: Request) => {
     };
 
     const questionPools = new Map<string, ExamQuestion[]>();
-    for (const subject of subjects) {
+    const prepareSubjectPool = async (subject: string): Promise<{ pool?: ExamQuestion[]; error?: Response }> => {
       const loadSubjectPool = async () => {
         let query = admin.from("questions")
           .select("id,subject,topic,year,difficulty,question_text,option_a,option_b,option_c,option_d,option_e,diagram_file,correct_answer,explanation,passage,question_type,exam_hint,verification_notes,answer_status,question_source")
@@ -181,7 +181,7 @@ Deno.serve(async (req: Request) => {
       };
 
       let { data, error } = await loadSubjectPool();
-      if (error) return respond({ error: "Could not load the question bank." }, 500);
+      if (error) return { error: respond({ error: "Could not load the question bank." }, 500) };
       let subjectPool = data ?? [];
       const requiredCount = Number(subjectQuestionCounts[subject]);
 
@@ -207,7 +207,7 @@ Deno.serve(async (req: Request) => {
         let lockAcquired = Boolean(insertedLock);
         if (!lockAcquired && insertLockError?.code !== "23505") {
           console.error("AI question lock insert failed:", insertLockError);
-          return respond({ error: "AI question preparation is temporarily unavailable." }, 503);
+          return { error: respond({ error: "AI question preparation is temporarily unavailable." }, 503) };
         }
 
         if (!lockAcquired) {
@@ -222,33 +222,35 @@ Deno.serve(async (req: Request) => {
             .maybeSingle();
           if (reclaimError) {
             console.error("AI question lock reclaim failed:", reclaimError);
-            return respond({ error: "AI question preparation is temporarily unavailable." }, 503);
+            return { error: respond({ error: "AI question preparation is temporarily unavailable." }, 503) };
           }
           lockAcquired = Boolean(reclaimedLock);
         }
 
         if (!lockAcquired) {
-          return respond({
-            error: `Questions for ${subject} are being prepared for other students. Please wait briefly and try again.`,
-            code: "AI_QUESTION_GENERATION_IN_PROGRESS",
-          }, 409);
+          return {
+            error: respond({
+              error: `Questions for ${subject} are being prepared for other students. Please wait briefly and try again.`,
+              code: "AI_QUESTION_GENERATION_IN_PROGRESS",
+            }, 409),
+          };
         }
 
         try {
           // Recheck after acquiring the lock; another request may have filled the
           // shared bank while this request was waiting.
           const refreshed = await loadSubjectPool();
-          if (refreshed.error) return respond({ error: "Could not refresh the question bank." }, 500);
+          if (refreshed.error) return { error: respond({ error: "Could not refresh the question bank." }, 500) };
           subjectPool = refreshed.data ?? [];
 
           const missingCount = Math.max(0, requiredCount - subjectPool.length);
           if (missingCount > 0) {
             const generated = await generateAiQuestionBatch(examination as "JAMB" | "WAEC" | "NECO", examYear, subject, missingCount);
             const existingTexts = new Set(subjectPool.map((question) =>
-              question.question_text.trim().toLowerCase().replace(/\s+/g, " ")
+              question.question_text.trim().toLowerCase().replace(/\\s+/g, " ")
             ));
             const rows = generated
-              .filter((question) => !existingTexts.has(question.question_text.trim().toLowerCase().replace(/\s+/g, " ")))
+              .filter((question) => !existingTexts.has(question.question_text.trim().toLowerCase().replace(/\\s+/g, " ")))
               .map((question) => ({
                 subject: subject.toLowerCase(),
                 topic: question.topic || "General",
@@ -273,29 +275,33 @@ Deno.serve(async (req: Request) => {
               const { error: insertQuestionsError } = await admin.from("questions").insert(rows);
               if (insertQuestionsError) {
                 console.error("Could not save generated question batch:", insertQuestionsError);
-                return respond({ error: "Generated questions could not be saved. Please try again." }, 500);
+                return { error: respond({ error: "Generated questions could not be saved. Please try again." }, 500) };
               }
             }
 
             // Keep any valid partial batch. A retry only generates the remaining
             // missing questions instead of paying for the same questions again.
             const afterGeneration = await loadSubjectPool();
-            if (afterGeneration.error) return respond({ error: "Could not load the prepared questions." }, 500);
+            if (afterGeneration.error) return { error: respond({ error: "Could not load the prepared questions." }, 500) };
             subjectPool = afterGeneration.data ?? [];
           }
         } catch (generationError) {
           console.error("AI question generation failed:", generationError);
           const reason = generationError instanceof Error ? generationError.message : "";
           if (reason.includes("not configured")) {
-            return respond({
-              error: "AI question generation is not configured. Add GROQ_API_KEY or GEMINI_API_KEY to Supabase Edge Function secrets.",
-              code: "AI_QUESTION_PROVIDER_NOT_CONFIGURED",
-            }, 503);
+            return {
+              error: respond({
+                error: "AI question generation is not configured. Add GROQ_API_KEY or GEMINI_API_KEY to Supabase Edge Function secrets.",
+                code: "AI_QUESTION_PROVIDER_NOT_CONFIGURED",
+              }, 503),
+            };
           }
-          return respond({
-            error: "We could not prepare enough questions right now. Please try again shortly.",
-            code: "AI_QUESTION_GENERATION_FAILED",
-          }, 503);
+          return {
+            error: respond({
+              error: "We could not prepare enough questions right now. Please try again shortly.",
+              code: "AI_QUESTION_GENERATION_FAILED",
+            }, 503),
+          };
         } finally {
           const { error: releaseError } = await admin
             .from("ai_question_generation_locks")
@@ -308,7 +314,20 @@ Deno.serve(async (req: Request) => {
         }
       }
 
-      questionPools.set(subject, subjectPool);
+      return { pool: subjectPool };
+    };
+
+    // At most two subject batches run concurrently. This keeps four-subject mock
+    // exams within the free Edge Function wall-clock limit without a burst of
+    // provider requests that could trigger free-tier rate limits.
+    for (let offset = 0; offset < subjects.length; offset += 2) {
+      const batch = await Promise.all(subjects.slice(offset, offset + 2).map(async (subject) => ({
+        subject,
+        ...(await prepareSubjectPool(subject)),
+      })));
+      const failed = batch.find((item) => item.error);
+      if (failed?.error) return failed.error;
+      for (const item of batch) questionPools.set(item.subject, item.pool ?? []);
     }
 
     const candidateQuestionIds = [...new Set(
