@@ -21,7 +21,8 @@ const subjectIcon = (name: string) => {
   const aliases: Record<string, string> = {
     englishlanguage: "english", christianreligiousstudies: "crs",
     islamicreligiousstudies: "irs", financialaccounting: "accounting",
-    agriculturalscience: "agricultural_science",
+    agriculturalscience: "agricultural_science", literatureinenglish: "literature",
+    arabicstudies: "arabic", computerstudies: "computer",
   };
   const id = aliases[key] || key;
   return SUBJECTS.find((subject) => subject.id.replace(/_/g, "") === id.replace(/_/g, ""))?.icon || BookOpen;
