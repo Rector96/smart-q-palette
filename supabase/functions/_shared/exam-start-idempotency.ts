@@ -6,6 +6,7 @@ export async function reserveExamStart(
   provider: "local" | "sdashapi",
   requestId: unknown,
   configuration: Record<string, unknown>,
+  leaseSeconds = 180,
 ) {
   if (typeof requestId !== "string" ||
       !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestId)) {
@@ -26,7 +27,7 @@ export async function reserveExamStart(
     p_request_id: requestId,
     p_request_fingerprint: fingerprint,
     p_claim_token: claimToken,
-    p_lease_seconds: 180,
+    p_lease_seconds: leaseSeconds,
   });
   if (error || !data || typeof data.status !== "string") {
     console.error("Could not reserve exam-start request:", error);
