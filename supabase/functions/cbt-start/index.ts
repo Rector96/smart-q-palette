@@ -21,6 +21,38 @@ function shuffle<T>(items: T[]): T[] {
 }
 
 
+const AI_SUBJECT_DISPLAY_NAMES: Record<string, string> = {
+  accounting: "Financial Accounting",
+  agriculture: "Agricultural Science",
+  agricultural_science: "Agricultural Science",
+  arabic: "Arabic Studies",
+  biology: "Biology",
+  chemistry: "Chemistry",
+  civic_education: "Civic Education",
+  commerce: "Commerce",
+  computer: "Computer Studies",
+  crk: "Christian Religious Studies",
+  crs: "Christian Religious Studies",
+  current_affairs: "Current Affairs",
+  economics: "Economics",
+  english: "English Language",
+  literature: "Literature in English",
+  fine_art: "Fine Art",
+  general_science: "General Science",
+  geography: "Geography",
+  government: "Government",
+  hausa: "Hausa",
+  history: "History",
+  home_economics: "Home Economics",
+  igbo: "Igbo",
+  insurance: "Insurance",
+  irs: "Islamic Religious Studies",
+  mathematics: "Mathematics",
+  music: "Music",
+  physics: "Physics",
+  yoruba: "Yoruba",
+};
+
 type AiGeneratedQuestion = {
   topic?: string;
   question_text: string;
@@ -100,12 +132,13 @@ async function generateAiQuestionBatch(
   ];
   if (!providers.length) throw new Error("AI question generation is not configured. Please try again later.");
 
+  const subjectName = AI_SUBJECT_DISPLAY_NAMES[subject.trim().toLowerCase()] || subject.replace(/_/g, " ");
   const yearGuidance = examYear === null
     ? "Do not claim these are from a specific historical exam year. They are general syllabus-aligned practice."
     : "The student selected " + examYear + ". Align the level and syllabus coverage to that period, but create original practice questions. Never claim these are copied from the actual paper.";
   const systemPrompt = "You write high-quality ORIGINAL multiple-choice practice questions for Nigerian secondary-school learners preparing for " + examination + ". These are AI-created practice items, never authenticated past-paper questions.\n" +
     "Return only one valid JSON object: {\"questions\":[{\"topic\":\"...\",\"question_text\":\"...\",\"option_a\":\"...\",\"option_b\":\"...\",\"option_c\":\"...\",\"option_d\":\"...\",\"correct_answer\":\"A\",\"explanation\":\"...\",\"passage\":null,\"difficulty\":\"easy|medium|hard\"}]}.\n" +
-    "Create exactly " + requested + " distinct questions for " + subject + ". Each question must have four plausible, mutually distinct options and exactly one defensible correct answer. Verify the answer and explanation before returning. Avoid ambiguous wording, trick questions, repeated stems, unsupported facts, and references to a specific paper. Use age-appropriate Nigerian curriculum content. Keep explanations concise (one to three sentences). For English Language, include a short original comprehension passage when appropriate and reuse that passage for related questions; otherwise passage must be null. For other subjects, passage must be null unless genuinely needed. " + yearGuidance +
+    "Create exactly " + requested + " distinct questions for " + subjectName + ". Each question must have four plausible, mutually distinct options and exactly one defensible correct answer. Verify the answer and explanation before returning. Avoid ambiguous wording, trick questions, repeated stems, unsupported facts, and references to a specific paper. Use age-appropriate Nigerian curriculum content. Keep explanations concise (one to three sentences). For English Language, include a short original comprehension passage when appropriate and reuse that passage for related questions; otherwise passage must be null. For other subjects, passage must be null unless genuinely needed. " + yearGuidance +
     "\nDo not include Markdown, extra properties, answer keys outside the schema, or introductory text.";
 
   let lastError = "AI providers did not return valid questions.";
@@ -122,7 +155,7 @@ async function generateAiQuestionBatch(
           response_format: { type: "json_object" },
           messages: [
             { role: "system", content: systemPrompt },
-            { role: "user", content: "Generate exactly " + requested + " original " + examination + " " + subject + " practice questions. Return the JSON object only." },
+            { role: "user", content: "Generate exactly " + requested + " original " + examination + " " + subjectName + " practice questions. Return the JSON object only." },
           ],
         }),
       });
