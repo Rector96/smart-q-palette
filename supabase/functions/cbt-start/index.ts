@@ -1,5 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { reserveExamStart } from "../_shared/exam-start-idempotency.ts";
+import { generateAiQuestionBatch } from "../_shared/ai-question-generator.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -123,19 +124,142 @@ Deno.serve(async (req: Request) => {
       passage: string | null;
       question_type: string | null;
       exam_hint: string | null;
+      verification_notes: string | null;
     };
 
     const questionPools = new Map<string, ExamQuestion[]>();
     for (const subject of subjects) {
-      let questionQuery = admin.from("questions")
-        .select("id,subject,topic,year,difficulty,question_text,option_a,option_b,option_c,option_d,option_e,diagram_file,correct_answer,explanation,passage,question_type,exam_hint")
-        .eq("subject", subject)
-        .eq("examination", examination)
-        .eq("is_published", true);
-      if (examYear !== null) questionQuery = questionQuery.eq("year", examYear);
-      const { data, error } = await questionQuery.limit(1000);
+      const loadSubjectPool = async () => {
+        let query = admin.from("questions")
+          .select("id,subject,topic,year,difficulty,question_text,option_a,option_b,option_c,option_d,option_e,diagram_file,correct_answer,explanation,passage,question_type,exam_hint,verification_notes")
+          .ilike("subject", subject)
+          .eq("examination", examination)
+          .eq("is_published", true);
+        if (examYear !== null) query = query.eq("year", examYear);
+        return await query.limit(1000);
+      };
+
+      let { data, error } = await loadSubjectPool();
       if (error) return respond({ error: "Could not load the question bank." }, 500);
-      questionPools.set(subject, data ?? []);
+      let subjectPool = data ?? [];
+      const requiredCount = Number(subjectQuestionCounts[subject]);
+
+      // Revision must use questions already assigned for review. Other modes can
+      // fill a short local bank with one shared, cached AI batch for this selection.
+      if (mode !== "revision" && examYear !== null && subjectPool.length < requiredCount) {
+        const claimToken = crypto.randomUUID();
+        const now = new Date();
+        const nowIso = now.toISOString();
+        const leaseExpiresAt = new Date(now.getTime() + 180_000).toISOString();
+        const lockKey = {
+          examination,
+          exam_year: examYear,
+          subject: subject.toLowerCase(),
+        };
+
+        const { data: insertedLock, error: insertLockError } = await admin
+          .from("ai_question_generation_locks")
+          .insert({ ...lockKey, claim_token: claimToken, lease_expires_at: leaseExpiresAt })
+          .select("claim_token")
+          .maybeSingle();
+
+        let lockAcquired = Boolean(insertedLock);
+        if (!lockAcquired && insertLockError?.code !== "23505") {
+          console.error("AI question lock insert failed:", insertLockError);
+          return respond({ error: "AI question preparation is temporarily unavailable." }, 503);
+        }
+
+        if (!lockAcquired) {
+          const { data: reclaimedLock, error: reclaimError } = await admin
+            .from("ai_question_generation_locks")
+            .update({ claim_token: claimToken, lease_expires_at: leaseExpiresAt })
+            .eq("examination", lockKey.examination)
+            .eq("exam_year", lockKey.exam_year)
+            .eq("subject", lockKey.subject)
+            .lt("lease_expires_at", nowIso)
+            .select("claim_token")
+            .maybeSingle();
+          if (reclaimError) {
+            console.error("AI question lock reclaim failed:", reclaimError);
+            return respond({ error: "AI question preparation is temporarily unavailable." }, 503);
+          }
+          lockAcquired = Boolean(reclaimedLock);
+        }
+
+        if (!lockAcquired) {
+          return respond({
+            error: `Questions for ${subject} are being prepared for other students. Please wait briefly and try again.`,
+            code: "AI_QUESTION_GENERATION_IN_PROGRESS",
+          }, 409);
+        }
+
+        try {
+          // Recheck after acquiring the lock; another request may have filled the
+          // shared bank while this request was waiting.
+          const refreshed = await loadSubjectPool();
+          if (refreshed.error) return respond({ error: "Could not refresh the question bank." }, 500);
+          subjectPool = refreshed.data ?? [];
+
+          const missingCount = Math.max(0, requiredCount - subjectPool.length);
+          if (missingCount > 0) {
+            const generated = await generateAiQuestionBatch(examination as "JAMB" | "WAEC" | "NECO", examYear, subject, missingCount);
+            const existingTexts = new Set(subjectPool.map((question) =>
+              question.question_text.trim().toLowerCase().replace(/\s+/g, " ")
+            ));
+            const rows = generated
+              .filter((question) => !existingTexts.has(question.question_text.trim().toLowerCase().replace(/\s+/g, " ")))
+              .map((question) => ({
+                subject: subject.toLowerCase(),
+                topic: question.topic || "General",
+                year: examYear,
+                difficulty: question.difficulty,
+                question_text: question.question_text,
+                option_a: question.option_a,
+                option_b: question.option_b,
+                option_c: question.option_c,
+                option_d: question.option_d,
+                correct_answer: question.correct_answer,
+                explanation: question.explanation || null,
+                passage: question.passage || null,
+                examination,
+                answer_status: "UNVERIFIED",
+                verification_notes: "AI_GENERATED_PRACTICE: Original AI-generated practice question. Not an authenticated official past-paper question; answer not independently verified.",
+                is_published: true,
+              }));
+
+            if (rows.length > 0) {
+              const { error: insertQuestionsError } = await admin.from("questions").insert(rows);
+              if (insertQuestionsError) {
+                console.error("Could not save generated question batch:", insertQuestionsError);
+                return respond({ error: "Generated questions could not be saved. Please try again." }, 500);
+              }
+            }
+
+            // Keep any valid partial batch. A retry only generates the remaining
+            // missing questions instead of paying for the same questions again.
+            const afterGeneration = await loadSubjectPool();
+            if (afterGeneration.error) return respond({ error: "Could not load the prepared questions." }, 500);
+            subjectPool = afterGeneration.data ?? [];
+          }
+        } catch (generationError) {
+          console.error("AI question generation failed:", generationError);
+          return respond({
+            error: "We could not prepare enough questions right now. Please try again shortly.",
+            code: "AI_QUESTION_GENERATION_FAILED",
+          }, 503);
+        } finally {
+          const { error: releaseError } = await admin
+            .from("ai_question_generation_locks")
+            .delete()
+            .eq("examination", lockKey.examination)
+            .eq("exam_year", lockKey.exam_year)
+            .eq("subject", lockKey.subject)
+            .eq("claim_token", claimToken);
+          if (releaseError) console.error("Could not release AI question lock:", releaseError);
+        }
+      }
+
+      questionPools.set(subject, subjectPool);
     }
 
     const candidateQuestionIds = [...new Set(
@@ -300,6 +424,7 @@ Deno.serve(async (req: Request) => {
       ...((mode === "practice" || mode === "revision") ? { correct_answer: item.displayedCorrect, explanation: item.question.explanation } : {}),
       passage: item.question.passage, diagram_url: item.question.diagram_file, question_type: item.question.question_type,
       exam_hint: item.question.exam_hint,
+      question_source: item.question.verification_notes?.startsWith("AI_GENERATED_PRACTICE:") ? "ai_generated" : "question_bank",
     }));
     const { data: responsePayload, error: sessionError } = await admin.rpc("create_idempotent_cbt_exam_session", {
       p_user_id: user.id,
