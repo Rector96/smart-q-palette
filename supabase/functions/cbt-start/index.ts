@@ -162,13 +162,14 @@ Deno.serve(async (req: Request) => {
       exam_hint: string | null;
       verification_notes: string | null;
       answer_status: string;
+      question_source: string;
     };
 
     const questionPools = new Map<string, ExamQuestion[]>();
     for (const subject of subjects) {
       const loadSubjectPool = async () => {
         let query = admin.from("questions")
-          .select("id,subject,topic,year,difficulty,question_text,option_a,option_b,option_c,option_d,option_e,diagram_file,correct_answer,explanation,passage,question_type,exam_hint,verification_notes,answer_status")
+          .select("id,subject,topic,year,difficulty,question_text,option_a,option_b,option_c,option_d,option_e,diagram_file,correct_answer,explanation,passage,question_type,exam_hint,verification_notes,answer_status,question_source")
           .or((SUBJECT_SEARCH_PATTERNS[subject.toLowerCase()] ?? [`%${subject.replace(/_/g, " ")}%`]).map((pattern) => `subject.ilike.${pattern}`).join(","))
           .eq("examination", examination)
           .eq("is_published", true);
@@ -260,7 +261,8 @@ Deno.serve(async (req: Request) => {
                 passage: question.passage || null,
                 examination,
                 answer_status: "UNVERIFIED",
-                verification_notes: "AI_GENERATED_PRACTICE: Original AI-generated practice question. Not an authenticated official past-paper question; answer not independently verified.",
+                question_source: "ai_generated",
+                verification_notes: "Original AI-generated practice question. Not an authenticated official past-paper question; answer not independently verified.",
                 is_published: true,
               }));
 
@@ -473,7 +475,7 @@ Deno.serve(async (req: Request) => {
       ...((mode === "practice" || mode === "revision") ? { correct_answer: item.displayedCorrect, explanation: item.question.explanation } : {}),
       passage: item.question.passage, diagram_url: item.question.diagram_file, question_type: item.question.question_type,
       exam_hint: item.question.exam_hint,
-      question_source: item.question.verification_notes?.startsWith("AI_GENERATED_PRACTICE:") ? "ai_generated" : "question_bank",
+      question_source: item.question.question_source === "ai_generated" ? "ai_generated" : "question_bank",
     }));
     const { data: responsePayload, error: sessionError } = await admin.rpc("create_idempotent_cbt_exam_session", {
       p_user_id: user.id,
