@@ -195,7 +195,7 @@ async function ensureAiQuestionCoverage(
       await delay(1500);
       let query = admin.from("questions").select("id", { count: "exact", head: true })
         .eq("examination", examination).eq("subject", subject).eq("is_published", true);
-      query = examYear === null ? query.is("year", null) : query.eq("year", examYear);
+      if (examYear !== null) query = query.eq("year", examYear);
       const { count, error } = await query;
       if (error) return { ok: false, status: 503, message: "We could not check the question bank. Please try again." };
       if ((count ?? 0) >= requiredTotal) return { ok: true, status: 200 };
@@ -204,10 +204,18 @@ async function ensureAiQuestionCoverage(
   }
 
   try {
-    const knownTexts = new Set(existingRows.map((row) =>
+    // Re-read after acquiring the lock. A previous request may have finished
+    // generating between this request's first bank lookup and lock acquisition.
+    let latestQuery = admin.from("questions").select("question_text")
+      .eq("examination", examination).eq("subject", subject).eq("is_published", true);
+    if (examYear !== null) latestQuery = latestQuery.eq("year", examYear);
+    const { data: latestRows, error: latestError } = await latestQuery.limit(1000);
+    if (latestError) return { ok: false, status: 503, message: "We could not refresh the question bank. Please try again." };
+    const currentRows = latestRows ?? existingRows;
+    const knownTexts = new Set(currentRows.map((row) =>
       row.question_text.toLowerCase().replace(/\s+/g, " ").replace(/[^\p{L}\p{N} ]/gu, "")
     ));
-    let currentCount = existingRows.length;
+    let currentCount = currentRows.length;
     let attempts = 0;
     while (currentCount < requiredTotal && attempts < 8) {
       attempts++;
@@ -421,9 +429,12 @@ Deno.serve(async (req: Request) => {
       if (shuffled.length < count) {
         return respond({ error: `${subject} has only ${shuffled.length} available questions for the selected examination and year.` }, 400);
       }
-      const preferQuestionBank = (a: ExamQuestion, b: ExamQuestion) => Number(a.question_source === "ai_generated") - Number(b.question_source === "ai_generated");
-      let unseen = shuffled.filter((q) => !seen.has(q.id)).sort(preferQuestionBank);
-      let previouslySeen = shuffled.filter((q) => seen.has(q.id)).sort(preferQuestionBank);
+      let unseen = shuffled.filter((q) => !seen.has(q.id));
+      let previouslySeen = shuffled.filter((q) => seen.has(q.id));
+      const shuffleBySource = (items: ExamQuestion[]) => [
+        ...shuffle(items.filter((q) => q.question_source !== "ai_generated")),
+        ...shuffle(items.filter((q) => q.question_source === "ai_generated")),
+      ];
       // Measure coverage within this subject only; seen also contains other subjects.
       const subjectSeenRatio = previouslySeen.length / Math.max(shuffled.length, 1);
       if (unseen.length < count && previouslySeen.length > 0 && subjectSeenRatio >= 0.8) {
@@ -437,7 +448,7 @@ Deno.serve(async (req: Request) => {
       const otherPreviouslySeen = previouslySeen.filter((q) => !dueSet.has(q.id));
       const pool = mode === "revision"
         ? [...shuffle(dueQuestions), ...shuffle(otherPreviouslySeen), ...shuffle(unseen.filter((q) => !dueSet.has(q.id)))]
-        : [...shuffle(unseen), ...shuffle(previouslySeen)];
+        : [...shuffleBySource(unseen), ...shuffleBySource(previouslySeen)];
 
       if (adaptive) {
         const { data: masteryRows, error: masteryError } = await admin.from("student_topic_mastery")
