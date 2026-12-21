@@ -331,6 +331,10 @@ Deno.serve(async (req: Request) => {
       return respond({ error: "Invalid exam request." }, 400);
     }
     const requestBody = body as Record<string, unknown>;
+    if (typeof requestBody.requestId !== "string" ||
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestBody.requestId)) {
+      return respond({ error: "Invalid exam request ID." }, 400);
+    }
     const rawSubjects = requestBody.subjects;
     const subjects = Array.isArray(rawSubjects)
       ? [...new Set(rawSubjects
