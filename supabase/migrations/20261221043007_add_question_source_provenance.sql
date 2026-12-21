@@ -16,3 +16,6 @@ begin
   end if;
 end
 $$;
+
+comment on column public.questions.question_source is
+  'Provenance of the question content. AI-generated practice is distinct from authenticated past-paper content.';
