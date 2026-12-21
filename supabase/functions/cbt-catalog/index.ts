@@ -8,7 +8,7 @@ const corsHeaders = {
 
 const SUPPORTED_SUBJECTS = [
   { subject: "accounting", name: "Financial Accounting" },
-  { subject: "agriculture", name: "Agricultural Science" },
+  { subject: "agricultural_science", name: "Agricultural Science" },
   { subject: "arabic", name: "Arabic Studies" },
   { subject: "biology", name: "Biology" },
   { subject: "chemistry", name: "Chemistry" },
