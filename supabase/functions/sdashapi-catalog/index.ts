@@ -46,6 +46,19 @@ Deno.serve(async (req: Request) => {
     if (providerEnvironment !== "sandbox" && providerEnvironment !== "production") {
       return respond({ ok: false, message: "Invalid question-provider environment configuration." }, 500);
     }
+
+    // Until the paid production provider is activated, route students to the
+    // shared ROCKCBT question bank with AI fallback. Do not spend sandbox calls
+    // or make the app depend on a temporary provider subscription.
+    if (providerEnvironment === "sandbox") {
+      return respond({
+        ok: true,
+        active: false,
+        code: "AI_QUESTION_MODE",
+        message: "ROCKCBT AI question practice is active until SdashAPI production is enabled.",
+      });
+    }
+
     const accessToken = providerEnvironment === "production"
       ? Deno.env.get("SDASHAPI_PRODUCTION_ACCESS_TOKEN")
       : Deno.env.get("SDASHAPI_ACCESS_TOKEN");
