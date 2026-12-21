@@ -1,27 +1,6 @@
-alter table public.questions
-  add column if not exists source_provider text,
-  add column if not exists provider_question_id text,
-  add column if not exists content_fingerprint text generated always as (
-    md5(lower(regexp_replace(
-      question_text || E'\n' || coalesce(passage, '') || E'\n' ||
-      coalesce(option_a, '') || E'\n' || coalesce(option_b, '') || E'\n' ||
-      coalesce(option_c, '') || E'\n' || coalesce(option_d, '') || E'\n' ||
-      coalesce(option_e, '') || E'\n' || correct_answer,
-      '[[:space:]]+', ' ', 'g'
-    )))
-  ) stored;
-
-alter table public.questions
-  add constraint questions_source_provider_check
-  check (source_provider is null or source_provider = 'sdashapi');
-
-create unique index if not exists questions_sdashapi_provider_identity_uidx
-  on public.questions (examination, year, lower(subject), provider_question_id)
-  where source_provider = 'sdashapi' and provider_question_id is not null;
-
-create unique index if not exists questions_sdashapi_content_identity_uidx
-  on public.questions (examination, year, lower(subject), content_fingerprint)
-  where source_provider = 'sdashapi' and content_fingerprint is not null;
+-- The provider columns, check constraint, and unique indexes were created
+-- by 20261221125611_persist_sdashapi_questions_in_question_bank.sql.
+-- This migration only updates the RPC to avoid re-importing bank-sourced rows.
 
 create or replace function public.create_idempotent_sdashapi_exam_session(
   p_user_id uuid, p_request_id uuid, p_claim_token uuid, p_mode text,
