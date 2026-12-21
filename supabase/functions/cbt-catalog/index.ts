@@ -35,6 +35,7 @@ Deno.serve(async (req: Request) => {
     const { data, error } = await admin.from("questions")
       .select("examination,year,subject")
       .eq("is_published", true)
+      .neq("question_source", "ai_generated")
       .not("examination", "is", null)
       .not("year", "is", null)
       .order("examination")
