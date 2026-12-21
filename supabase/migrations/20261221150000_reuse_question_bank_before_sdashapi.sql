@@ -1,6 +1,7 @@
 -- The provider columns, check constraint, and unique indexes were created
 -- by 20261221125611_persist_sdashapi_questions_in_question_bank.sql.
--- This migration only updates the RPC to avoid re-importing bank-sourced rows.
+-- This migration updates the RPC to avoid re-importing bank-sourced rows and
+-- automatically publishes structurally valid SdashAPI imports.
 
 create or replace function public.create_idempotent_sdashapi_exam_session(
   p_user_id uuid, p_request_id uuid, p_claim_token uuid, p_mode text,
@@ -21,6 +22,16 @@ declare
   v_answer text;
   v_fingerprint text;
 begin
+  -- Existing imports created by the previous version are also auto-published.
+  -- Keep answer_status UNVERIFIED so publication is not misrepresented as review.
+  update public.questions
+  set is_published = true,
+      verification_notes = 'Automatically published from SdashAPI after structural validation. Answer and content accuracy have not been independently verified.'
+  where source_provider = 'sdashapi'
+    and question_source = 'question_bank'
+    and is_published = false
+    and verification_notes = 'Imported from SdashAPI. Pending answer and content review before publication.';
+
   select * into v_request
   from public.exam_start_requests
   where user_id = p_user_id and provider = 'sdashapi'
@@ -82,8 +93,8 @@ begin
       v_answer, nullif(btrim(v_question->>'solution'), ''),
       nullif(btrim(v_question->>'passage'), ''),
       p_examination, 'UNVERIFIED',
-      'Imported from SdashAPI. Pending answer and content review before publication.',
-      false, 'question_bank',
+      'Automatically published from SdashAPI after structural validation. Answer and content accuracy have not been independently verified.',
+      true, 'question_bank',
       nullif(btrim(v_question->>'image'), ''),
       'sdashapi', btrim(v_question->>'id')
     where not exists (
