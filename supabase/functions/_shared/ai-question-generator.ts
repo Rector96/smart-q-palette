@@ -76,11 +76,22 @@ export async function generateAiQuestionBatch(
     throw new Error("AI question generation is not configured. Add GROQ_API_KEY or GEMINI_API_KEY to Supabase secrets.");
   }
 
-  const isEnglish = /english/i.test(subject);
+  const subjectLabels: Record<string, string> = {
+    accounting: "Financial Accounting",
+    agricultural_science: "Agricultural Science",
+    arabic: "Arabic Studies",
+    computer: "Computer Studies",
+    crs: "Christian Religious Studies",
+    english: "English Language",
+    irs: "Islamic Religious Studies",
+    literature: "Literature in English",
+  };
+  const subjectName = subjectLabels[subject.toLowerCase()] ?? subject.replace(/_/g, " ");
+  const isEnglish = /english/i.test(subjectName);
   const prompt = [
-    `Create exactly ${count} original multiple-choice practice questions for Nigerian ${examination} (${examination === "JAMB" ? "UTME" : examination === "WAEC" ? "WASSCE" : "SSCE"}), subject: ${subject}, selected year context: ${year}.`,
+    `Create exactly ${count} original multiple-choice practice questions for Nigerian ${examination} (${examination === "JAMB" ? "UTME" : examination === "WAEC" ? "WASSCE" : "SSCE"}), subject: ${subjectName}, selected year context: ${year}.`,
     "Use the Nigerian curriculum and the exam's expected level and objective-question style. The year is a study filter only: do not claim these are authentic questions from that historical examination and do not reproduce known past-paper questions.",
-    "Each question must have four distinct plausible options (A-D), exactly one correct answer, a short accurate explanation, a topic, and difficulty easy/medium/hard.",
+    "Each question must have four distinct plausible options (A-D), exactly one correct answer, a 1-2 sentence explanation, a topic, and difficulty easy/medium/hard.",
     isEnglish
       ? "For English Language, include a concise original comprehension passage where appropriate and attach the same passage to each question that depends on it. Also include grammar, vocabulary, and usage questions where appropriate."
       : "Do not add a passage unless the question genuinely requires one; otherwise use an empty passage.",
@@ -121,7 +132,7 @@ export async function generateAiQuestionBatch(
             { role: "user", content: prompt },
           ],
           temperature: 0.25,
-          max_tokens: Math.min(10000, Math.max(1800, count * 165)),
+          max_tokens: Math.min(8000, Math.max(1200, count * 130)),
         }),
       });
 
