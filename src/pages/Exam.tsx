@@ -1244,7 +1244,7 @@ const Exam = () => {
                     <span className="text-[13px] font-medium leading-5 text-foreground/70">Q{currentIndex + 1} · {currentQuestion.topic} · {currentQuestion.difficulty}</span>
                     {currentQuestion.question_source === "ai_generated" && (
                       <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-900 dark:bg-amber-950/60 dark:text-amber-200">
-                        AI-generated practice · not an authenticated past question
+                        AI practice · not official past paper · answer unverified
                       </span>
                     )}
                   </div>
