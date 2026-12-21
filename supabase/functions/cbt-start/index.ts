@@ -24,6 +24,7 @@ function shuffle<T>(items: T[]): T[] {
 const SUBJECT_SEARCH_PATTERNS: Record<string, string[]> = {
   accounting: ["%accounting%"],
   agriculture: ["%agricultural%", "%agriculture%"],
+  agricultural_science: ["%agricultural%", "%agriculture%"],
   arabic: ["%arabic%"],
   computer: ["%computer%"],
   crs: ["%crs%", "%crk%", "%christian religious%"],
