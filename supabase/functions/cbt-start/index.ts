@@ -21,6 +21,22 @@ function shuffle<T>(items: T[]): T[] {
   return result;
 }
 
+const SUBJECT_SEARCH_PATTERNS: Record<string, string[]> = {
+  accounting: ["%accounting%"],
+  agriculture: ["%agricultural%", "%agriculture%"],
+  arabic: ["%arabic%"],
+  computer: ["%computer%"],
+  crs: ["%crs%", "%crk%", "%christian religious%"],
+  civic_education: ["%civic%"],
+  current_affairs: ["%current affairs%"],
+  english: ["%english%"],
+  fine_art: ["%fine art%"],
+  general_science: ["%general science%"],
+  home_economics: ["%home economics%"],
+  irs: ["%irs%", "%irk%", "%islamic religious%"],
+  literature: ["%literature%"],
+};
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return respond({ error: "Method not allowed" }, 405);
@@ -132,7 +148,7 @@ Deno.serve(async (req: Request) => {
       const loadSubjectPool = async () => {
         let query = admin.from("questions")
           .select("id,subject,topic,year,difficulty,question_text,option_a,option_b,option_c,option_d,option_e,diagram_file,correct_answer,explanation,passage,question_type,exam_hint,verification_notes")
-          .ilike("subject", subject)
+          .or((SUBJECT_SEARCH_PATTERNS[subject.toLowerCase()] ?? [`%${subject.replace(/_/g, " ")}%`]).map((pattern) => `subject.ilike.${pattern}`).join(","))
           .eq("examination", examination)
           .eq("is_published", true);
         if (examYear !== null) query = query.eq("year", examYear);
