@@ -116,7 +116,7 @@ export async function generateAiQuestionBatch(
 
   for (const provider of providers) {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 30000);
+    const timeout = setTimeout(() => controller.abort(), 25000);
     try {
       const response = await fetch(provider.url, {
         method: "POST",
