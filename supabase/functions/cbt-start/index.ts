@@ -156,7 +156,7 @@ async function ensureAiQuestionCoverage(
   examYear: number | null,
   subject: string,
   requiredTotal: number,
-  existingRows: Array<{ question_text: string }>,
+  existingRows: Array<{ question_text: string; subject?: string }>,
 ): Promise<{ ok: boolean; status: number; message?: string }> {
   const lockYear = examYear ?? 2100;
   const lockSubject = subject.trim().toLowerCase();
@@ -206,7 +206,7 @@ async function ensureAiQuestionCoverage(
   try {
     // Re-read after acquiring the lock. A previous request may have finished
     // generating between this request's first bank lookup and lock acquisition.
-    let latestQuery = admin.from("questions").select("question_text")
+    let latestQuery = admin.from("questions").select("question_text,subject")
       .eq("examination", examination).eq("subject", subject).eq("is_published", true);
     if (examYear !== null) latestQuery = latestQuery.eq("year", examYear);
     const { data: latestRows, error: latestError } = await latestQuery.limit(1000);
@@ -232,7 +232,7 @@ async function ensureAiQuestionCoverage(
       const rows = unique.map((question) => ({
         examination,
         year: examYear,
-        subject,
+        subject: currentRows[0]?.subject || subject,
         topic: question.topic || "General",
         difficulty: question.difficulty || "medium",
         question_text: question.question_text,
@@ -382,7 +382,7 @@ Deno.serve(async (req: Request) => {
     for (const subject of subjects) {
       let questionQuery = admin.from("questions")
         .select("id,subject,topic,year,difficulty,question_text,option_a,option_b,option_c,option_d,option_e,diagram_file,correct_answer,explanation,passage,question_type,exam_hint,question_source")
-        .eq("subject", subject)
+        .ilike("subject", subject)
         .eq("examination", examination)
         .eq("is_published", true);
       if (examYear !== null) questionQuery = questionQuery.eq("year", examYear);
@@ -397,7 +397,7 @@ Deno.serve(async (req: Request) => {
         if (!generation.ok) return respond({ error: generation.message || "AI practice questions are temporarily unavailable." }, generation.status);
         let refreshedQuery = admin.from("questions")
           .select("id,subject,topic,year,difficulty,question_text,option_a,option_b,option_c,option_d,option_e,diagram_file,correct_answer,explanation,passage,question_type,exam_hint,question_source")
-          .eq("subject", subject)
+          .ilike("subject", subject)
           .eq("examination", examination)
           .eq("is_published", true);
         if (examYear !== null) refreshedQuery = refreshedQuery.eq("year", examYear);
@@ -559,6 +559,19 @@ Deno.serve(async (req: Request) => {
       return respond({ error: "We could not prepare the exact number of questions requested. Please try again." }, 500);
     }
 
+    // Resolve the exact subject spelling used by stored rows. The database
+    // RPC validates subject allocation against those canonical values.
+    const rpcSubjects = subjects.map((subject) => {
+      const pool = questionPools.get(subject) ?? [];
+      return pool[0]?.subject ?? subject;
+    });
+    if (new Set(rpcSubjects).size !== rpcSubjects.length) {
+      return respond({ error: "Selected subjects resolve to duplicate question-bank subjects." }, 400);
+    }
+    const rpcSubjectQuestionCounts = Object.fromEntries(
+      subjects.map((subject, index) => [rpcSubjects[index], Number(subjectQuestionCounts[subject])]),
+    );
+
     const reservation = await reserveExamStart(admin, user.id, "local", requestBody.requestId, {
       mode, subjects, examination, examYear, subjectQuestionCounts, allowedDurationSeconds, adaptive,
     });
@@ -581,7 +594,7 @@ Deno.serve(async (req: Request) => {
       p_request_id: reservation.requestId,
       p_claim_token: reservation.claimToken,
       p_mode: mode,
-      p_subjects: subjects,
+      p_subjects: rpcSubjects,
       p_examination: examination,
       p_exam_year: examYear,
       p_question_map: prepared.map((item) => ({
@@ -589,7 +602,7 @@ Deno.serve(async (req: Request) => {
         option_order: item.optionOrder,
         position: item.position,
       })),
-      p_subject_question_counts: subjectQuestionCounts,
+      p_subject_question_counts: rpcSubjectQuestionCounts,
       p_allowed_duration_seconds: allowedDurationSeconds,
       p_response_questions: questions,
     });
