@@ -118,7 +118,7 @@ async function generateAiQuestionBatch(
         body: JSON.stringify({
           model: provider.model,
           temperature: 0.25,
-          [provider.tokenField]: 6000,
+          [provider.tokenField]: Math.min(5000, Math.max(1200, requested * 220)),
           response_format: { type: "json_object" },
           messages: [
             { role: "system", content: systemPrompt },
