@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
-import { Shield, ArrowLeft, Plus, BookOpen, Upload, FileText, CheckCircle2, XCircle } from "lucide-react";
+import { Shield, ArrowLeft, Plus, BookOpen, Upload, FileText, CheckCircle2, XCircle, RefreshCw, Image as ImageIcon, Check } from "lucide-react";
 import { SUBJECTS } from "@/lib/subjects";
 import { parseQuestionCsv, type CSVQuestion } from "@/lib/questionCsv";
 import { useToast } from "@/hooks/use-toast";
@@ -17,9 +17,36 @@ import { Progress } from "@/components/ui/progress";
 const normalizeDiagramFileName = (name: string) =>
   name.split(/[\\/]/).pop()?.trim().toLowerCase() || "";
 
+type ImportedQuestion = {
+  id: string;
+  subject: string;
+  examination: string | null;
+  year: number | null;
+  topic: string | null;
+  question_text: string;
+  option_a: string;
+  option_b: string;
+  option_c: string;
+  option_d: string;
+  option_e: string | null;
+  correct_answer: string;
+  explanation: string | null;
+  passage: string | null;
+  diagram_url: string | null;
+  answer_status: string;
+  is_published: boolean;
+  source_provider: string | null;
+  provider_question_id: string | null;
+  created_at: string;
+};
+
 const AdminContent = () => {
   const [subjectCounts, setSubjectCounts] = useState<Record<string, { total: number; byYear: Record<string, number> }>>({});
   const [countsLoading, setCountsLoading] = useState(true);
+  const [importedQuestions, setImportedQuestions] = useState<ImportedQuestion[]>([]);
+  const [importsLoading, setImportsLoading] = useState(true);
+  const [reviewingId, setReviewingId] = useState<string | null>(null);
+  const [importsError, setImportsError] = useState<string | null>(null);
   const [countsError, setCountsError] = useState<string | null>(null);
   const [showAdd, setShowAdd] = useState(false);
   const [showCSV, setShowCSV] = useState(false);
@@ -70,6 +97,51 @@ const AdminContent = () => {
   }, [toast]);
 
   useEffect(() => { void fetchCounts(); }, [fetchCounts]);
+
+  const fetchImportedQuestions = useCallback(async () => {
+    setImportsLoading(true);
+    setImportsError(null);
+    const { data, error } = await supabase
+      .from("questions")
+      .select("*")
+      .eq("source_provider", "sdashapi")
+      .eq("is_published", false)
+      .order("created_at", { ascending: false })
+      .limit(100);
+    if (error) {
+      setImportsError(error.message);
+    } else {
+      setImportedQuestions((data || []) as unknown as ImportedQuestion[]);
+    }
+    setImportsLoading(false);
+  }, []);
+
+  useEffect(() => { void fetchImportedQuestions(); }, [fetchImportedQuestions]);
+
+  const approveImportedQuestion = async (question: ImportedQuestion) => {
+    if (!question.question_text.trim() || !question.option_a?.trim() ||
+        !question.option_b?.trim() || !question.option_c?.trim() ||
+        !question.option_d?.trim() ||
+        !["A", "B", "C", "D", "E"].includes(question.correct_answer) ||
+        !({ A: question.option_a, B: question.option_b, C: question.option_c, D: question.option_d, E: question.option_e } as Record<string, string | null>)[question.correct_answer]?.trim()) {
+      toast({ title: "Question is incomplete", description: "Check the question, four required options and correct answer before publishing.", variant: "destructive" });
+      return;
+    }
+    setReviewingId(question.id);
+    const { error } = await supabase
+      .from("questions")
+      .update({ is_published: true, answer_status: "VERIFIED_KEY" })
+      .eq("id", question.id)
+      .eq("source_provider", "sdashapi")
+      .eq("is_published", false);
+    if (error) {
+      toast({ title: "Could not publish question", description: error.message, variant: "destructive" });
+    } else {
+      toast({ title: "Question approved", description: "It is now available in the published question bank." });
+      await Promise.all([fetchImportedQuestions(), fetchCounts()]);
+    }
+    setReviewingId(null);
+  };
 
   const handleAdd = async () => {
     const questionYear = Number(form.year);
@@ -284,6 +356,66 @@ const AdminContent = () => {
       </header>
 
       <main className="max-w-6xl mx-auto px-4 py-6 space-y-4">
+        <Card className="border-primary/20">
+          <CardContent className="p-4 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <div className="flex items-center gap-2">
+                  <BookOpen className="h-5 w-5 text-primary" />
+                  <h2 className="text-sm font-bold">SdashAPI imports awaiting review</h2>
+                  <Badge variant="secondary">{importedQuestions.length}</Badge>
+                </div>
+                <p className="mt-1 text-xs text-muted-foreground">Questions fetched during student exams are saved here as unpublished drafts. Review the answer, explanation, passage and diagram before publishing.</p>
+              </div>
+              <Button size="sm" variant="outline" onClick={() => void fetchImportedQuestions()} disabled={importsLoading}>
+                <RefreshCw className={`mr-2 h-3.5 w-3.5 ${importsLoading ? "animate-spin" : ""}`} /> Refresh
+              </Button>
+            </div>
+            {importsError && <p role="alert" className="text-xs text-destructive">Could not load imported questions: {importsError}</p>}
+            {importsLoading ? (
+              <p role="status" className="py-5 text-center text-xs text-muted-foreground">Loading imported questions…</p>
+            ) : importedQuestions.length === 0 ? (
+              <div className="rounded-lg border border-dashed p-5 text-center">
+                <BookOpen className="mx-auto h-6 w-6 text-muted-foreground" />
+                <p className="mt-2 text-sm font-medium">No SdashAPI questions awaiting review</p>
+                <p className="mt-1 text-xs text-muted-foreground">After a successful sandbox or production SdashAPI exam start, newly imported questions will appear here.</p>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {importedQuestions.map((question) => (
+                  <article key={question.id} className="rounded-lg border p-3 sm:p-4 space-y-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge variant="outline">{question.examination || "Exam"} · {question.year || "Year not set"}</Badge>
+                      <Badge variant="secondary">{question.subject}</Badge>
+                      <Badge variant="outline">Unverified draft</Badge>
+                      {question.topic && <span className="text-xs text-muted-foreground">{question.topic}</span>}
+                    </div>
+                    {question.passage && <div className="rounded-md bg-muted/50 p-3"><p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Comprehension passage</p><p className="whitespace-pre-wrap text-xs leading-5">{question.passage}</p></div>}
+                    <p className="whitespace-pre-wrap text-sm font-medium leading-6">{question.question_text}</p>
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      {(["A", "B", "C", "D", "E"] as const).map((letter) => {
+                        const option = ({ A: question.option_a, B: question.option_b, C: question.option_c, D: question.option_d, E: question.option_e })[letter];
+                        if (!option) return null;
+                        return <div key={letter} className={`rounded-md border p-2 text-xs ${question.correct_answer === letter ? "border-emerald-500/50 bg-emerald-500/5" : ""}`}><span className="mr-2 font-bold">{letter}.</span>{option}</div>;
+                      })}
+                    </div>
+                    <p className="text-xs"><span className="font-semibold">Provider answer:</span> {question.correct_answer} <span className="text-muted-foreground">· Must be checked before approval</span></p>
+                    {question.explanation && <div className="rounded-md bg-muted/50 p-3"><p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Explanation</p><p className="whitespace-pre-wrap text-xs leading-5">{question.explanation}</p></div>}
+                    {question.diagram_url && <a href={question.diagram_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 text-xs text-primary underline"><ImageIcon className="h-4 w-4" /> View provider image / diagram</a>}
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3">
+                      <p className="text-[11px] text-muted-foreground">Provider ID: {question.provider_question_id || "Not supplied"} · Imported {new Date(question.created_at).toLocaleString()}</p>
+                      <Button size="sm" onClick={() => void approveImportedQuestion(question)} disabled={reviewingId === question.id}>
+                        <Check className="mr-2 h-4 w-4" /> {reviewingId === question.id ? "Publishing…" : "I've reviewed — publish"}
+                      </Button>
+                    </div>
+                  </article>
+                ))}
+                <p className="text-[11px] text-muted-foreground">Showing up to 100 latest unpublished SdashAPI imports. Publishing confirms that an administrator has checked the question and answer.</p>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
         {/* CSV Upload Section */}
         {showCSV && (
           <Card className="border-primary/20">

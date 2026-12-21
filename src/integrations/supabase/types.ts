@@ -582,6 +582,10 @@ export type Database = {
       questions: {
         Row: {
           correct_answer: string
+          answer_status: string
+          source_provider: string | null
+          provider_question_id: string | null
+          content_fingerprint: string | null
           created_at: string
           difficulty: string
           diagram_file: string | null
@@ -605,6 +609,9 @@ export type Database = {
         }
         Insert: {
           correct_answer: string
+          answer_status?: string
+          source_provider?: string | null
+          provider_question_id?: string | null
           created_at?: string
           difficulty?: string
           diagram_file?: string | null
@@ -628,6 +635,9 @@ export type Database = {
         }
         Update: {
           correct_answer?: string
+          answer_status?: string
+          source_provider?: string | null
+          provider_question_id?: string | null
           created_at?: string
           difficulty?: string
           diagram_file?: string | null
