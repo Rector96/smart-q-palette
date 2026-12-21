@@ -1,5 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { reserveExamStart } from "../_shared/exam-start-idempotency.ts";
+import { failExamStartReservation, reserveExamStart } from "../_shared/exam-start-idempotency.ts";
 import { generateAiQuestionBatch } from "../_shared/ai-question-generator.ts";
 
 const corsHeaders = {
@@ -42,6 +42,11 @@ Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return respond({ error: "Method not allowed" }, 405);
 
+  let reservationAdmin: ReturnType<typeof createClient> | null = null;
+  let reservationUserId: string | null = null;
+  let activeReservation: { requestId: string; claimToken: string } | null = null;
+  let reservationCompleted = false;
+
   try {
     const authHeader = req.headers.get("Authorization");
     const token = authHeader?.replace(/^Bearer\s+/i, "");
@@ -54,6 +59,7 @@ Deno.serve(async (req: Request) => {
     if (!secretKey) return respond({ error: "Server secret key is unavailable." }, 500);
 
     const admin = createClient(url, secretKey, { auth: { autoRefreshToken: false, persistSession: false } });
+    reservationAdmin = admin;
     const { data: authData, error: authError } = await admin.auth.getUser(token);
     if (authError || !authData.user) return respond({ error: "Your session is invalid. Please sign in again." }, 401);
     const user = authData.user;
@@ -113,6 +119,16 @@ Deno.serve(async (req: Request) => {
       .select("trial_count, is_subscribed").eq("user_id", user.id).single();
     if (profileError || !profile) return respond({ error: "Your student profile could not be loaded." }, 404);
     if (!profile.is_subscribed && profile.trial_count >= 3) return respond({ error: "TRIAL_LIMIT_REACHED" }, 403);
+    const reservation = await reserveExamStart(admin, user.id, "local", requestBody.requestId, {
+      mode, subjects, examination, examYear, subjectQuestionCounts, allowedDurationSeconds, adaptive,
+    });
+    if (reservation.response) return respond(reservation.response, reservation.status);
+    if (reservation.status !== 200 || !reservation.requestId || !reservation.claimToken) {
+      return respond(reservation.response ?? { error: "Could not safely prepare this exam." }, reservation.status);
+    }
+    activeReservation = { requestId: reservation.requestId, claimToken: reservation.claimToken };
+    reservationUserId = user.id;
+
 
     const dueReviewIds = new Set<string>();
     if (mode === "revision") {
@@ -450,14 +466,6 @@ Deno.serve(async (req: Request) => {
       return respond({ error: "We could not prepare the exact number of questions requested. Please try again." }, 500);
     }
 
-    const reservation = await reserveExamStart(admin, user.id, "local", requestBody.requestId, {
-      mode, subjects, examination, examYear, subjectQuestionCounts, allowedDurationSeconds, adaptive,
-    });
-    if (reservation.response) return respond(reservation.response, reservation.status);
-    if (reservation.status !== 200 || !reservation.requestId || !reservation.claimToken) {
-      return respond(reservation.response ?? { error: "Could not safely prepare this exam." }, reservation.status);
-    }
-
     const questions = prepared.map((item) => ({
       id: item.question.id, subject: item.question.subject, topic: item.question.topic,
       year: item.question.year, difficulty: item.question.difficulty,
@@ -495,9 +503,21 @@ Deno.serve(async (req: Request) => {
       console.error("Atomic exam session creation returned an invalid response.");
       return respond({ error: "Could not create your exam session. Please try again." }, 500);
     }
+    reservationCompleted = true;
     return respond(responsePayload);
   } catch (error) {
     console.error("cbt-start failed", error);
     return respond({ error: "Unable to start the exam right now." }, 500);
+  } finally {
+    if (activeReservation && reservationAdmin && reservationUserId && !reservationCompleted) {
+      await failExamStartReservation(
+        reservationAdmin,
+        reservationUserId,
+        "local",
+        activeReservation.requestId,
+        activeReservation.claimToken,
+        "Exam preparation failed before the session was completed.",
+      );
+    }
   }
 });
