@@ -255,6 +255,7 @@ Deno.serve(async (req: Request) => {
           .eq("year", year)
           .ilike("subject", subject)
           .eq("is_published", true)
+          .neq("question_source", "ai_generated")
           .limit(500);
 
         if (bankError) {
@@ -350,9 +351,12 @@ Deno.serve(async (req: Request) => {
 
           const normalized = normalizeQuestions(getSourceQuestions(result), subject);
           const seenForSubject = new Set(questions.filter((q) => q.subject === subject).map(questionFingerprint));
-          const uniqueProviderQuestions = normalized
-            .filter((q) => !seenForSubject.has(questionFingerprint(q)))
-            .slice(0, missing);
+          const uniqueProviderQuestions = normalized.filter((q) => {
+            const fingerprint = questionFingerprint(q);
+            if (seenForSubject.has(fingerprint)) return false;
+            seenForSubject.add(fingerprint);
+            return true;
+          }).slice(0, missing);
           if (uniqueProviderQuestions.length !== missing) {
             return respond({
               ok: false,
@@ -411,7 +415,7 @@ Deno.serve(async (req: Request) => {
           p_exam_year: year,
           p_subjects: subjects,
           p_subject_question_counts: allocations,
-          p_questions: questions,
+          p_questions: orderedQuestions,
           p_duration_seconds: durationSeconds,
           p_response_template: responseTemplate,
         },
