@@ -42,9 +42,7 @@ Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return respond({ error: "Method not allowed" }, 405);
 
-  let reservationAdmin: ReturnType<typeof createClient> | null = null;
-  let reservationUserId: string | null = null;
-  let activeReservation: { requestId: string; claimToken: string } | null = null;
+  let releaseFailedReservation: (() => Promise<unknown>) | null = null;
   let reservationCompleted = false;
 
   try {
@@ -59,7 +57,6 @@ Deno.serve(async (req: Request) => {
     if (!secretKey) return respond({ error: "Server secret key is unavailable." }, 500);
 
     const admin = createClient(url, secretKey, { auth: { autoRefreshToken: false, persistSession: false } });
-    reservationAdmin = admin;
     const { data: authData, error: authError } = await admin.auth.getUser(token);
     if (authError || !authData.user) return respond({ error: "Your session is invalid. Please sign in again." }, 401);
     const user = authData.user;
@@ -126,8 +123,14 @@ Deno.serve(async (req: Request) => {
     if (reservation.status !== 200 || !reservation.requestId || !reservation.claimToken) {
       return respond(reservation.response ?? { error: "Could not safely prepare this exam." }, reservation.status);
     }
-    activeReservation = { requestId: reservation.requestId, claimToken: reservation.claimToken };
-    reservationUserId = user.id;
+    releaseFailedReservation = () => failExamStartReservation(
+      admin,
+      user.id,
+      "local",
+      reservation.requestId,
+      reservation.claimToken,
+      "Exam preparation failed before the session was completed.",
+    );
 
 
     const dueReviewIds = new Set<string>();
@@ -511,15 +514,8 @@ Deno.serve(async (req: Request) => {
     console.error("cbt-start failed", error);
     return respond({ error: "Unable to start the exam right now." }, 500);
   } finally {
-    if (activeReservation && reservationAdmin && reservationUserId && !reservationCompleted) {
-      await failExamStartReservation(
-        reservationAdmin,
-        reservationUserId,
-        "local",
-        activeReservation.requestId,
-        activeReservation.claimToken,
-        "Exam preparation failed before the session was completed.",
-      );
+    if (releaseFailedReservation && !reservationCompleted) {
+      await releaseFailedReservation();
     }
   }
 });
