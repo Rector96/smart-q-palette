@@ -27,6 +27,19 @@ export const SUBJECTS: Subject[] = [
   { id: "commerce", name: "Commerce", icon: ShoppingCart, color: "330 81% 60%" },
   { id: "accounting", name: "Accounting", icon: Receipt, color: "221 83% 53%" },
   { id: "agricultural_science", name: "Agric. Science", icon: Tractor, color: "85 78% 42%" },
+  { id: "arabic", name: "Arabic Studies", icon: BookOpen, color: "199 89% 48%" },
+  { id: "civic_education", name: "Civic Education", icon: BookOpen, color: "142 71% 45%" },
+  { id: "computer", name: "Computer Studies", icon: BookOpen, color: "262 83% 58%" },
+  { id: "current_affairs", name: "Current Affairs", icon: BookOpen, color: "38 92% 50%" },
+  { id: "fine_art", name: "Fine Art", icon: BookOpen, color: "280 65% 60%" },
+  { id: "general_science", name: "General Science", icon: BookOpen, color: "150 60% 42%" },
+  { id: "hausa", name: "Hausa", icon: BookOpen, color: "24 95% 53%" },
+  { id: "history", name: "History", icon: BookOpen, color: "0 84% 60%" },
+  { id: "home_economics", name: "Home Economics", icon: BookOpen, color: "85 78% 42%" },
+  { id: "igbo", name: "Igbo", icon: BookOpen, color: "173 80% 40%" },
+  { id: "insurance", name: "Insurance", icon: BookOpen, color: "221 83% 53%" },
+  { id: "music", name: "Music", icon: BookOpen, color: "330 81% 60%" },
+  { id: "yoruba", name: "Yoruba", icon: BookOpen, color: "47 96% 53%" },
 ];
 
 export type ExamMode = "practice" | "cbt" | "mock" | "revision";
