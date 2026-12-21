@@ -5,6 +5,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { motion } from "framer-motion";
 import Logo from "@/components/Logo";
 import SEOHead from "@/components/SEOHead";
+import PublicPageFooter from "@/components/PublicPageFooter";
 
 const values = [
   { icon: Target, title: "Excellence", desc: "We strive to provide the highest quality exam preparation materials and AI-powered learning tools." },
@@ -110,6 +111,7 @@ const About = () => {
           </div>
         </motion.section>
       </main>
+      <PublicPageFooter />
     </div>
   );
 };
