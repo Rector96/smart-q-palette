@@ -22,16 +22,6 @@ declare
   v_answer text;
   v_fingerprint text;
 begin
-  -- Existing imports created by the previous version are also auto-published.
-  -- Keep answer_status UNVERIFIED so publication is not misrepresented as review.
-  update public.questions
-  set is_published = true,
-      verification_notes = 'Automatically published from SdashAPI after structural validation. Answer and content accuracy have not been independently verified.'
-  where source_provider = 'sdashapi'
-    and question_source = 'question_bank'
-    and is_published = false
-    and verification_notes = 'Imported from SdashAPI. Pending answer and content review before publication.';
-
   select * into v_request
   from public.exam_start_requests
   where user_id = p_user_id and provider = 'sdashapi'
@@ -43,6 +33,16 @@ begin
      or v_request.claim_token is distinct from p_claim_token then
     raise exception 'Exam-start reservation is not active' using errcode = '55000';
   end if;
+
+  -- Existing imports created by the previous version are also auto-published.
+  -- Keep answer_status UNVERIFIED so publication is not misrepresented as review.
+  update public.questions
+  set is_published = true,
+      verification_notes = 'Automatically published from SdashAPI after structural validation. Answer and content accuracy have not been independently verified.'
+  where source_provider = 'sdashapi'
+    and question_source = 'question_bank'
+    and is_published = false
+    and verification_notes = 'Imported from SdashAPI. Pending answer and content review before publication.';
 
   for v_question in
     select value from jsonb_array_elements(coalesce(p_questions, '[]'::jsonb))
