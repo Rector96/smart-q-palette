@@ -247,10 +247,10 @@ Deno.serve(async (req: Request) => {
           if (missingCount > 0) {
             const generated = await generateAiQuestionBatch(examination as "JAMB" | "WAEC" | "NECO", examYear, subject, missingCount);
             const existingTexts = new Set(subjectPool.map((question) =>
-              question.question_text.trim().toLowerCase().replace(/\\s+/g, " ")
+              question.question_text.trim().toLowerCase().replace(/\s+/g, " ")
             ));
             const rows = generated
-              .filter((question) => !existingTexts.has(question.question_text.trim().toLowerCase().replace(/\\s+/g, " ")))
+              .filter((question) => !existingTexts.has(question.question_text.trim().toLowerCase().replace(/\s+/g, " ")))
               .map((question) => ({
                 subject: subject.toLowerCase(),
                 topic: question.topic || "General",
