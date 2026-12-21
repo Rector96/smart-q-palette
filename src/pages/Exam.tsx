@@ -1240,7 +1240,14 @@ const Exam = () => {
               )}
               <div className="mb-5 rounded-2xl border border-border/60 bg-card p-4 sm:mb-4 sm:border-0 sm:bg-transparent sm:p-0">
                 <div className="flex items-start justify-between gap-2 mb-1">
-                  <span className="min-w-0 text-[13px] font-medium leading-5 text-foreground/70">Q{currentIndex + 1} · {currentQuestion.topic} · {currentQuestion.difficulty}</span>
+                  <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                    <span className="text-[13px] font-medium leading-5 text-foreground/70">Q{currentIndex + 1} · {currentQuestion.topic} · {currentQuestion.difficulty}</span>
+                    {currentQuestion.question_source === "ai_generated" && (
+                      <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-900 dark:bg-amber-950/60 dark:text-amber-200">
+                        AI practice · not official past paper · answer unverified
+                      </span>
+                    )}
+                  </div>
                   <button type="button" aria-label={flagged.has(currentQuestion.id) ? "Remove question flag" : "Flag question for review"} onClick={toggleFlag} className="shrink-0 rounded-lg p-2 hover:bg-secondary">
                     <Flag className={cn("h-3.5 w-3.5", flagged.has(currentQuestion.id) ? "text-warning fill-warning" : "text-muted-foreground")} />
                   </button>

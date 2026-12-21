@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { SUBJECTS, type ExamMode } from "@/lib/subjects";
+import { SDASHAPI_SUBJECTS } from "@/lib/sdashapi";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -15,6 +16,16 @@ import { useToast } from "@/hooks/use-toast";
 const QUESTION_PRESETS = [10, 20, 40, 60];
 type ExamType = "JAMB" | "WAEC" | "NECO";
 type CatalogItem = { examination: ExamType; year: number; subject: string; name?: string };
+
+const AI_EXAM_YEARS = Array.from({ length: 27 }, (_, index) => 1999 + index);
+const LOCAL_SUBJECT_ID_OVERRIDES: Record<string, string> = {
+  agriculture: "agricultural_science",
+  crk: "crs",
+};
+const AI_SUBJECT_OPTIONS = SDASHAPI_SUBJECTS.map((subject) => ({
+  id: LOCAL_SUBJECT_ID_OVERRIDES[subject.id] || subject.id,
+  name: subject.name,
+}));
 
 const subjectIcon = (name: string) => {
   const key = name.toLowerCase().replace(/[^a-z]/g, "");
@@ -53,7 +64,10 @@ const SelectSubjects = () => {
   const totalQuestionCount = selected.reduce((total, subject) => total + (Number(questionCounts[subject]) || 0), 0);
   const maxQuestionsPerSubject = catalogProvider === "sdashapi" ? 50 : 60;
   const maxTotalQuestions = catalogProvider === "sdashapi" ? 200 : 720;
-  const getSubjectLabel = (subject: string) => catalog.find((item) => item.subject === subject)?.name || subject;
+  const getSubjectLabel = (subject: string) =>
+    AI_SUBJECT_OPTIONS.find((item) => item.id === subject)?.name ||
+    catalog.find((item) => item.subject === subject)?.name ||
+    subject;
 
   useEffect(() => {
     let active = true;
@@ -105,23 +119,32 @@ const SelectSubjects = () => {
     return () => { active = false; };
   }, []);
 
-  // Only show years that have published questions for this examination.
-  const availableYears = useMemo(
-    () => [...new Set(catalog
+  // Local AI mode exposes the supported year range even when the verified
+  // question bank has no rows for a particular year yet. Revision remains bank-only.
+  const availableYears = useMemo(() => {
+    const bankYears = catalog
       .filter((item) => item.examination === examination)
       .map((item) => Number(item.year))
-      .filter((year) => Number.isInteger(year) && year > 0))]
-      .sort((a, b) => b - a),
-    [catalog, examination],
-  );
+      .filter((year) => Number.isInteger(year) && year > 0);
+    const years = catalogProvider === "local" && mode !== "revision"
+      ? [...bankYears, ...AI_EXAM_YEARS]
+      : bankYears;
+    return [...new Set(years)].sort((a, b) => b - a);
+  }, [catalog, catalogProvider, examination, mode]);
 
-  // Subjects are scoped to the selected examination AND year.
+  // For local practice/CBT/mock, every supported subject can be generated on
+  // demand. Revision still shows only subjects with existing reviewable content.
   const availableSubjects = useMemo(() => {
     if (!examination || !selectedYear) return [];
+    if (catalogProvider === "local" && mode !== "revision") {
+      return [...AI_SUBJECT_OPTIONS]
+        .sort((a, b) => a.name.localeCompare(b.name))
+        .map((item) => item.id);
+    }
     const rows = catalog.filter((item) => item.examination === examination && String(item.year) === selectedYear);
     return [...new Map(rows.map((item) => [item.subject.toLowerCase(), item.subject])).values()]
       .sort((a, b) => a.localeCompare(b));
-  }, [catalog, examination, selectedYear]);
+  }, [catalog, catalogProvider, examination, mode, selectedYear]);
 
   useEffect(() => {
     setQuestionCounts((current) => {
@@ -239,14 +262,14 @@ const SelectSubjects = () => {
                       tabIndex={0}
                       aria-pressed={isSelected}
                       onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); handleExamChange(exam); } }}
-                      className={cn("h-full border-2 transition-all cursor-pointer shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2", isSelected ? "border-primary bg-primary/5 shadow-md" : "border-border/50 hover:border-primary/30", !hasContent && "opacity-60")}
+                      className={cn("h-full border-2 transition-all cursor-pointer shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2", isSelected ? "border-primary bg-primary/5 shadow-md" : "border-border/50 hover:border-primary/30", !hasContent && catalogProvider === "sdashapi" && "opacity-60")}
                       onClick={() => handleExamChange(exam)}
                     >
                       <CardContent className="min-h-[88px] p-4 text-center flex flex-col items-center justify-center">
                         <GraduationCap className="h-6 w-6 mx-auto mb-2 text-primary" />
                         <p className="text-sm font-semibold">{exam}</p>
                         {catalogProvider !== "sdashapi" && (
-                          <p className="text-[11px] text-muted-foreground mt-1">{hasContent ? "ROCKCBT bank ready" : "No questions yet"}</p>
+                          <p className="text-[11px] text-muted-foreground mt-1">{hasContent ? "ROCKCBT bank ready" : "AI practice available"}</p>
                         )}
                       </CardContent>
                     </Card>
@@ -293,7 +316,7 @@ const SelectSubjects = () => {
                       })}
                     </div>
                     )}
-                    <p className="text-[10px] text-muted-foreground">{catalogProvider === "sdashapi" ? "SdashAPI publishes global subject and year lists. Exact question availability is checked securely when you start." : "Choose a year to view the subjects available for that year."}</p>
+                    <p className="text-[10px] text-muted-foreground">{catalogProvider === "sdashapi" ? "SdashAPI publishes global subject and year lists. Exact question availability is checked securely when you start." : mode === "revision" ? "Choose a year to view subjects with existing revision questions." : "Choose any year from 1999–2025. If the question bank is empty, ROCKCBT will prepare original AI practice questions."}</p>
                   </CardContent>
                 </Card>
               </motion.div>

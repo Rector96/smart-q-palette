@@ -1,4 +1,4 @@
-import { createClient } from "npm:@supabase/supabase-js@2";
+import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { reserveExamStart } from "../_shared/exam-start-idempotency.ts";
 
 const corsHeaders = {
@@ -18,6 +18,292 @@ function shuffle<T>(items: T[]): T[] {
     [result[i], result[j]] = [result[j], result[i]];
   }
   return result;
+}
+
+
+const AI_SUBJECT_DISPLAY_NAMES: Record<string, string> = {
+  accounting: "Financial Accounting",
+  agriculture: "Agricultural Science",
+  agricultural_science: "Agricultural Science",
+  arabic: "Arabic Studies",
+  biology: "Biology",
+  chemistry: "Chemistry",
+  civic_education: "Civic Education",
+  commerce: "Commerce",
+  computer: "Computer Studies",
+  crk: "Christian Religious Studies",
+  crs: "Christian Religious Studies",
+  current_affairs: "Current Affairs",
+  economics: "Economics",
+  english: "English Language",
+  literature: "Literature in English",
+  fine_art: "Fine Art",
+  general_science: "General Science",
+  geography: "Geography",
+  government: "Government",
+  hausa: "Hausa",
+  history: "History",
+  home_economics: "Home Economics",
+  igbo: "Igbo",
+  insurance: "Insurance",
+  irs: "Islamic Religious Studies",
+  mathematics: "Mathematics",
+  music: "Music",
+  physics: "Physics",
+  yoruba: "Yoruba",
+};
+
+type AiGeneratedQuestion = {
+  topic?: string;
+  question_text: string;
+  option_a: string;
+  option_b: string;
+  option_c: string;
+  option_d: string;
+  correct_answer: string;
+  explanation?: string | null;
+  passage?: string | null;
+  difficulty?: string;
+};
+
+const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+function parseAiQuestionBatch(raw: string, requested: number): AiGeneratedQuestion[] {
+  try {
+    const parsed = JSON.parse(raw.trim());
+    if (!parsed || !Array.isArray(parsed.questions)) return [];
+    const seen = new Set<string>();
+    return parsed.questions.slice(0, requested).flatMap((item: unknown) => {
+      if (!item || typeof item !== "object" || Array.isArray(item)) return [];
+      const q = item as Record<string, unknown>;
+      const questionText = typeof q.question_text === "string" ? q.question_text.trim() : "";
+      const options = ["option_a", "option_b", "option_c", "option_d"].map((key) =>
+        typeof q[key] === "string" ? String(q[key]).trim() : ""
+      );
+      const answer = typeof q.correct_answer === "string" ? q.correct_answer.trim().toUpperCase() : "";
+      const normalized = questionText.toLowerCase().replace(/\s+/g, " ").replace(/[^\p{L}\p{N} ]/gu, "");
+      if (questionText.length < 12 || questionText.length > 1600 ||
+          options.some((option) => !option || option.length > 700) ||
+          !["A", "B", "C", "D"].includes(answer) || seen.has(normalized)) return [];
+      seen.add(normalized);
+      return [{
+        topic: typeof q.topic === "string" && q.topic.trim() ? q.topic.trim().slice(0, 100) : "General",
+        question_text: questionText,
+        option_a: options[0],
+        option_b: options[1],
+        option_c: options[2],
+        option_d: options[3],
+        correct_answer: answer,
+        explanation: typeof q.explanation === "string" ? q.explanation.trim().slice(0, 1200) : null,
+        passage: typeof q.passage === "string" && q.passage.trim() ? q.passage.trim().slice(0, 5000) : null,
+        difficulty: ["easy", "medium", "hard"].includes(String(q.difficulty).toLowerCase())
+          ? String(q.difficulty).toLowerCase()
+          : "medium",
+      }];
+    });
+  } catch {
+    return [];
+  }
+}
+
+async function generateAiQuestionBatch(
+  examination: string,
+  examYear: number | null,
+  subject: string,
+  requested: number,
+): Promise<AiGeneratedQuestion[]> {
+  const groqKey = Deno.env.get("GROQ_API_KEY");
+  const geminiKey = Deno.env.get("GEMINI_API_KEY");
+  const providers = [
+    ...(groqKey ? [{
+      name: "Groq",
+      url: "https://api.groq.com/openai/v1/chat/completions",
+      key: groqKey,
+      model: Deno.env.get("GROQ_MODEL")?.trim() || "openai/gpt-oss-20b",
+      tokenField: "max_completion_tokens",
+    }] : []),
+    ...(geminiKey ? [{
+      name: "Gemini",
+      url: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+      key: geminiKey,
+      model: Deno.env.get("GEMINI_MODEL")?.trim() || "gemini-3.8-flash",
+      tokenField: "max_tokens",
+    }] : []),
+  ];
+  if (!providers.length) throw new Error("AI question generation is not configured. Please try again later.");
+
+  const subjectName = AI_SUBJECT_DISPLAY_NAMES[subject.trim().toLowerCase()] || subject.replace(/_/g, " ");
+  const yearGuidance = examYear === null
+    ? "Do not claim these are from a specific historical exam year. They are general syllabus-aligned practice."
+    : "The student selected " + examYear + ". Align the level and syllabus coverage to that period, but create original practice questions. Never claim these are copied from the actual paper.";
+  const systemPrompt = "You write high-quality ORIGINAL multiple-choice practice questions for Nigerian secondary-school learners preparing for " + examination + ". These are AI-created practice items, never authenticated past-paper questions.\n" +
+    "Return only one valid JSON object: {\"questions\":[{\"topic\":\"...\",\"question_text\":\"...\",\"option_a\":\"...\",\"option_b\":\"...\",\"option_c\":\"...\",\"option_d\":\"...\",\"correct_answer\":\"A\",\"explanation\":\"...\",\"passage\":null,\"difficulty\":\"easy|medium|hard\"}]}.\n" +
+    "Create exactly " + requested + " distinct questions for " + subjectName + ". Each question must have four plausible, mutually distinct options and exactly one defensible correct answer. Verify the answer and explanation before returning. Avoid ambiguous wording, trick questions, repeated stems, unsupported facts, and references to a specific paper. Use age-appropriate Nigerian curriculum content. Keep explanations concise (one to three sentences). For English Language, include a short original comprehension passage when appropriate and reuse that passage for related questions; otherwise passage must be null. For other subjects, passage must be null unless genuinely needed. " + yearGuidance +
+    "\nDo not include Markdown, extra properties, answer keys outside the schema, or introductory text.";
+
+  let lastError = "AI providers did not return valid questions.";
+  for (const provider of providers) {
+    try {
+      const response = await fetch(provider.url, {
+        method: "POST",
+        headers: { "Authorization": "Bearer " + provider.key, "Content-Type": "application/json" },
+        signal: AbortSignal.timeout(45000),
+        body: JSON.stringify({
+          model: provider.model,
+          temperature: 0.25,
+          [provider.tokenField]: Math.min(5000, Math.max(1200, requested * 220)),
+          response_format: { type: "json_object" },
+          messages: [
+            { role: "system", content: systemPrompt },
+            { role: "user", content: "Generate exactly " + requested + " original " + examination + " " + subjectName + " practice questions. Return the JSON object only." },
+          ],
+        }),
+      });
+      if (!response.ok) {
+        lastError = provider.name + " returned HTTP " + response.status + ".";
+        continue;
+      }
+      const data = await response.json();
+      const raw = data?.choices?.[0]?.message?.content;
+      if (typeof raw !== "string") {
+        lastError = provider.name + " returned an empty response.";
+        continue;
+      }
+      const parsed = parseAiQuestionBatch(raw, requested);
+      if (parsed.length) {
+        console.info("AI question provider used: " + provider.name + "; " + parsed.length + " validated questions.");
+        return parsed;
+      }
+      lastError = provider.name + " returned questions that did not pass validation.";
+    } catch (error) {
+      lastError = error instanceof Error ? error.message : "AI question generation failed.";
+    }
+  }
+  console.error("AI question generation failed:", lastError);
+  throw new Error("We could not generate valid practice questions right now. Please try again shortly.");
+}
+
+async function ensureAiQuestionCoverage(
+  admin: SupabaseClient,
+  examination: string,
+  examYear: number | null,
+  subject: string,
+  requiredTotal: number,
+  existingRows: Array<{ question_text: string; subject?: string }>,
+): Promise<{ ok: boolean; status: number; message?: string }> {
+  const lockYear = examYear ?? 2100;
+  const lockSubject = subject.trim().toLowerCase();
+  const claimToken = crypto.randomUUID();
+  const now = new Date().toISOString();
+  const lockKey = { examination, exam_year: lockYear, subject: lockSubject };
+  let acquired = false;
+
+  const { error: insertLockError } = await admin.from("ai_question_generation_locks").insert({
+    ...lockKey,
+    claim_token: claimToken,
+    lease_expires_at: new Date(Date.now() + 240000).toISOString(),
+  });
+  if (!insertLockError) {
+    acquired = true;
+  } else {
+    const { data: reclaimed, error: reclaimError } = await admin.from("ai_question_generation_locks")
+      .update({
+        claim_token: claimToken,
+        lease_expires_at: new Date(Date.now() + 240000).toISOString(),
+        created_at: now,
+      })
+      .match(lockKey)
+      .lte("lease_expires_at", now)
+      .select("claim_token")
+      .maybeSingle();
+    if (reclaimError) {
+      console.error("Could not claim AI question generation lock:", reclaimError.message);
+      return { ok: false, status: 503, message: "We could not prepare questions right now. Please try again." };
+    }
+    acquired = Boolean(reclaimed);
+  }
+
+  if (!acquired) {
+    for (let attempt = 0; attempt < 8; attempt++) {
+      await delay(1500);
+      let query = admin.from("questions").select("id", { count: "exact", head: true })
+        .eq("examination", examination).ilike("subject", subject).eq("is_published", true);
+      if (examYear !== null) query = query.eq("year", examYear);
+      const { count, error } = await query;
+      if (error) return { ok: false, status: 503, message: "We could not check the question bank. Please try again." };
+      if ((count ?? 0) >= requiredTotal) return { ok: true, status: 200 };
+    }
+    return { ok: false, status: 409, message: "Questions for this subject are being prepared. Please try again in a moment." };
+  }
+
+  try {
+    // Re-read after acquiring the lock. A previous request may have finished
+    // generating between this request's first bank lookup and lock acquisition.
+    let latestQuery = admin.from("questions").select("question_text,subject")
+      .eq("examination", examination).ilike("subject", subject).eq("is_published", true);
+    if (examYear !== null) latestQuery = latestQuery.eq("year", examYear);
+    const { data: latestRows, error: latestError } = await latestQuery.limit(1000);
+    if (latestError) return { ok: false, status: 503, message: "We could not refresh the question bank. Please try again." };
+    const currentRows: Array<{ question_text: string; subject?: string }> =
+      ((latestRows?.length ? latestRows : existingRows) ?? []) as Array<{ question_text: string; subject?: string }>;
+    const knownTexts = new Set(currentRows.map((row) =>
+      row.question_text.toLowerCase().replace(/\s+/g, " ").replace(/[^\p{L}\p{N} ]/gu, "")
+    ));
+    let currentCount = currentRows.length;
+    let attempts = 0;
+    while (currentCount < requiredTotal && attempts < 8) {
+      attempts++;
+      const batchSize = Math.min(20, requiredTotal - currentCount);
+      const batch = await generateAiQuestionBatch(examination, examYear, subject, batchSize);
+      const unique = batch.filter((question) => {
+        const normalized = question.question_text.toLowerCase().replace(/\s+/g, " ").replace(/[^\p{L}\p{N} ]/gu, "");
+        if (knownTexts.has(normalized)) return false;
+        knownTexts.add(normalized);
+        return true;
+      });
+      if (!unique.length) break;
+
+      const rows = unique.map((question) => ({
+        examination,
+        year: examYear,
+        subject: currentRows[0]?.subject || existingRows[0]?.subject || subject,
+        topic: question.topic || "General",
+        difficulty: question.difficulty || "medium",
+        question_text: question.question_text,
+        option_a: question.option_a,
+        option_b: question.option_b,
+        option_c: question.option_c,
+        option_d: question.option_d,
+        correct_answer: question.correct_answer,
+        explanation: question.explanation,
+        passage: question.passage,
+        question_type: "standard",
+        answer_status: "UNVERIFIED",
+        verification_notes: "AI-generated original practice question; answer not independently verified against an official marking scheme.",
+        is_published: true,
+        question_source: "ai_generated",
+      }));
+      const { error: insertError } = await admin.from("questions").insert(rows);
+      if (insertError) {
+        console.error("Could not cache AI-generated questions:", insertError.message);
+        return { ok: false, status: 503, message: "We generated practice questions but could not save them. Please try again." };
+      }
+      currentCount += rows.length;
+    }
+    if (currentCount < requiredTotal) {
+      return { ok: false, status: 503, message: "We could not prepare enough unique questions for this selection. Please try again." };
+    }
+    return { ok: true, status: 200 };
+  } catch (error) {
+    console.error("AI question generation failed:", error);
+    return {
+      ok: false,
+      status: 503,
+      message: error instanceof Error ? error.message : "AI question generation is temporarily unavailable.",
+    };
+  } finally {
+    await admin.from("ai_question_generation_locks").delete().match(lockKey).eq("claim_token", claimToken);
+  }
 }
 
 Deno.serve(async (req: Request) => {
@@ -45,6 +331,10 @@ Deno.serve(async (req: Request) => {
       return respond({ error: "Invalid exam request." }, 400);
     }
     const requestBody = body as Record<string, unknown>;
+    if (typeof requestBody.requestId !== "string" ||
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestBody.requestId)) {
+      return respond({ error: "Invalid exam request ID." }, 400);
+    }
     const rawSubjects = requestBody.subjects;
     const subjects = Array.isArray(rawSubjects)
       ? [...new Set(rawSubjects
@@ -123,19 +413,37 @@ Deno.serve(async (req: Request) => {
       passage: string | null;
       question_type: string | null;
       exam_hint: string | null;
+      question_source?: string | null;
     };
 
     const questionPools = new Map<string, ExamQuestion[]>();
     for (const subject of subjects) {
       let questionQuery = admin.from("questions")
-        .select("id,subject,topic,year,difficulty,question_text,option_a,option_b,option_c,option_d,option_e,diagram_file,correct_answer,explanation,passage,question_type,exam_hint")
-        .eq("subject", subject)
+        .select("id,subject,topic,year,difficulty,question_text,option_a,option_b,option_c,option_d,option_e,diagram_file,correct_answer,explanation,passage,question_type,exam_hint,question_source")
+        .ilike("subject", subject)
         .eq("examination", examination)
         .eq("is_published", true);
       if (examYear !== null) questionQuery = questionQuery.eq("year", examYear);
       const { data, error } = await questionQuery.limit(1000);
       if (error) return respond({ error: "Could not load the question bank." }, 500);
-      questionPools.set(subject, data ?? []);
+      let pool = data ?? [];
+      const requestedForSubject = Number(subjectQuestionCounts[subject]);
+      if (pool.length < requestedForSubject && mode !== "revision") {
+        const generation = await ensureAiQuestionCoverage(
+          admin, examination, examYear, subject, requestedForSubject, pool,
+        );
+        if (!generation.ok) return respond({ error: generation.message || "AI practice questions are temporarily unavailable." }, generation.status);
+        let refreshedQuery = admin.from("questions")
+          .select("id,subject,topic,year,difficulty,question_text,option_a,option_b,option_c,option_d,option_e,diagram_file,correct_answer,explanation,passage,question_type,exam_hint,question_source")
+          .ilike("subject", subject)
+          .eq("examination", examination)
+          .eq("is_published", true);
+        if (examYear !== null) refreshedQuery = refreshedQuery.eq("year", examYear);
+        const { data: refreshed, error: refreshError } = await refreshedQuery.limit(1000);
+        if (refreshError) return respond({ error: "Could not reload the generated question bank." }, 500);
+        pool = refreshed ?? [];
+      }
+      questionPools.set(subject, pool);
     }
 
     const candidateQuestionIds = [...new Set(
@@ -174,7 +482,12 @@ Deno.serve(async (req: Request) => {
       const otherPreviouslySeen = previouslySeen.filter((q) => !dueSet.has(q.id));
       const pool = mode === "revision"
         ? [...shuffle(dueQuestions), ...shuffle(otherPreviouslySeen), ...shuffle(unseen.filter((q) => !dueSet.has(q.id)))]
-        : [...shuffle(unseen), ...shuffle(previouslySeen)];
+        : [
+          ...shuffle(unseen.filter((q) => q.question_source !== "ai_generated")),
+          ...shuffle(previouslySeen.filter((q) => q.question_source !== "ai_generated")),
+          ...shuffle(unseen.filter((q) => q.question_source === "ai_generated")),
+          ...shuffle(previouslySeen.filter((q) => q.question_source === "ai_generated")),
+        ];
 
       if (adaptive) {
         const { data: masteryRows, error: masteryError } = await admin.from("student_topic_mastery")
@@ -285,6 +598,19 @@ Deno.serve(async (req: Request) => {
       return respond({ error: "We could not prepare the exact number of questions requested. Please try again." }, 500);
     }
 
+    // Resolve the exact subject spelling used by stored rows. The database
+    // RPC validates subject allocation against those canonical values.
+    const rpcSubjects = subjects.map((subject) => {
+      const pool = questionPools.get(subject) ?? [];
+      return pool[0]?.subject ?? subject;
+    });
+    if (new Set(rpcSubjects).size !== rpcSubjects.length) {
+      return respond({ error: "Selected subjects resolve to duplicate question-bank subjects." }, 400);
+    }
+    const rpcSubjectQuestionCounts = Object.fromEntries(
+      subjects.map((subject, index) => [rpcSubjects[index], Number(subjectQuestionCounts[subject])]),
+    );
+
     const reservation = await reserveExamStart(admin, user.id, "local", requestBody.requestId, {
       mode, subjects, examination, examYear, subjectQuestionCounts, allowedDurationSeconds, adaptive,
     });
@@ -300,13 +626,14 @@ Deno.serve(async (req: Request) => {
       ...((mode === "practice" || mode === "revision") ? { correct_answer: item.displayedCorrect, explanation: item.question.explanation } : {}),
       passage: item.question.passage, diagram_url: item.question.diagram_file, question_type: item.question.question_type,
       exam_hint: item.question.exam_hint,
+      question_source: item.question.question_source || "question_bank",
     }));
     const { data: responsePayload, error: sessionError } = await admin.rpc("create_idempotent_cbt_exam_session", {
       p_user_id: user.id,
       p_request_id: reservation.requestId,
       p_claim_token: reservation.claimToken,
       p_mode: mode,
-      p_subjects: subjects,
+      p_subjects: rpcSubjects,
       p_examination: examination,
       p_exam_year: examYear,
       p_question_map: prepared.map((item) => ({
@@ -314,7 +641,7 @@ Deno.serve(async (req: Request) => {
         option_order: item.optionOrder,
         position: item.position,
       })),
-      p_subject_question_counts: subjectQuestionCounts,
+      p_subject_question_counts: rpcSubjectQuestionCounts,
       p_allowed_duration_seconds: allowedDurationSeconds,
       p_response_questions: questions,
     });
