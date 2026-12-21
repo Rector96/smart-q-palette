@@ -118,7 +118,7 @@ Deno.serve(async (req: Request) => {
     if (!profile.is_subscribed && profile.trial_count >= 3) return respond({ error: "TRIAL_LIMIT_REACHED" }, 403);
     const reservation = await reserveExamStart(admin, user.id, "local", requestBody.requestId, {
       mode, subjects, examination, examYear, subjectQuestionCounts, allowedDurationSeconds, adaptive,
-    });
+    }, 300);
     if (reservation.response) return respond(reservation.response, reservation.status);
     if (reservation.status !== 200 || !reservation.requestId || !reservation.claimToken) {
       return respond(reservation.response ?? { error: "Could not safely prepare this exam." }, reservation.status);
