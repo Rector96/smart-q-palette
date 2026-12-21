@@ -88,7 +88,7 @@ function normalizeQuestions(source: unknown[], subject: string): NormalizedQuest
         answer: String(q.answer ?? "").trim().toUpperCase(),
         solution: typeof q.solution === "string" ? q.solution : null,
         image: typeof q.image === "string" ? q.image : null,
-        source: "sdashapi",
+        source: "sdashapi" as const,
         topic: typeof q.topic === "string"
           ? q.topic.trim() || null
           : q.metadata && typeof q.metadata === "object" &&
@@ -181,7 +181,7 @@ Deno.serve(async (req: Request) => {
     const mode = String(body.mode ?? "cbt").toLowerCase();
     const examination = String(body.examination ?? "").toUpperCase();
     const year = Number(body.year);
-    const subjects = Array.isArray(body.subjects)
+    const subjects: string[] = Array.isArray(body.subjects)
       ? body.subjects.map((value: unknown) => String(value).trim().toLowerCase())
       : [String(body.subject ?? "").trim().toLowerCase()];
     const suppliedCounts = body.subjectQuestionCounts ?? body.questionCounts ?? {};
@@ -280,7 +280,7 @@ Deno.serve(async (req: Request) => {
         sourceCounts[subject] = { bank: selectedBank.length, provider: 0 };
       }
 
-      const missingBySubject = Object.fromEntries(subjects.map((subject) => [
+      const missingBySubject = Object.fromEntries(subjects.map((subject: string) => [
         subject, Math.max(0, allocations[subject] - sourceCounts[subject].bank),
       ])) as Record<string, number>;
       const totalMissing = Object.values(missingBySubject).reduce((sum, count) => sum + count, 0);
@@ -384,11 +384,11 @@ Deno.serve(async (req: Request) => {
       // Shuffle the combined bank/provider selection without changing each
       // subject's requested allocation.
       const orderedQuestions = shuffle(questions);
-      const actualCounts = Object.fromEntries(subjects.map((subject) => [
+      const actualCounts = Object.fromEntries(subjects.map((subject: string) => [
         subject, orderedQuestions.filter((question) => question.subject === subject).length,
       ]));
       if (orderedQuestions.length !== Object.values(allocations).reduce((sum, count) => sum + count, 0) ||
-          subjects.some((subject) => actualCounts[subject] !== allocations[subject])) {
+          subjects.some((subject: string) => actualCounts[subject] !== allocations[subject])) {
         return respond({ ok: false, code: "QUESTION_ALLOCATION_MISMATCH", message: "The selected questions did not match the requested subject allocations. Please retry." }, 500);
       }
 
