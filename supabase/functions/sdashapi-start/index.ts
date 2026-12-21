@@ -40,6 +40,15 @@ function respond(body: unknown, status = 200) {
   });
 }
 
+function shuffle<T>(items: T[]): T[] {
+  const result = [...items];
+  for (let i = result.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [result[i], result[j]] = [result[j], result[i]];
+  }
+  return result;
+}
+
 function getSourceQuestions(result: unknown): unknown[] {
   if (Array.isArray(result)) return result;
   if (!result || typeof result !== "object") return [];
@@ -89,7 +98,7 @@ function normalizeQuestions(source: unknown[], subject: string): NormalizedQuest
       };
     })
     .filter((q) => {
-      if (!q.question || Object.keys(q.options).length < 2 ||
+      if (!q.question || !q.options.A || !q.options.B || !q.options.C || !q.options.D ||
           !["A", "B", "C", "D", "E"].includes(q.answer) ||
           !q.options[q.answer] || seen.has(q.id)) return false;
       seen.add(q.id);
@@ -128,7 +137,7 @@ function normalizeBankQuestion(row: Record<string, unknown>, subject: string): N
 }
 
 function questionFingerprint(question: NormalizedQuestion): string {
-  const normalize = (value: string | null) => (value ?? "").toLowerCase().replace(/\\s+/g, " ").trim();
+  const normalize = (value: string | null) => (value ?? "").toLowerCase().replace(/\s+/g, " ").trim();
   return [
     normalize(question.question), normalize(question.passage),
     ...["A", "B", "C", "D", "E"].map((key) => normalize(question.options[key] ?? "")),
