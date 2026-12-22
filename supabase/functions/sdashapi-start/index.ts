@@ -322,13 +322,16 @@ Deno.serve(async (req: Request) => {
           )
         : [];
       if (sandboxRestrictedSubjects.length > 0) {
-        const restrictedDetails = sandboxRestrictedSubjects.map((subject) =>
-          subject === "math" ? "Mathematics" : subject.charAt(0).toUpperCase() + subject.slice(1)
-        ).join(" and ");
+        const restrictedDetails = sandboxRestrictedSubjects.map((subject) => {
+          const label = subject === "math" || subject === "mathematics"
+            ? "Mathematics"
+            : "English";
+          return `${label}: ${sourceCounts[subject].bank} bank question(s) available; ${missingBySubject[subject]} more needed`;
+        }).join("; ");
         return respond({
           ok: false,
           code: "SANDBOX_SUBJECT_UNAVAILABLE",
-          message: `SdashAPI sandbox does not provide ${restrictedDetails}. ROCKCBT found ${sandboxRestrictedSubjects.map((subject) => sourceCounts[subject].bank).join(", ")} matching bank question(s), but the selected count needs more. Reduce the question count or use these subjects when the production API is enabled.`,
+          message: `SdashAPI sandbox does not provide English or Mathematics. ${restrictedDetails}. Reduce the question count to what ROCKCBT has in its bank, or use these subjects when the production API is enabled.`,
           availableFromBank: sourceCounts,
           missingBySubject,
         }, 422);
