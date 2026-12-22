@@ -312,6 +312,31 @@ Deno.serve(async (req: Request) => {
       ])) as Record<string, number>;
       const totalMissing = Object.values(missingBySubject).reduce((sum, count) => sum + count, 0);
 
+      // SdashAPI has confirmed that English and Mathematics are not supported
+      // by its sandbox. Keep those subjects bank-only until production is enabled.
+      // A complete bank hit still works; only a bank shortfall is blocked.
+      const sandboxRestrictedSubjects = providerEnvironment === "sandbox"
+        ? subjects.filter((subject) =>
+            missingBySubject[subject] > 0 &&
+            ["english", "math", "mathematics"].includes(subject.trim().toLowerCase())
+          )
+        : [];
+      if (sandboxRestrictedSubjects.length > 0) {
+        const restrictedDetails = sandboxRestrictedSubjects.map((subject) => {
+          const label = subject === "math" || subject === "mathematics"
+            ? "Mathematics"
+            : "English";
+          return `${label}: ${sourceCounts[subject].bank} bank question(s) available; ${missingBySubject[subject]} more needed`;
+        }).join("; ");
+        return respond({
+          ok: false,
+          code: "SANDBOX_SUBJECT_UNAVAILABLE",
+          message: `SdashAPI sandbox does not provide English or Mathematics. ${restrictedDetails}. Reduce the question count to what ROCKCBT has in its bank, or use these subjects when the production API is enabled.`,
+          availableFromBank: sourceCounts,
+          missingBySubject,
+        }, 422);
+      }
+
       // A full bank hit is completely provider-independent: no token check and
       // no outbound SdashAPI request occurs.
       if (totalMissing > 0) {
