@@ -253,6 +253,25 @@ Deno.serve(async (req: Request) => {
       const questions: NormalizedQuestion[] = [];
       const sourceCounts: Record<string, { bank: number; provider: number }> = {};
 
+      // Keep SdashAPI exam attempts in the same per-student anti-repeat cycle
+      // as the local bank flow, using a stable content fingerprint.
+      const { data: seenRows, error: seenError } = await admin
+        .from("user_seen_sdashapi_questions")
+        .select("subject,content_fingerprint")
+        .eq("user_id", userData.user.id)
+        .eq("examination", examination)
+        .eq("exam_year", year)
+        .in("subject", subjects);
+      if (seenError) {
+        console.error("Could not load SdashAPI question history:", seenError);
+        return respond({ ok: false, code: "QUESTION_HISTORY_UNAVAILABLE", message: "Your question history could not be checked safely. Please try again." }, 503);
+      }
+      const seenBySubject = new Map<string, Set<string>>();
+      for (const subject of subjects) seenBySubject.set(subject, new Set());
+      for (const row of seenRows ?? []) {
+        seenBySubject.get(String(row.subject))?.add(String(row.content_fingerprint));
+      }
+
       // Prefer the canonical ROCKCBT bank. Only published questions with the
       // exact examination/year/subject tuple are eligible for student use.
       for (const subject of subjects) {
@@ -275,7 +294,15 @@ Deno.serve(async (req: Request) => {
         const bankQuestions = (bankRows ?? [])
           .map((row: Record<string, unknown>) => normalizeBankQuestion(row, subject))
           .filter((q: NormalizedQuestion | null): q is NormalizedQuestion => q !== null);
-        const selectedBank = shuffle(bankQuestions).slice(0, requested);
+        const seenFingerprints = seenBySubject.get(subject) ?? new Set<string>();
+        const unseenBank = bankQuestions.filter((q) => !seenFingerprints.has(questionFingerprint(q)));
+        const seenBank = bankQuestions.filter((q) => seenFingerprints.has(questionFingerprint(q)));
+        // Exhaust unseen bank questions first. Reuse previously seen bank
+        // questions only when the exact bank pool cannot satisfy the count.
+        const selectedBank = [
+          ...shuffle(unseenBank),
+          ...shuffle(seenBank),
+        ].slice(0, requested);
         questions.push(...selectedBank);
         sourceCounts[subject] = { bank: selectedBank.length, provider: 0 };
       }
@@ -359,7 +386,10 @@ Deno.serve(async (req: Request) => {
           }
 
           const normalized = normalizeQuestions(getSourceQuestions(result), subject);
-          const seenForSubject = new Set(questions.filter((q) => q.subject === subject).map(questionFingerprint));
+          const seenForSubject = new Set([
+            ...(seenBySubject.get(subject) ?? new Set<string>()),
+            ...questions.filter((q) => q.subject === subject).map(questionFingerprint),
+          ]);
           const uniqueProviderQuestions = normalized.filter((q) => {
             const fingerprint = questionFingerprint(q);
             if (seenForSubject.has(fingerprint)) return false;
@@ -410,6 +440,7 @@ Deno.serve(async (req: Request) => {
           options: q.options,
           image: q.image,
           topic: q.topic,
+          source: q.source,
         })),
       };
 
@@ -436,6 +467,26 @@ Deno.serve(async (req: Request) => {
           ok: false,
           message: "Questions were fetched, but the exam session could not be saved.",
         }, 500);
+      }
+
+      // Record every question actually served so later attempts prefer
+      // unseen material. The fingerprint is independent of source IDs, so
+      // an imported SdashAPI question and its bank copy share one history key.
+      const seenInThisAttempt = orderedQuestions.map((q) => ({
+        user_id: userData.user.id,
+        examination,
+        exam_year: year,
+        subject: q.subject,
+        content_fingerprint: questionFingerprint(q),
+      }));
+      const { error: historyWriteError } = await admin
+        .from("user_seen_sdashapi_questions")
+        .upsert(seenInThisAttempt, {
+          onConflict: "user_id,examination,exam_year,subject,content_fingerprint",
+          ignoreDuplicates: true,
+        });
+      if (historyWriteError) {
+        console.error("Could not record SdashAPI question history:", historyWriteError);
       }
 
       examStartCompleted = true;
