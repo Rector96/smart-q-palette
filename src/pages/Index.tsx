@@ -446,6 +446,9 @@ const Index = () => {
                 <li><a href="#pricing" className="hover:text-foreground">Pricing</a></li>
                 <li><Link to="/faq" className="hover:text-foreground">FAQ</Link></li>
                 <li><Link to="/blog" className="hover:text-foreground">Blog</Link></li>
+                <li><Link to="/jamb-cbt-practice" className="hover:text-foreground">JAMB CBT Practice</Link></li>
+                <li><Link to="/waec-cbt-practice" className="hover:text-foreground">WAEC Practice</Link></li>
+                <li><Link to="/neco-cbt-practice" className="hover:text-foreground">NECO Practice</Link></li>
               </ul>
             </div>
             <div>
