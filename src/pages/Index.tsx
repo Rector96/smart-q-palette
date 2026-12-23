@@ -61,7 +61,7 @@ const Index = () => {
     { q: "How much does ROCKCBT cost?", a: "You get 3 free exam sessions. After that, subscribe for just ₦2,500 for lifetime access to all features including unlimited exams, AI tutor, and progress tracking." },
     { q: "Can I share exams with friends?", a: "Yes! Generate a share link after taking an exam. Your friends can take the same exam and compare scores." },
     { q: "How does the AI Tutor work?", a: "Our AI tutor provides 24/7 personalized explanations for any topic, helping you understand complex concepts easily." },
-    { q: "What exams does ROCKCBT cover?", a: "ROCKCBT covers JAMB, WAEC, NECO, POST-UTME, and other Nigerian examinations across all subjects." },
+    { q: "What exams and subjects are available?", a: "ROCKCBT supports JAMB, WAEC and NECO practice. Subject and year availability depends on the questions currently in the ROCKCBT bank and the connected provider. English and Mathematics use bank questions only while the provider sandbox is active." },
   ];
 
   const pricingBenefits = [
@@ -446,6 +446,9 @@ const Index = () => {
                 <li><a href="#pricing" className="hover:text-foreground">Pricing</a></li>
                 <li><Link to="/faq" className="hover:text-foreground">FAQ</Link></li>
                 <li><Link to="/blog" className="hover:text-foreground">Blog</Link></li>
+                <li><Link to="/jamb-cbt-practice" className="hover:text-foreground">JAMB CBT Practice</Link></li>
+                <li><Link to="/waec-cbt-practice" className="hover:text-foreground">WAEC Practice</Link></li>
+                <li><Link to="/neco-cbt-practice" className="hover:text-foreground">NECO Practice</Link></li>
               </ul>
             </div>
             <div>
