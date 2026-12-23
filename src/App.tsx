@@ -32,6 +32,7 @@ const Contact = lazy(() => import("./pages/Contact"));
 const Blog = lazy(() => import("./pages/Blog"));
 const BlogArticle = lazy(() => import("./pages/BlogArticle"));
 const LiteratureLanding = lazy(() => import("./pages/LiteratureLanding"));
+const ExamPrepLanding = lazy(() => import("./pages/ExamPrepLanding"));
 const SharedExamRedirect = lazy(() => import("./pages/SharedExamRedirect"));
 const ReferralRedirect = lazy(() => import("./pages/ReferralRedirect"));
 const NotFound = lazy(() => import("./pages/NotFound"));
@@ -86,6 +87,9 @@ const RouteIndexing = () => {
       "/privacy",
       "/terms",
       "/blog",
+      "/jamb-cbt-practice",
+      "/waec-cbt-practice",
+      "/neco-cbt-practice",
     ]);
 
     const isBlogPage = /^\/blog\/[^/]+$/.test(location.pathname);
@@ -132,6 +136,9 @@ const App = () => (
               <Route path="/blog" element={<Blog />} />
               <Route path="/blog/:slug" element={<BlogArticle />} />
               <Route path="/literature/:slug" element={<LiteratureLanding />} />
+              <Route path="/jamb-cbt-practice" element={<ExamPrepLanding exam="JAMB" />} />
+              <Route path="/waec-cbt-practice" element={<ExamPrepLanding exam="WAEC" />} />
+              <Route path="/neco-cbt-practice" element={<ExamPrepLanding exam="NECO" />} />
               <Route path="/s/:code" element={<SharedExamRedirect />} />
               <Route path="/r/:code" element={<ReferralRedirect />} />
               <Route path="/exam/:code" element={<TakeExam />} />

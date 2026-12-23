@@ -9,7 +9,7 @@ import PublicPageFooter from "@/components/PublicPageFooter";
 const faqs = [
   { q: "What is ROCKCBT?", a: "ROCKCBT is an AI-powered CBT preparation platform that helps students practice with real exam-style questions for JAMB, WAEC, NECO and more, get instant AI explanations, and track their progress." },
   { q: "How does the free trial work?", a: "You get 3 free exam sessions to explore the platform. After that, subscribe for just ₦2,500 to unlock unlimited access to all features." },
-  { q: "What subjects are available?", a: "We cover all 14 JAMB subjects: English, Mathematics, Physics, Chemistry, Biology, Economics, Government, Literature, CRS, IRS, Geography, Commerce, Accounting, and Agricultural Science." },
+  { q: "What subjects and years are available?", a: "Subject and year availability depends on the questions currently available in the ROCKCBT question bank and supported question provider. The platform checks its own question bank first and only requests additional questions where the selected subject is supported. English and Mathematics currently use bank questions only in the sandbox environment. You will be told when the available count cannot meet your selection." },
   { q: "How does the AI Tutor work?", a: "Our AI Tutor is available 24/7 to explain concepts, solve problems step-by-step, and provide personalized study guidance based on the Nigerian curriculum." },
   { q: "Can I share exams with friends?", a: "Yes! After completing an exam, you can generate a share link. Your friends can take the same exam and compare results." },
   { q: "Is my data safe?", a: "Absolutely. We use industry-standard encryption, secure authentication, and never share your personal information with third parties." },
