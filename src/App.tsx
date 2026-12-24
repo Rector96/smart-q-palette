@@ -93,9 +93,9 @@ const RouteIndexing = () => {
     ]);
 
     // Normalize trailing slashes before applying public-page indexing rules.
-    const pathname = location.pathname.replace(/\\/+$/, "") || "/";
-    const isBlogPage = /^\\/blog\\/[^/]+$/.test(pathname);
-    const isLiteraturePage = /^\\/literature\\/[^/]+$/.test(pathname);
+    const pathname = location.pathname.replace(/\/+$/, "") || "/";
+    const isBlogPage = /^\/blog\/[^/]+$/.test(pathname);
+    const isLiteraturePage = /^\/literature\/[^/]+$/.test(pathname);
     const isIndexable = indexablePaths.has(pathname) || isBlogPage || isLiteraturePage;
 
     let robots = document.querySelector(
