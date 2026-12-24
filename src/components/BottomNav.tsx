@@ -1,4 +1,3 @@
-import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Home, BookOpenCheck, Sparkles, User, Gift, Shield } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -16,24 +15,8 @@ const NAV_ITEMS = [
 const BottomNav = () => {
   const location = useLocation();
   const navigate = useNavigate();
-  const [hidden, setHidden] = useState(false);
-  const lastScrollY = useRef(0);
   const { isAdmin } = useAdmin();
   const navItems = isAdmin ? [...NAV_ITEMS, { path: "/admin", label: "Admin", icon: Shield }] : NAV_ITEMS;
-
-  useEffect(() => {
-    lastScrollY.current = window.scrollY;
-    const handleScroll = () => {
-      const currentY = Math.max(0, window.scrollY);
-      const delta = currentY - lastScrollY.current;
-      if (currentY < 40) setHidden(false);
-      else if (delta > 6) setHidden(true);
-      else if (delta < -6) setHidden(false);
-      lastScrollY.current = currentY;
-    };
-    window.addEventListener("scroll", handleScroll, { passive: true, capture: true });
-    return () => window.removeEventListener("scroll", handleScroll, true);
-  }, []);
 
   if (location.pathname === "/exam") return null;
 
@@ -45,9 +28,8 @@ const BottomNav = () => {
   return (
     <motion.nav
       initial={{ y: 24, opacity: 0 }}
-      animate={{ y: hidden ? "110%" : 0, opacity: hidden ? 0 : 1 }}
+      animate={{ y: 0, opacity: 1 }}
       transition={{ duration: 0.22, ease: "easeOut" }}
-      style={{ pointerEvents: hidden ? "none" : "auto" }}
       aria-label="Main navigation"
       className="fixed bottom-0 left-0 right-0 z-50 border-t border-border/70 bg-card/95 shadow-[0_-8px_28px_rgba(15,23,42,0.08)] backdrop-blur-xl supports-[backdrop-filter]:bg-card/85"
     >

@@ -1,4 +1,8 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import {
+  getLegacyRoomLookup,
+  shouldBlockAssignedRoomInLegacyLiveQuiz,
+} from "./legacy-room-guard.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -24,10 +28,31 @@ function shuffle<T>(items: T[]): T[] {
 
 function statusFor(message: string): number {
   const code = message.toUpperCase();
-  if (code.includes("LIVE_QUIZ_LIMIT_REACHED") || code.includes("HOST_ONLY") || code.includes("NOT_A_PARTICIPANT")) return 403;
-  if (code.includes("ROOM_NOT_FOUND") || code.includes("PROFILE_NOT_FOUND")) return 404;
-  if (code.includes("ROOM_FULL") || code.includes("ALREADY") || code.includes("QUIZ_EXPIRED") || code.includes("QUIZ_ENDED")) return 409;
-  if (code.includes("INVALID") || code.includes("REQUIRED") || code.includes("OUTSIDE")) return 400;
+  if (
+    code.includes("LIVE_QUIZ_LIMIT_REACHED") ||
+    code.includes("LIVE_QUIZ_PARTICIPANT_LIMIT_REACHED") ||
+    code.includes("HOST_ONLY") ||
+    code.includes("NOT_A_PARTICIPANT")
+  ) return 403;
+
+  if (
+    code.includes("ROOM_NOT_FOUND") ||
+    code.includes("PROFILE_NOT_FOUND")
+  ) return 404;
+
+  if (
+    code.includes("ROOM_FULL") ||
+    code.includes("ALREADY") ||
+    code.includes("QUIZ_EXPIRED") ||
+    code.includes("QUIZ_ENDED")
+  ) return 409;
+
+  if (
+    code.includes("INVALID") ||
+    code.includes("REQUIRED") ||
+    code.includes("OUTSIDE")
+  ) return 400;
+
   return 500;
 }
 
@@ -59,6 +84,28 @@ Deno.serve(async (req: Request) => {
     }
     const body = requestBody as Record<string, unknown>;
     const action = typeof body.action === "string" ? body.action : "";
+
+    const roomLookup = getLegacyRoomLookup(action, body);
+    if (roomLookup?.column === "room_code") {
+      const { data: room, error } = await admin.from("quiz_rooms")
+        .select("session_mode")
+        .eq("room_code", roomLookup.value)
+        .maybeSingle();
+      if (error) throw error;
+      if (shouldBlockAssignedRoomInLegacyLiveQuiz(action, body, room?.session_mode)) {
+        return respond({ error: "Assigned quizzes must be accessed through the assigned quiz flow." }, 403);
+      }
+    } else if (roomLookup) {
+      const { data: room, error } = await admin.from("quiz_rooms")
+        .select("session_mode")
+        .eq("id", roomLookup.value)
+        .maybeSingle();
+      if (error) throw error;
+      if (shouldBlockAssignedRoomInLegacyLiveQuiz(action, body, room?.session_mode)) {
+        return respond({ error: "Assigned quizzes must be accessed through the assigned quiz flow." }, 403);
+      }
+    }
+
     const { data: profile, error: profileError } = await admin.from("profiles")
       .select("full_name").eq("user_id", user.id).maybeSingle();
     if (profileError) throw profileError;
@@ -479,7 +526,7 @@ let questions: GeneratedQuizQuestion[] | null = null;
     }
 
     if (action === "rematch") {
-      const oldRoomId = typeof body.room_id === "string" ? body.room_id : "";
+      const oldRoomId = getLegacyRoomLookup(action, body)?.value ?? "";
       if (!oldRoomId) return respond({ error: "Room ID is required." }, 400);
       const { data, error } = await admin.rpc("live_quiz_rematch_room_internal", {
         p_user_id: user.id,
@@ -565,7 +612,18 @@ let questions: GeneratedQuizQuestion[] | null = null;
       if (error) throw error;
       return respond({ result: data });
     }
+    if (action === "end_now") {
+      const roomId = typeof body.room_id === "string" ? body.room_id : "";
+      if (!roomId) return respond({ error: "Room ID is required." }, 400);
 
+      const { data, error } = await admin.rpc("live_quiz_end_room_internal", {
+        p_user_id: user.id,
+        p_room_id: roomId,
+      });
+
+      if (error) throw error;
+      return respond({ result: data });
+    }
     if (action === "pause" || action === "resume" || action === "end") {
       const roomId = typeof body.room_id === "string" ? body.room_id : "";
       if (!roomId) return respond({ error: "Room ID is required." }, 400);
@@ -620,25 +678,27 @@ let questions: GeneratedQuizQuestion[] | null = null;
 
     return respond({ error: "Unknown Live Quiz action." }, 400);
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Unexpected server error";
+    const message = error instanceof Error ? error.message : typeof error === "object" && error !== null && "message" in error && typeof error.message === "string" ? error.message : "Unexpected server error";
     console.error("live-quiz failed:", error);
     const status = statusFor(message);
     const normalizedMessage = message.toUpperCase();
-    const safeMessage = normalizedMessage.includes("LIVE_QUIZ_LIMIT_REACHED")
-      ? "You have used your 2 free live quiz sessions. Subscribe for unlimited access."
-      : normalizedMessage.includes("NOT_A_PARTICIPANT")
-        ? "This account is hosting the quiz but is not registered as a player. Join with a player account or enable host participation when creating a new quiz."
-        : normalizedMessage.includes("HOST_ONLY")
-          ? "Only the quiz host can perform this action."
-          : normalizedMessage.includes("ROOM_FULL")
-            ? "This 1-vs-1 battle already has two players."
-            : normalizedMessage.includes("ROOM_NOT_FOUND")
-              ? "Quiz room not found."
-              : normalizedMessage.includes("REVEAL_PERIOD_ACTIVE") || normalizedMessage.includes("QUESTION_TIMER_ACTIVE")
-                ? "The current question is still active."
-                : normalizedMessage.toLowerCase().includes("profile not found")
-                  ? "Your player profile could not be found. Please sign out and sign in again."
-                  : "The quiz server could not complete this request. Please retry; support diagnostics have been recorded.";
+    const safeMessage = normalizedMessage.includes("LIVE_QUIZ_PARTICIPANT_LIMIT_REACHED")
+      ? "You have used all 4 free Live Quiz plays as a participant. Upgrade to ROCKCBT PRO for ₦2,500 (one-time lifetime payment) to answer more quizzes."
+      : normalizedMessage.includes("LIVE_QUIZ_LIMIT_REACHED")
+        ? "You have used your 2 free live quiz sessions. Upgrade to ROCKCBT PRO for ₦2,500 (one-time lifetime payment) for unlimited access."
+        : normalizedMessage.includes("NOT_A_PARTICIPANT")
+          ? "This account is hosting the quiz but is not registered as a player. Join with a player account or enable host participation when creating a new quiz."
+          : normalizedMessage.includes("HOST_ONLY")
+            ? "Only the quiz host can perform this action."
+            : normalizedMessage.includes("ROOM_FULL")
+              ? "This 1-vs-1 battle already has two players."
+              : normalizedMessage.includes("ROOM_NOT_FOUND")
+                ? "Quiz room not found."
+                : normalizedMessage.includes("REVEAL_PERIOD_ACTIVE") || normalizedMessage.includes("QUESTION_TIMER_ACTIVE")
+                  ? "The current question is still active."
+                  : normalizedMessage.toLowerCase().includes("profile not found")
+                    ? "Your player profile could not be found. Please sign out and sign in again."
+                    : "The quiz server could not complete this request. Please retry; support diagnostics have been recorded.";
     return respond({ error: safeMessage, code: message.slice(0, 160) }, status);
   }
 });

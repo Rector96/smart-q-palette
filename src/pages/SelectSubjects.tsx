@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { SUBJECTS, type ExamMode } from "@/lib/subjects";
+import { SDASHAPI_SUBJECTS } from "@/lib/sdashapi";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -10,11 +11,23 @@ import { ArrowLeft, Check, Clock, Hash, GraduationCap, CalendarDays, BookOpen, L
 import { motion, useReducedMotion } from "framer-motion";
 import { cn } from "@/lib/utils";
 import Logo from "@/components/Logo";
+import studentReading from "@/assets/student-reading.webp";
+import { StudyRoomBackground } from "@/components/StudyRoomScene";
 import { useToast } from "@/hooks/use-toast";
 
 const QUESTION_PRESETS = [10, 20, 40, 60];
 type ExamType = "JAMB" | "WAEC" | "NECO";
 type CatalogItem = { examination: ExamType; year: number; subject: string; name?: string };
+
+const AI_EXAM_YEARS = Array.from({ length: 27 }, (_, index) => 1999 + index);
+const LOCAL_SUBJECT_ID_OVERRIDES: Record<string, string> = {
+  agriculture: "agricultural_science",
+  crk: "crs",
+};
+const AI_SUBJECT_OPTIONS = SDASHAPI_SUBJECTS.map((subject) => ({
+  id: LOCAL_SUBJECT_ID_OVERRIDES[subject.id] || subject.id,
+  name: subject.name,
+}));
 
 const subjectIcon = (name: string) => {
   const key = name.toLowerCase().replace(/[^a-z]/g, "");
@@ -53,7 +66,10 @@ const SelectSubjects = () => {
   const totalQuestionCount = selected.reduce((total, subject) => total + (Number(questionCounts[subject]) || 0), 0);
   const maxQuestionsPerSubject = catalogProvider === "sdashapi" ? 50 : 60;
   const maxTotalQuestions = catalogProvider === "sdashapi" ? 200 : 720;
-  const getSubjectLabel = (subject: string) => catalog.find((item) => item.subject === subject)?.name || subject;
+  const getSubjectLabel = (subject: string) =>
+    AI_SUBJECT_OPTIONS.find((item) => item.id === subject)?.name ||
+    catalog.find((item) => item.subject === subject)?.name ||
+    subject;
 
   useEffect(() => {
     let active = true;
@@ -105,23 +121,32 @@ const SelectSubjects = () => {
     return () => { active = false; };
   }, []);
 
-  // Only show years that have published questions for this examination.
-  const availableYears = useMemo(
-    () => [...new Set(catalog
+  // Local AI mode exposes the supported year range even when the verified
+  // question bank has no rows for a particular year yet. Revision remains bank-only.
+  const availableYears = useMemo(() => {
+    const bankYears = catalog
       .filter((item) => item.examination === examination)
       .map((item) => Number(item.year))
-      .filter((year) => Number.isInteger(year) && year > 0))]
-      .sort((a, b) => b - a),
-    [catalog, examination],
-  );
+      .filter((year) => Number.isInteger(year) && year > 0);
+    const years = catalogProvider === "local" && mode !== "revision"
+      ? [...bankYears, ...AI_EXAM_YEARS]
+      : bankYears;
+    return [...new Set(years)].sort((a, b) => b - a);
+  }, [catalog, catalogProvider, examination, mode]);
 
-  // Subjects are scoped to the selected examination AND year.
+  // For local practice/CBT/mock, every supported subject can be generated on
+  // demand. Revision still shows only subjects with existing reviewable content.
   const availableSubjects = useMemo(() => {
     if (!examination || !selectedYear) return [];
+    if (catalogProvider === "local" && mode !== "revision") {
+      return [...AI_SUBJECT_OPTIONS]
+        .sort((a, b) => a.name.localeCompare(b.name))
+        .map((item) => item.id);
+    }
     const rows = catalog.filter((item) => item.examination === examination && String(item.year) === selectedYear);
     return [...new Map(rows.map((item) => [item.subject.toLowerCase(), item.subject])).values()]
       .sort((a, b) => a.localeCompare(b));
-  }, [catalog, examination, selectedYear]);
+  }, [catalog, catalogProvider, examination, mode, selectedYear]);
 
   useEffect(() => {
     setQuestionCounts((current) => {
@@ -198,8 +223,9 @@ const SelectSubjects = () => {
   const examOptions: ExamType[] = ["JAMB", "WAEC", "NECO"];
 
   return (
-    <div className="min-h-screen bg-background">
-      <header className="border-b border-border bg-card/80 backdrop-blur-sm sticky top-0 z-10">
+    <div className="relative isolate min-h-screen overflow-x-clip">
+      <StudyRoomBackground />
+      <header className="sticky top-0 z-10 border-b border-white/60 bg-white/75 backdrop-blur-md">
         <div className="max-w-3xl mx-auto px-4 py-3 flex items-center gap-3">
           <Button variant="ghost" size="icon" className="h-10 w-10" onClick={() => navigate("/dashboard")}>
             <ArrowLeft className="h-4 w-4" />
@@ -209,14 +235,31 @@ const SelectSubjects = () => {
         </div>
       </header>
 
-      <main className="max-w-3xl mx-auto px-4 pt-6 pb-28 sm:pb-8">
-        <p className="text-sm text-muted-foreground mb-4">
-          {mode === "revision"
-            ? "Choose a subject to review. Questions you have practised and are due to repeat will appear first."
-            : isMock
-              ? `Select exactly 4 subjects for your mock exam (${selected.length}/4 selected)`
-              : "Choose your examination, year and one subject to begin."}
-        </p>
+      <main className="relative z-10 max-w-3xl mx-auto px-4 pt-4 pb-8 sm:pt-6 sm:pb-8">
+        <div className="relative mb-4 overflow-hidden rounded-2xl border border-white/80 bg-white/70 p-4 shadow-sm backdrop-blur-sm sm:mb-5 sm:p-5">
+          <div className="relative z-10 w-[calc(100%-5rem)] sm:w-[calc(100%-8rem)]">
+            <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-primary">Your study room</p>
+            <h1 className="mt-1 text-base font-bold tracking-tight text-slate-900 sm:text-lg">
+              {mode === "revision" ? "Review your practice" : "Choose your exam"}
+            </h1>
+            <p className="mt-1 text-xs leading-relaxed text-slate-600 sm:text-sm">
+              {mode === "revision"
+                ? "Choose a subject to review. Questions due for review will appear first."
+                : isMock
+                  ? `Select exactly 4 subjects for your mock exam (${selected.length}/4 selected)`
+                  : "Choose your examination, year and one subject to begin."}
+            </p>
+          </div>
+          <img
+            src={studentReading}
+            alt=""
+            aria-hidden="true"
+            width={800}
+            height={800}
+            decoding="async"
+            className="absolute -right-1 bottom-0 h-20 w-20 object-contain sm:right-1 sm:h-32 sm:w-32"
+          />
+        </div>
 
         {catalogLoading ? (
           <Card role="status" aria-live="polite" className="border-border/50"><CardContent className="p-6 flex items-center justify-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Loading available examinations…</CardContent></Card>
@@ -239,14 +282,14 @@ const SelectSubjects = () => {
                       tabIndex={0}
                       aria-pressed={isSelected}
                       onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); handleExamChange(exam); } }}
-                      className={cn("h-full border-2 transition-all cursor-pointer shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2", isSelected ? "border-primary bg-primary/5 shadow-md" : "border-border/50 hover:border-primary/30", !hasContent && "opacity-60")}
+                      className={cn("h-full border-2 transition-all cursor-pointer shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2", isSelected ? "border-primary bg-primary/5 shadow-md" : "border-border/50 hover:border-primary/30", !hasContent && catalogProvider === "sdashapi" && "opacity-60")}
                       onClick={() => handleExamChange(exam)}
                     >
                       <CardContent className="min-h-[88px] p-4 text-center flex flex-col items-center justify-center">
                         <GraduationCap className="h-6 w-6 mx-auto mb-2 text-primary" />
                         <p className="text-sm font-semibold">{exam}</p>
                         {catalogProvider !== "sdashapi" && (
-                          <p className="text-[11px] text-muted-foreground mt-1">{hasContent ? "ROCKCBT bank ready" : "No questions yet"}</p>
+                          <p className="text-[11px] text-muted-foreground mt-1">{hasContent ? "ROCKCBT bank ready" : "AI practice available"}</p>
                         )}
                       </CardContent>
                     </Card>
@@ -293,7 +336,7 @@ const SelectSubjects = () => {
                       })}
                     </div>
                     )}
-                    <p className="text-[10px] text-muted-foreground">{catalogProvider === "sdashapi" ? "SdashAPI publishes global subject and year lists. Exact question availability is checked securely when you start." : "Choose a year to view the subjects available for that year."}</p>
+                    <p className="text-[10px] text-muted-foreground">{catalogProvider === "sdashapi" ? "SdashAPI publishes global subject and year lists. Exact question availability is checked securely when you start." : mode === "revision" ? "Choose a year to view subjects with existing revision questions." : "Choose any year from 1999–2025. If the question bank is empty, ROCKCBT will prepare original AI practice questions."}</p>
                   </CardContent>
                 </Card>
               </motion.div>
@@ -382,18 +425,43 @@ const SelectSubjects = () => {
                   <div className="flex items-center gap-2"><Hash className="h-4 w-4 text-primary" /><Label className="text-sm font-semibold">{isMock ? "Questions per Subject" : "Number of Questions"}</Label></div>
                   <span className="text-xs font-semibold text-primary">{totalQuestionCount} total</span>
                 </div>
-                {selected.map((subject) => (
-                  <div key={subject} className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 pb-3 last:border-0 last:pb-0">
-                    <Label htmlFor={`question-count-${subject}`} className="text-sm font-medium">{getSubjectLabel(subject)}</Label>
-                    <div className="flex flex-wrap items-center justify-end gap-2">
-                      {[10, 20, 40, maxQuestionsPerSubject].map((preset) => (
-                        <Button key={preset} type="button" size="sm" variant={Number(questionCounts[subject]) === preset ? "default" : "outline"} className="h-11 min-w-11 px-3 text-xs" onClick={() => setQuestionCounts((current) => ({ ...current, [subject]: String(preset) }))}>{preset}</Button>
-                      ))}
-                      <Input id={`question-count-${subject}`} type="text" inputMode="numeric" value={questionCounts[subject] ?? ""} onChange={(event) => setQuestionCounts((current) => ({ ...current, [subject]: event.target.value.replace(/\D/g, "").slice(0, 2) }))} className="h-11 w-20 text-sm" placeholder="10" />
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  {selected.map((subject) => (
+                    <div
+                      key={subject}
+                      className="min-w-0 rounded-xl border border-border/60 bg-muted/20 p-3 sm:p-4"
+                    >
+                      <Label htmlFor={`question-count-${subject}`} className="mb-2 block text-sm font-semibold">
+                        {getSubjectLabel(subject)}
+                      </Label>
+                      <div className="flex items-center gap-3">
+                        <Input
+                          id={`question-count-${subject}`}
+                          type="number"
+                          inputMode="numeric"
+                          min={1}
+                          max={maxQuestionsPerSubject}
+                          step={1}
+                          value={questionCounts[subject] ?? ""}
+                          onChange={(event) => setQuestionCounts((current) => ({
+                            ...current,
+                            [subject]: event.target.value,
+                          }))}
+                          className="h-12 min-w-0 flex-1 text-base tabular-nums"
+                          placeholder="Enter questions"
+                          aria-describedby={`question-count-help-${subject}`}
+                        />
+                        <span className="shrink-0 text-xs text-muted-foreground">questions</span>
+                      </div>
+                      <p id={`question-count-help-${subject}`} className="mt-2 text-xs text-muted-foreground">
+                        Enter 1–{maxQuestionsPerSubject}
+                      </p>
                     </div>
-                  </div>
-                ))}
-                <p className="text-xs text-muted-foreground">Choose 1–{maxQuestionsPerSubject} questions for each subject. The total updates automatically.</p>
+                  ))}
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  Enter the number of questions you want for each subject. You can clear and replace any value; the combined total updates automatically.
+                </p>
               </CardContent>
             </Card>
 

@@ -123,6 +123,12 @@ try {
         const route = "/literature/" + slug + "-" + book.id;
         const canonical = "https://rockcbt.com" + route;
         const description = book.description || ("Explore " + book.title + (book.author ? " by " + book.author : "") + " in the ROCKCBT Digital Library.");
+        const compactDescription = description.replace(/\\s+/g, " ").trim();
+        const metaDescription = compactDescription.length <= 160
+          ? compactDescription
+          : compactDescription.slice(0, 157).replace(/\\s+\\S*$/, "").trimEnd() + "...";
+        const fullTitle = book.title + (book.author ? " by " + book.author : "");
+        const pageTitle = fullTitle.length <= 48 ? fullTitle + " | ROCKCBT" : fullTitle.slice(0, 45).trimEnd() + "… | ROCKCBT";
         const safe = (value) => String(value ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
         const markup = '<main><article><h1>' + safe(book.title) + '</h1>' +
           (book.author ? '<p>By ' + safe(book.author) + '</p>' : '') +
@@ -139,8 +145,8 @@ try {
         };
         const html = buildHtml({
           route, canonicalOverride: canonical,
-          title: book.title + (book.author ? " by " + book.author : "") + " | ROCKCBT Digital Library",
-          description, markup, schema, image: book.cover_image_url || undefined,
+          title: pageTitle,
+          description: metaDescription, markup, schema, image: book.cover_image_url || undefined,
         });
         const directory = path.join(outputDir, "literature", slug + "-" + book.id);
         await mkdir(directory, { recursive: true });
@@ -179,6 +185,14 @@ if (!categories || !posts) {
 
 
     const [homeModule, shellModule] = await Promise.all([vite.ssrLoadModule("/src/components/blog/BlogHomePage.tsx"), vite.ssrLoadModule("/src/components/blog/BlogShell.tsx")]);
+      const richContentModule = await vite.ssrLoadModule("/src/lib/blog-rich-content-server.ts");
+      posts = posts.map((post) => ({
+        ...post,
+        content_html: post.content_html
+          ? richContentModule.sanitizeBlogRichContentForServer(post.content_html)
+          : post.content_html,
+      }));
+
     // Use the dedicated ROCKCBT brand card for the Blog landing page.
     // Individual article pages use their own editorial cover images below.
     const homeCoverImage = "https://rockcbt.com/rockcbt-share-card.png";
@@ -202,7 +216,7 @@ if (!categories || !posts) {
 
     const articleModule = await vite.ssrLoadModule("/src/components/blog/BlogArticlePage.tsx");
     for (const post of posts) {
-      if (!post.slug || !post.title || !post.content_markdown) continue;
+      if (!post.slug || !post.title || !(post.content_markdown || post.content_html)) continue;
       const route = "/blog/" + encodeURIComponent(post.slug);
       const articleMarkup = renderToStaticMarkup(createElement(shellModule.default, null, createElement(articleModule.default, { post, bookmarked: false })));
       const canonical = post.canonical_url || "https://rockcbt.com" + route + "/";

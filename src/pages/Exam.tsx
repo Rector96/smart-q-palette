@@ -4,6 +4,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { type QuestionWithShuffledOptions, getMotivationalMessage, getLearningTip, shouldShowTip } from "@/lib/questionEngine";
 import { cleanQuestionExplanation, summarizeQuestionExplanation } from "@/lib/questionExplanation";
+import { buildPracticeFeedbackAnnouncement, buildQuestionAnnouncement } from "@/lib/exam-read-aloud";
 import { SUBJECTS } from "@/lib/subjects";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -12,7 +13,7 @@ import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import {
   ArrowLeft, ArrowRight, Flag, Clock, Check, CheckCircle2, XCircle,
-  BookOpen, Send, Loader2, Share2, X, Shuffle, MoreHorizontal, ChevronDown, ListOrdered
+  BookOpen, Send, Loader2, Share2, X, Shuffle, MoreHorizontal, ChevronDown, ListOrdered, Volume2, VolumeX
 } from "lucide-react";
 import ScientificCalculator from "@/components/ScientificCalculator";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -22,6 +23,7 @@ import OnboardingTour, { CBT_TOUR_STEPS, CBT_TOUR_STORAGE_KEY, useOnboardingTour
 import SubscriptionModal from "@/components/SubscriptionModal";
 import Logo from "@/components/Logo";
 import ExamSubmitOverlay from "@/components/ExamSubmitOverlay";
+import StudyRoomScene from "@/components/StudyRoomScene";
 import { useOnlinePresence } from "@/hooks/useOnlinePresence";
 import "./Exam.css";
 
@@ -81,6 +83,7 @@ const Exam = () => {
   const [passageFontSize, setPassageFontSize] = useState(16);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [showNav, setShowNav] = useState(false);
+  const [readAloudEnabled, setReadAloudEnabled] = useState(true);
   const handleCBTTourStepChange = useCallback((step: number) => setShowNav(step === 4), []);
   const [showSubscription, setShowSubscription] = useState(false);
   const [showConfirmSubmit, setShowConfirmSubmit] = useState(false);
@@ -400,9 +403,92 @@ const Exam = () => {
   const correctOption = currentQuestion?.options.find(
     (option) => option.label.toUpperCase() === currentCorrectAnswer,
   );
+  const selectedOption = currentQuestion?.options.find(
+    (option) => option.label.toUpperCase() === answers[currentQuestion.id]?.toUpperCase(),
+  );
   const fullExplanation = cleanQuestionExplanation(currentQuestion?.explanation);
   const conciseExplanation = summarizeQuestionExplanation(fullExplanation);
   const isExplanationExpanded = expandedExplanationId === currentQuestion?.id;
+  const currentQuestionId = currentQuestion?.id;
+  const currentQuestionPassage = currentQuestion?.passage;
+  const currentQuestionText = currentQuestion?.question_text;
+  const currentQuestionOptions = currentQuestion?.options;
+  const questionAnnouncement = useMemo(
+    () => currentQuestionId && currentQuestionOptions
+      ? buildQuestionAnnouncement({
+          question_text: currentQuestionText || "",
+          passage: currentQuestionPassage,
+          options: currentQuestionOptions,
+        }, currentIndex + 1)
+      : "",
+    [currentIndex, currentQuestionId, currentQuestionOptions, currentQuestionPassage, currentQuestionText],
+  );
+  const practiceFeedbackAnnouncement = useMemo(() => {
+    if (!isPractice || !showResult || !selectedOption || !correctOption || !currentQuestionId) return null;
+    return {
+      key: `${currentQuestionId}:${selectedOption.label.toUpperCase()}:${correctOption.label.toUpperCase()}`,
+      text: buildPracticeFeedbackAnnouncement(selectedOption, correctOption, fullExplanation),
+    };
+  }, [correctOption, currentQuestionId, fullExplanation, isPractice, selectedOption, showResult]);
+  const spokenFeedbackKeysRef = useRef(new Set<string>());
+  const activeQuestionSpeechKeyRef = useRef<string | null>(null);
+  const stopSpeechPlayback = useCallback(() => {
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+    }
+  }, []);
+  const cancelSpeech = useCallback(() => {
+    stopSpeechPlayback();
+    spokenFeedbackKeysRef.current.clear();
+    activeQuestionSpeechKeyRef.current = null;
+  }, [stopSpeechPlayback]);
+  const speakText = useCallback((text: string) => {
+    if (
+      !text ||
+      typeof window === "undefined" ||
+      !("speechSynthesis" in window) ||
+      typeof SpeechSynthesisUtterance === "undefined"
+    ) return;
+
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.rate = 0.95;
+    window.speechSynthesis.speak(utterance);
+  }, []);
+  const primeSpeechSynthesis = () => {
+    if (
+      typeof window === "undefined" ||
+      !("speechSynthesis" in window) ||
+      typeof SpeechSynthesisUtterance === "undefined"
+    ) return;
+
+    window.speechSynthesis.cancel();
+    window.speechSynthesis.resume();
+    const primer = new SpeechSynthesisUtterance(" ");
+    primer.volume = 0;
+    window.speechSynthesis.speak(primer);
+  };
+  const toggleReadAloud = () => {
+    if (
+      typeof window === "undefined" ||
+      !("speechSynthesis" in window) ||
+      typeof SpeechSynthesisUtterance === "undefined"
+    ) {
+      toast({ title: "Read aloud unavailable", description: "This browser does not support speech playback." });
+      return;
+    }
+
+    if (readAloudEnabled) {
+      cancelSpeech();
+      activeQuestionSpeechKeyRef.current = null;
+    }
+    setReadAloudEnabled((enabled) => !enabled);
+  };
+  const startExam = () => {
+    setInstructionsAccepted(true);
+    setReadAloudEnabled(true);
+    primeSpeechSynthesis();
+    void loadQuestions();
+  };
   const activeQuestionIdRef = useRef<string | null>(null);
   const questionTimeSpentRef = useRef<Record<string, number>>({});
   const activeQuestionTimingRef = useRef<{ id: string | null; startedAt: number }>({ id: null, startedAt: Date.now() });
@@ -416,6 +502,42 @@ const Exam = () => {
     activeQuestionTimingRef.current = { id: currentQuestion?.id ?? null, startedAt: now };
   }, [currentQuestion?.id]);
   activeQuestionIdRef.current = currentQuestion?.id ?? null;
+
+  useEffect(() => {
+    if (!readAloudEnabled || submitting || submissionComplete) {
+      cancelSpeech();
+      activeQuestionSpeechKeyRef.current = null;
+      return;
+    }
+
+    if (loading) return;
+    if (!currentQuestionId || !questionAnnouncement) {
+      cancelSpeech();
+      activeQuestionSpeechKeyRef.current = null;
+      return;
+    }
+
+    const questionSpeechKey = `${activeSubject}:${currentQuestionId}:${currentIndex}`;
+    if (activeQuestionSpeechKeyRef.current === questionSpeechKey) return;
+
+    cancelSpeech();
+    activeQuestionSpeechKeyRef.current = questionSpeechKey;
+    speakText(questionAnnouncement);
+  }, [activeSubject, cancelSpeech, currentIndex, currentQuestionId, loading, questionAnnouncement, readAloudEnabled, speakText, submissionComplete, submitting]);
+
+  useEffect(() => () => {
+    cancelSpeech();
+    activeQuestionSpeechKeyRef.current = null;
+  }, [cancelSpeech]);
+
+  useEffect(() => {
+    if (!readAloudEnabled || !isPractice || submitting || submissionComplete || !practiceFeedbackAnnouncement) return;
+    if (spokenFeedbackKeysRef.current.has(practiceFeedbackAnnouncement.key)) return;
+
+    spokenFeedbackKeysRef.current.add(practiceFeedbackAnnouncement.key);
+    stopSpeechPlayback();
+    speakText(practiceFeedbackAnnouncement.text);
+  }, [isPractice, practiceFeedbackAnnouncement, readAloudEnabled, speakText, stopSpeechPlayback, submissionComplete, submitting]);
 
   useEffect(() => {
     if (!sessionId || draftRestoredSessionRef.current !== sessionId || !draftStorageKeyRef.current || submissionComplete) return;
@@ -450,6 +572,7 @@ const Exam = () => {
   const selectAnswer = (questionId: string, label: string) => {
     if (showResult && isPractice) return;
     if (isPractice && useSdashApi && practiceFeedbackPendingRef.current.has(questionId)) return;
+    if (readAloudEnabled) stopSpeechPlayback();
     // Allow deselection by clicking same option
     if (answers[questionId] === label && !(isPractice && useSdashApi)) {
       setAnswers((prev) => {
@@ -533,6 +656,7 @@ const Exam = () => {
 
   const shuffleQuestionSet = () => {
     if (questions.length < 2) return;
+    cancelSpeech();
     const shuffled = [...questions];
     for (let index = shuffled.length - 1; index > 0; index--) {
       const swapIndex = Math.floor(Math.random() * (index + 1));
@@ -547,6 +671,7 @@ const Exam = () => {
   };
 
   const goToQuestion = (index: number) => {
+    cancelSpeech();
     questionStartRef[1](Date.now());
     if (hasMultipleSubjects) setSubjectQuestionIndexes((previous) => ({ ...previous, [activeSubject]: index }));
     setCurrentIndex(index);
@@ -556,6 +681,7 @@ const Exam = () => {
 
   const switchSubject = (subject: string) => {
     if (subject === activeSubject) return;
+    cancelSpeech();
     setSubjectQuestionIndexes((previous) => ({ ...previous, [activeSubject]: currentIndex }));
     setActiveSubject(subject);
     setCurrentIndex(subjectQuestionIndexes[subject] ?? 0);
@@ -579,6 +705,7 @@ const Exam = () => {
     const adjacentQuestions = adjacentSubject ? questionsBySubject[adjacentSubject] || [] : [];
     if (!adjacentSubject || !adjacentQuestions.length) return;
 
+    cancelSpeech();
     questionStartRef[1](Date.now());
     setSubjectQuestionIndexes((previous) => ({ ...previous, [activeSubject]: currentIndex }));
     setActiveSubject(adjacentSubject);
@@ -652,6 +779,7 @@ const Exam = () => {
   const confirmAndSubmit = () => {
     // Allow submission even when every question is blank; the confirmation
     // dialog shows the unanswered count before the student confirms.
+    cancelSpeech();
     setShowConfirmSubmit(true);
   };
 
@@ -662,11 +790,21 @@ const Exam = () => {
       try {
         const rawDraft = localStorage.getItem(draftStorageKeyRef.current);
         const draft = rawDraft ? JSON.parse(rawDraft) : {};
-        localStorage.setItem(draftStorageKeyRef.current, JSON.stringify({ ...draft, sessionId, answers: answersRef.current, submitRequested: true, savedAt: Date.now() }));
+        localStorage.setItem(
+          draftStorageKeyRef.current,
+          JSON.stringify({
+            ...draft,
+            sessionId,
+            answers: answersRef.current,
+            submitRequested: true,
+            savedAt: Date.now(),
+          }),
+        );
       } catch (error) {
         console.warn("Could not persist pending exam submission:", error);
       }
     }
+    cancelSpeech();
     submittingRef.current = true;
     setShowConfirmSubmit(false);
     setSubmissionComplete(false);
@@ -794,7 +932,7 @@ const Exam = () => {
               <p className="mt-1 text-xs font-medium leading-snug sm:text-sm [@media(orientation:landscape)_and_(max-height:500px)]:text-[11px]">If you can beat it here, you can beat it on examination day.</p>
             </div>
             <div className="col-span-full grid grid-cols-1 gap-2 pt-0.5 sm:grid-cols-2">
-              <Button className="h-11 w-full text-sm font-semibold touch-manipulation [@media(orientation:landscape)_and_(max-height:500px)]:h-9" disabled={loading} onClick={() => { setInstructionsAccepted(true); void loadQuestions(); }}>
+              <Button className="h-11 w-full text-sm font-semibold touch-manipulation [@media(orientation:landscape)_and_(max-height:500px)]:h-9" disabled={loading} onClick={startExam}>
                 Proceed to Examination
               </Button>
               <Button variant="ghost" className="h-10 w-full touch-manipulation sm:h-11 [@media(orientation:landscape)_and_(max-height:500px)]:h-9" onClick={() => navigate("/dashboard")}>Return to Dashboard</Button>
@@ -816,7 +954,7 @@ const Exam = () => {
     ];
 
     return (
-      <div className="min-h-screen bg-white flex items-center justify-center p-4">
+      <StudyRoomScene>
         <section className="w-full max-w-md rounded-2xl border border-slate-100 bg-white p-6 text-center shadow-lg sm:p-8" aria-live="polite">
           <div className="relative mx-auto mb-5 flex h-16 w-16 items-center justify-center">
             <div className="absolute inset-0 rounded-full border-[3px] border-blue-100 border-t-blue-600 animate-spin" />
@@ -873,7 +1011,7 @@ const Exam = () => {
             Tip: Use keys A–D to answer faster and N/P to move between questions.
           </p>
         </section>
-      </div>
+      </StudyRoomScene>
     );
   }
 
@@ -918,6 +1056,19 @@ const Exam = () => {
           <div className="flex shrink-0 items-center gap-1">
             <div data-tour="exam-calculator" className="shrink-0">
               <ScientificCalculator mobile />
+              <Button
+                type="button"
+                variant={readAloudEnabled ? "default" : "outline"}
+                size="icon"
+                className="h-11 w-11 rounded-xl shrink-0"
+                onClick={toggleReadAloud}
+                aria-label={readAloudEnabled ? "Turn read aloud off" : "Read question aloud"}
+                aria-pressed={readAloudEnabled}
+                disabled={!currentQuestion || submitting}
+                title={readAloudEnabled ? "Turn read aloud off" : "Read question aloud"}
+              >
+                {readAloudEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
+              </Button>
             </div>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -1027,6 +1178,19 @@ const Exam = () => {
           </div>
           <div className="flex shrink-0 items-center gap-2">
             <ScientificCalculator />
+            <Button
+              type="button"
+              variant={readAloudEnabled ? "default" : "outline"}
+              size="icon"
+              className="h-9 w-9 rounded-xl shrink-0"
+              onClick={toggleReadAloud}
+              aria-label={readAloudEnabled ? "Turn read aloud off" : "Read question aloud"}
+              aria-pressed={readAloudEnabled}
+              disabled={!currentQuestion || submitting}
+              title={readAloudEnabled ? "Turn read aloud off" : "Read question aloud"}
+            >
+              {readAloudEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
+            </Button>
             {isTimed && (
               <span className={cn("flex h-9 items-center gap-1.5 rounded-xl border px-3 font-mono text-sm font-bold tabular-nums", timeLeft < 300 ? "border-red-200 bg-red-50 text-red-600" : "border-slate-200 bg-slate-50 text-slate-700")} aria-live="polite">
                 <Clock className="h-4 w-4" />{formatTime(timeLeft)}
@@ -1114,7 +1278,9 @@ const Exam = () => {
               )}
               <div className="mb-5 rounded-2xl border border-border/60 bg-card p-4 sm:mb-4 sm:border-0 sm:bg-transparent sm:p-0">
                 <div className="flex items-start justify-between gap-2 mb-1">
-                  <span className="min-w-0 text-[13px] font-medium leading-5 text-foreground/70">Q{currentIndex + 1} · {currentQuestion.topic} · {currentQuestion.difficulty}</span>
+                  <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                    <span className="text-[13px] font-medium leading-5 text-foreground/70">Q{currentIndex + 1} · {currentQuestion.topic} · {currentQuestion.difficulty}</span>
+                  </div>
                   <button type="button" aria-label={flagged.has(currentQuestion.id) ? "Remove question flag" : "Flag question for review"} onClick={toggleFlag} className="shrink-0 rounded-lg p-2 hover:bg-secondary">
                     <Flag className={cn("h-3.5 w-3.5", flagged.has(currentQuestion.id) ? "text-warning fill-warning" : "text-muted-foreground")} />
                   </button>

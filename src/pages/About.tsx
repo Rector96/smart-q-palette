@@ -5,6 +5,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { motion } from "framer-motion";
 import Logo from "@/components/Logo";
 import SEOHead from "@/components/SEOHead";
+import PublicPageFooter from "@/components/PublicPageFooter";
 
 const values = [
   { icon: Target, title: "Excellence", desc: "We strive to provide the highest quality exam preparation materials and AI-powered learning tools." },
@@ -64,7 +65,7 @@ const About = () => {
               Founded by a team of educators and technologists who understand the challenges students face, ROCKCBT was built to bridge the gap between traditional coaching and modern AI technology.
             </p>
             <p className="text-sm text-muted-foreground leading-relaxed">
-              We believe that with the right tools, every student can excel in their exams. Our platform combines 25,000+ carefully curated questions with a powerful AI tutor that adapts to each student's unique learning needs.
+              We believe that with the right tools, every student can excel in their exams. Our platform brings exam-style practice and AI-supported explanations together to help students build confidence and improve their preparation.
             </p>
           </div>
         </motion.section>
@@ -93,7 +94,7 @@ const About = () => {
           <div className="bg-secondary/50 rounded-2xl p-6">
             <ul className="space-y-3 text-sm text-muted-foreground">
               {[
-                "25,000+ past exam questions across all 14 subjects",
+                "JAMB, WAEC and NECO exam-style practice across supported subjects",
                 "AI Tutor available 24/7 for personalized explanations",
                 "Smart question engine that adapts to your level",
                 "Real CBT exam simulation environment",
@@ -110,6 +111,7 @@ const About = () => {
           </div>
         </motion.section>
       </main>
+      <PublicPageFooter />
     </div>
   );
 };

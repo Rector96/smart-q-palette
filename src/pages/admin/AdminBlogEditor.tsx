@@ -56,13 +56,15 @@ export default function AdminBlogEditorPage() {
       if (!active) return;
       const serverDraft: BlogEditorDraft = {
         title: post.title, slug: post.slug, excerpt: post.excerpt,
-        content_markdown: post.content_markdown, seo_title: post.seo_title ?? "",
+        content_markdown: post.content_markdown, content_html: post.content_html ?? "", seo_title: post.seo_title ?? "",
         seo_description: post.seo_description ?? "", author_name: post.author_name,
         reviewer_name: post.reviewer_name ?? "",
         reviewed_at: post.reviewed_at ? new Date(post.reviewed_at).toISOString().slice(0, 10) : "",
         category_id: post.category_id ?? "", cover_image_path: post.cover_image_path ?? "",
         cover_image_alt: post.cover_image_alt ?? "",
-        cover_image_width: post.cover_image_width ?? 100,
+        cover_image_width: ([25, 50, 75, 100] as const).find(
+          (width) => width === post.cover_image_width,
+        ) ?? 100,
         cover_image_alignment: post.cover_image_alignment ?? "center",
         cover_image_caption: post.cover_image_caption ?? "",
       };

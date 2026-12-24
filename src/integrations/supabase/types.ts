@@ -532,6 +532,7 @@ export type Database = {
           ai_tutor_usage: number | null
           created_at: string
           free_live_quiz_used: number
+          free_live_quiz_participations: number
           email: string | null
           full_name: string | null
           id: string
@@ -548,6 +549,7 @@ export type Database = {
           ai_tutor_usage?: number | null
           created_at?: string
           free_live_quiz_used?: number
+          free_live_quiz_participations?: number
           email?: string | null
           full_name?: string | null
           id?: string
@@ -580,6 +582,10 @@ export type Database = {
       questions: {
         Row: {
           correct_answer: string
+          answer_status: string
+          source_provider: string | null
+          provider_question_id: string | null
+          content_fingerprint: string | null
           created_at: string
           difficulty: string
           diagram_file: string | null
@@ -603,6 +609,9 @@ export type Database = {
         }
         Insert: {
           correct_answer: string
+          answer_status?: string
+          source_provider?: string | null
+          provider_question_id?: string | null
           created_at?: string
           difficulty?: string
           diagram_file?: string | null
@@ -626,6 +635,9 @@ export type Database = {
         }
         Update: {
           correct_answer?: string
+          answer_status?: string
+          source_provider?: string | null
+          provider_question_id?: string | null
           created_at?: string
           difficulty?: string
           diagram_file?: string | null
@@ -699,6 +711,7 @@ export type Database = {
           room_id: string
           score: number
           user_id: string
+          free_usage_consumed: boolean
         }
         Insert: {
           display_name?: string
@@ -708,6 +721,7 @@ export type Database = {
           room_id: string
           score?: number
           user_id: string
+          free_usage_consumed?: boolean
         }
         Update: {
           display_name?: string
@@ -717,6 +731,7 @@ export type Database = {
           room_id?: string
           score?: number
           user_id?: string
+          free_usage_consumed?: boolean
         }
         Relationships: [
           {
@@ -1009,7 +1024,7 @@ export type Database = {
       blog_posts: {
         Row: {
           id: string; category_id: string | null; title: string; slug: string; excerpt: string;
-          content_markdown: string; status: string; featured: boolean; author_name: string;
+          content_markdown: string; content_html: string | null; status: string; featured: boolean; author_name: string;
           reviewer_name: string | null; reviewed_at: string | null; cover_image_path: string | null;
           cover_image_alt: string | null; cover_image_width: number; cover_image_alignment: "left" | "center" | "right";
           cover_image_caption: string | null; seo_title: string | null; seo_description: string | null;
@@ -1019,7 +1034,7 @@ export type Database = {
         };
         Insert: {
           id?: string; category_id?: string | null; title: string; slug: string; excerpt?: string;
-          content_markdown?: string; status?: string; featured?: boolean; author_name?: string;
+          content_markdown?: string; content_html?: string | null; status?: string; featured?: boolean; author_name?: string;
           reviewer_name?: string | null; reviewed_at?: string | null; cover_image_path?: string | null;
           cover_image_alt?: string | null; cover_image_width?: number; cover_image_alignment?: "left" | "center" | "right";
           cover_image_caption?: string | null; seo_title?: string | null; seo_description?: string | null;
@@ -1029,7 +1044,7 @@ export type Database = {
         };
         Update: {
           id?: string; category_id?: string | null; title?: string; slug?: string; excerpt?: string;
-          content_markdown?: string; status?: string; featured?: boolean; author_name?: string;
+          content_markdown?: string; content_html?: string | null; status?: string; featured?: boolean; author_name?: string;
           reviewer_name?: string | null; reviewed_at?: string | null; cover_image_path?: string | null;
           cover_image_alt?: string | null; cover_image_width?: number; cover_image_alignment?: "left" | "center" | "right";
           cover_image_caption?: string | null; seo_title?: string | null; seo_description?: string | null;
@@ -1057,6 +1072,33 @@ export type Database = {
           { foreignKeyName: "blog_bookmarks_post_id_fkey"; columns: ["post_id"]; isOneToOne: false; referencedRelation: "blog_posts"; referencedColumns: ["id"]; }
         ];
       };
+      admin_audit_logs: {
+        Row: {
+          id: string;
+          actor_user_id: string | null;
+          target_user_id: string | null;
+          action: string;
+          details: Json;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          actor_user_id?: string | null;
+          target_user_id?: string | null;
+          action: string;
+          details?: Json;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          actor_user_id?: string | null;
+          target_user_id?: string | null;
+          action?: string;
+          details?: Json;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
     }
     Views: {
       [_ in never]: never
@@ -1065,6 +1107,17 @@ export type Database = {
       admin_payment_totals: {
         Args: Record<PropertyKey, never>
         Returns: { net_revenue: number; refunds: number }[]
+      }
+      admin_dashboard_customer_metrics: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          total_customers: number
+          paid_customers: number
+          today_signups: number
+          total_sessions: number
+          completed_sessions: number
+          today_sessions: number
+        }[]
       }
       admin_question_counts: {
         Args: Record<PropertyKey, never>
@@ -1141,6 +1194,10 @@ export type Database = {
       admin_reset_user_trials: {
         Args: { _target_user_id: string }
         Returns: undefined
+      }
+      admin_reset_live_quiz_participations: {
+        Args: { _target_user_id: string }
+        Returns: Json
       }
       admin_set_user_subscription: {
         Args: { _target_user_id: string; _is_subscribed: boolean }

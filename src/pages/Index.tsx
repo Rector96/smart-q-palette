@@ -61,7 +61,7 @@ const Index = () => {
     { q: "How much does ROCKCBT cost?", a: "You get 3 free exam sessions. After that, subscribe for just ₦2,500 for lifetime access to all features including unlimited exams, AI tutor, and progress tracking." },
     { q: "Can I share exams with friends?", a: "Yes! Generate a share link after taking an exam. Your friends can take the same exam and compare scores." },
     { q: "How does the AI Tutor work?", a: "Our AI tutor provides 24/7 personalized explanations for any topic, helping you understand complex concepts easily." },
-    { q: "What exams does ROCKCBT cover?", a: "ROCKCBT covers JAMB, WAEC, NECO, POST-UTME, and other Nigerian examinations across all subjects." },
+    { q: "What exams and subjects are available?", a: "ROCKCBT supports JAMB, WAEC and NECO practice. Subject and year availability depends on the questions currently in the ROCKCBT bank and the connected provider. English and Mathematics use bank questions only while the provider sandbox is active." },
   ];
 
   const pricingBenefits = [
@@ -78,33 +78,35 @@ const Index = () => {
       <SEOHead title="ROCKCBT | JAMB, WAEC & NECO CBT Practice Online" description="Prepare for JAMB, WAEC and NECO with ROCKCBT. Practise online with CBT-style questions, instant AI explanations, three free exam sessions and progress tracking." path="/" />
 
       {/* Nav */}
-      <header className="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between sticky top-0 border-b border-border/60 bg-background/85 backdrop-blur-xl z-20">
-        <Link to="/"><Logo size="sm" showText /></Link>
-        <nav className="hidden md:flex items-center gap-6 text-xs text-muted-foreground">
-          <a href="#features" className="hover:text-foreground transition-colors">Features</a>
-          <a href="#pricing" className="hover:text-foreground transition-colors">Pricing</a>
-          <a href="#how-it-works" className="hover:text-foreground transition-colors">How It Works</a>
-          <a href="#faq" className="hover:text-foreground transition-colors">FAQ</a>
-          <Link to="/blog" className="hover:text-foreground transition-colors">Blog</Link>
-        </nav>
-        <Link to="/blog" className="mr-auto ml-3 rounded-lg px-2.5 py-2 text-xs font-semibold text-primary hover:bg-primary/10 md:hidden">
-          Blog
-        </Link>
-        <div className="flex gap-2">
-          {isLoggedIn ? (
-            <Button size="sm" className="h-8 text-xs" onClick={() => navigate("/dashboard")}>
-              Dashboard <ArrowRight className="h-3.5 w-3.5 ml-1" />
-            </Button>
-          ) : (
-            <>
-              <Button variant="ghost" size="sm" className="h-8 text-xs" onClick={() => navigate({ pathname: "/auth", search: window.location.search })}>
-                Login
+      <header className="sticky top-0 z-20 w-full border-b border-border/60 bg-background/85 backdrop-blur-xl">
+        <div className="max-w-6xl mx-auto px-4 py-3 flex items-center justify-between">
+          <Link to="/"><Logo size="sm" showText /></Link>
+          <nav aria-label="Main navigation" className="hidden md:flex items-center gap-1 rounded-full border border-border/60 bg-muted/40 p-1 text-sm font-medium text-muted-foreground">
+            <a href="#features" className="rounded-full px-3 py-2 transition-colors hover:bg-background hover:text-foreground hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Features</a>
+            <a href="#pricing" className="rounded-full px-3 py-2 transition-colors hover:bg-background hover:text-foreground hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Pricing</a>
+            <a href="#how-it-works" className="rounded-full px-3 py-2 transition-colors hover:bg-background hover:text-foreground hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">How It Works</a>
+            <a href="#faq" className="rounded-full px-3 py-2 transition-colors hover:bg-background hover:text-foreground hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">FAQ</a>
+            <Link to="/blog" className="rounded-full px-3 py-2 transition-colors hover:bg-background hover:text-foreground hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Blog</Link>
+          </nav>
+          <Link to="/blog" className="mr-auto ml-3 rounded-lg px-2.5 py-2 text-xs font-semibold text-primary hover:bg-primary/10 md:hidden">
+            Blog
+          </Link>
+          <div className="flex gap-2">
+            {isLoggedIn ? (
+              <Button size="sm" className="h-8 text-xs" onClick={() => navigate("/dashboard")}>
+                Dashboard <ArrowRight className="h-3.5 w-3.5 ml-1" />
               </Button>
-              <Button size="sm" className="h-8 text-xs" onClick={() => navigate({ pathname: "/auth", search: window.location.search })}>
-                Sign Up <ArrowRight className="h-3.5 w-3.5 ml-1" />
-              </Button>
-            </>
-          )}
+            ) : (
+              <>
+                <Button variant="ghost" size="sm" className="h-8 text-xs" onClick={() => navigate({ pathname: "/auth", search: window.location.search })}>
+                  Login
+                </Button>
+                <Button size="sm" className="h-8 text-xs" onClick={() => navigate({ pathname: "/auth", search: window.location.search })}>
+                  Sign Up <ArrowRight className="h-3.5 w-3.5 ml-1" />
+                </Button>
+              </>
+            )}
+          </div>
         </div>
       </header>
 
@@ -446,6 +448,9 @@ const Index = () => {
                 <li><a href="#pricing" className="hover:text-foreground">Pricing</a></li>
                 <li><Link to="/faq" className="hover:text-foreground">FAQ</Link></li>
                 <li><Link to="/blog" className="hover:text-foreground">Blog</Link></li>
+                <li><Link to="/jamb-cbt-practice" className="hover:text-foreground">JAMB CBT Practice</Link></li>
+                <li><Link to="/waec-cbt-practice" className="hover:text-foreground">WAEC Practice</Link></li>
+                <li><Link to="/neco-cbt-practice" className="hover:text-foreground">NECO Practice</Link></li>
               </ul>
             </div>
             <div>

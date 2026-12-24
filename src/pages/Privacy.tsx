@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import Logo from "@/components/Logo";
 import SEOHead from "@/components/SEOHead";
+import PublicPageFooter from "@/components/PublicPageFooter";
 
 const Privacy = () => {
   const navigate = useNavigate();
@@ -31,6 +32,7 @@ const Privacy = () => {
           <div><h2 className="text-sm font-semibold text-foreground mb-1">8. Contact Us</h2><p>For privacy-related inquiries, email us at weblinescbt@gmail.com.</p></div>
         </section>
       </main>
+      <PublicPageFooter />
     </div>
   );
 };

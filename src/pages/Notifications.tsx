@@ -191,7 +191,7 @@ const Notifications = () => {
   return (
     <div className="min-h-[100dvh] bg-background">
       <DesktopHeader profileName={user?.user_metadata?.full_name || null} isPro={false} />
-      <main className="mx-auto max-w-6xl space-y-5 px-3 py-5 pb-[calc(2rem+env(safe-area-inset-bottom,0px))] sm:px-6 lg:px-8 lg:py-8">
+      <main className="mx-auto max-w-6xl space-y-5 px-3 pb-8 pt-5 sm:px-6 lg:px-8 lg:py-8">
         <header className="flex items-start gap-3 sm:items-center">
           <Button variant="outline" size="icon" className="mt-1 h-10 w-10 shrink-0 rounded-xl sm:mt-0" onClick={() => window.history.back()} aria-label="Go back">
             <ArrowLeft className="h-4 w-4" />
