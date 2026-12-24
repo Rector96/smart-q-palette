@@ -270,7 +270,7 @@ const LiveQuiz = () => {
         }
       />
 
-      <main className="relative z-10 mx-auto flex w-full min-w-0 max-w-6xl flex-col items-center space-y-6 px-4 pb-[calc(7rem+env(safe-area-inset-bottom,0px))] pt-6 sm:px-6 sm:pb-10 sm:pt-8 md:px-8">
+      <main className="relative z-10 mx-auto flex w-full min-w-0 max-w-6xl flex-col items-center space-y-6 px-4 pb-8 pt-6 sm:px-6 sm:pb-10 sm:pt-8 md:px-8">
         {view === "menu" && (
           <motion.div initial={shouldReduceMotion ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: shouldReduceMotion ? 0 : 0.2 }} className="mx-auto grid w-full min-w-0 max-w-3xl grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5">
             <div className="col-span-full mb-2 space-y-3 rounded-3xl border border-primary/10 bg-gradient-to-br from-card via-card to-primary/[0.06] px-5 py-7 text-center shadow-sm sm:mb-3 sm:px-8 sm:py-9">

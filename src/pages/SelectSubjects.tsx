@@ -235,7 +235,7 @@ const SelectSubjects = () => {
         </div>
       </header>
 
-      <main className="relative z-10 max-w-3xl mx-auto px-4 pt-4 pb-28 sm:pt-6 sm:pb-8">
+      <main className="relative z-10 max-w-3xl mx-auto px-4 pt-4 pb-8 sm:pt-6 sm:pb-8">
         <div className="relative mb-4 overflow-hidden rounded-2xl border border-white/80 bg-white/70 p-4 shadow-sm backdrop-blur-sm sm:mb-5 sm:p-5">
           <div className="relative z-10 w-[calc(100%-5rem)] sm:w-[calc(100%-8rem)]">
             <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-primary">Your study room</p>

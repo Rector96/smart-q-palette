@@ -194,7 +194,7 @@ const Dashboard = () => {
       <StudyRoomBackground />
       <SEOHead title="Dashboard - ROCKCBT" description="Your personalized exam dashboard. Track progress, start practice sessions, and access all features." path="/dashboard" />
       <DesktopHeader profileName={profile.full_name} isPro={isPro} />
-      <main className="relative z-10 mx-auto w-full max-w-[1320px] px-3 pb-28 pt-4 sm:px-5 sm:pb-8 lg:px-6 lg:pb-8 xl:px-7">
+      <main className="relative z-10 mx-auto w-full max-w-[1320px] px-3 pb-8 pt-4 sm:px-5 lg:px-6 lg:pb-8 xl:px-7">
         <div className="dashboard-overview">
           <section className="dashboard-welcome rounded-2xl border border-slate-200/80 bg-white p-5 text-slate-900 shadow-sm sm:p-7">
             <div className="flex h-full flex-col items-start">

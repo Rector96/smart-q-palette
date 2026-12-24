@@ -66,7 +66,7 @@ const AdminSidebar = ({
   onClose,
 }: AdminSidebarProps) => (
   <div className="flex h-full flex-col bg-[#111827] text-slate-100">
-    <div className="flex h-16 shrink-0 items-center justify-between border-b border-white/10 px-5">
+  <div className="safe-area-top flex min-h-16 shrink-0 items-center justify-between border-b border-white/10 px-5">
       <div className="flex items-center gap-2.5">
         <Logo size="sm" showText={false} className="[&_img]:brightness-0 [&_img]:invert" />
         <span className="text-sm font-bold tracking-wide">ROCK<span className="text-emerald-400">CBT</span></span>
@@ -83,7 +83,7 @@ const AdminSidebar = ({
       )}
     </div>
 
-    <nav aria-label="Admin navigation" className="flex-1 space-y-5 overflow-y-auto px-3 py-5">
+    <nav aria-label="Admin navigation" className="flex-1 space-y-5 overflow-y-auto overscroll-contain px-3 py-5">
       {navigation.map((group) => {
         const items = group.items.filter((item) => isAdmin || !item.adminOnly);
         if (!items.length) return null;
@@ -117,7 +117,7 @@ const AdminSidebar = ({
       })}
     </nav>
 
-    <div className="shrink-0 border-t border-white/10 p-3">
+    <div className="shrink-0 border-t border-white/10 px-3 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))]">
       <div className="mb-2 flex items-center gap-3 rounded-md px-3 py-2">
         <div className="grid h-8 w-8 place-items-center rounded-full bg-white/10 text-emerald-300">
           <Shield className="h-4 w-4" />
@@ -157,12 +157,12 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
   };
 
   return (
-    <div className="min-h-screen bg-muted/30 lg:pl-64">
+    <div className="min-h-[100dvh] bg-muted/30 lg:pl-64">
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 border-r border-white/10 shadow-xl lg:block">
         <AdminSidebar {...sidebarProps} />
       </aside>
 
-      <header className="sticky top-0 z-40 flex h-14 items-center gap-3 border-b bg-background/95 px-4 backdrop-blur lg:hidden">
+      <header className="safe-area-top sticky top-0 z-40 flex min-h-14 items-center gap-3 border-b bg-background/95 px-4 backdrop-blur lg:hidden">
         <button
           type="button"
           onClick={() => setMobileNavOpen(true)}
@@ -189,7 +189,7 @@ const AdminLayout = ({ children }: { children: React.ReactNode }) => {
         </div>
       )}
 
-      <div className="min-h-[calc(100vh-3.5rem)] lg:min-h-screen">{children}</div>
+      <div className="min-h-[calc(100dvh-3.5rem)] lg:min-h-[100dvh]">{children}</div>
     </div>
   );
 };
