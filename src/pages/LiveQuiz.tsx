@@ -82,6 +82,7 @@ const LiveQuiz = () => {
   );
   const [numQuestions, setNumQuestions] = useState("10");
   const [durationMinutes, setDurationMinutes] = useState("30");
+  const [hostParticipates, setHostParticipates] = useState(false);
   const [aiTopic, setAiTopic] = useState("");
   const [generatedQuestions, setGeneratedQuestions] = useState<LiveQuizQuestionInput[] | null>(null);
   const gameMode = "group";
@@ -189,7 +190,7 @@ const LiveQuiz = () => {
           examination,
           exam_year: Number(examYear),
           questions,
-          host_participates: false,
+          host_participates: hostParticipates,
         },
       });
 
@@ -394,13 +395,41 @@ const LiveQuiz = () => {
                   <Label>Number of questions</Label>
                   <Input type="number" min={5} max={50} value={numQuestions} onChange={e => { setNumQuestions(e.target.value); setGeneratedQuestions(null); }} className="h-12 rounded-xl" />
                 </div>
+
                 <div className="space-y-2">
                   <Label>Total quiz duration (minutes)</Label>
                   <Input type="number" min={1} max={180} step={1} inputMode="numeric" placeholder="e.g. 30" value={durationMinutes} onChange={e => setDurationMinutes(e.target.value)} className="h-12 rounded-xl" />
                   <p className="text-sm text-muted-foreground">One shared countdown for the entire quiz (1–180 minutes).</p>
                 </div>
               </div>
+<div className="space-y-3 sm:col-span-2">
+  <Label>Host participation</Label>
+  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+    <Button
+      type="button"
+      variant={hostParticipates ? "default" : "outline"}
+      onClick={() => setHostParticipates(true)}
+      className="h-auto min-h-16 flex-col items-start whitespace-normal p-3 text-left"
+    >
+      <span className="font-semibold">Play and host</span>
+      <span className="text-xs font-normal opacity-80">
+        Answer questions and appear on the leaderboard.
+      </span>
+    </Button>
 
+    <Button
+      type="button"
+      variant={!hostParticipates ? "default" : "outline"}
+      onClick={() => setHostParticipates(false)}
+      className="h-auto min-h-16 flex-col items-start whitespace-normal p-3 text-left"
+    >
+      <span className="font-semibold">Host only</span>
+      <span className="text-xs font-normal opacity-80">
+        Manage the room and monitor standings without answering.
+      </span>
+    </Button>
+  </div>
+</div>
               {generatedQuestions && questionSource === "ai" && <div className="min-w-0 space-y-3 rounded-xl border bg-muted/30 p-3 sm:col-span-2 sm:p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>

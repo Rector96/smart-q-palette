@@ -11,6 +11,7 @@ import { useToast } from "@/hooks/use-toast";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { motion, AnimatePresence } from "framer-motion";
 import { cn } from "@/lib/utils";
+import { mergeQuizAnswers, parsePendingQuizAnswers, removeSyncedQuizAnswer } from "@/lib/quiz-answer-recovery";
 import QuizResultMobileShare from "@/components/QuizResultMobileShare";
 import PageLoader from "@/components/PageLoader";
 import "./QuizRoom.css";
@@ -56,6 +57,7 @@ interface QuizRoomState {
   duration_seconds: number;
   started_at: string | null;
   paused_duration_remaining_seconds: number | null;
+  host_participates: boolean;
   questions: QuizQuestion[];
 }
 
@@ -111,6 +113,7 @@ const parseQuizRoom = (value: unknown): QuizRoomState | null => {
     duration_seconds: value.duration_seconds,
     started_at: typeof value.started_at === "string" ? value.started_at : null,
     paused_duration_remaining_seconds: typeof value.paused_duration_remaining_seconds === "number" ? value.paused_duration_remaining_seconds : null,
+    host_participates: value.host_participates === true,
     questions: value.questions,
   };
 };
@@ -140,6 +143,28 @@ const getFunctionErrorMessage = async (error: unknown, fallback: string): Promis
   return errorMessage(error, fallback);
 };
 
+type PendingQuizAnswers = Record<number, string | null>;
+
+const quizAnswerStorageKey = (roomId: string, userId: string) => `rockcbt:live-quiz-answers:${roomId}:${userId}`;
+
+const readPendingQuizAnswers = (roomId: string, userId: string): PendingQuizAnswers => {
+  try {
+    return parsePendingQuizAnswers(localStorage.getItem(quizAnswerStorageKey(roomId, userId)));
+  } catch {
+    return {};
+  }
+};
+
+const writePendingQuizAnswers = (roomId: string, userId: string, answers: PendingQuizAnswers) => {
+  try {
+    const key = quizAnswerStorageKey(roomId, userId);
+    if (Object.keys(answers).length) localStorage.setItem(key, JSON.stringify(answers));
+    else localStorage.removeItem(key);
+  } catch (error) {
+    console.warn("[Live Quiz] Could not persist answer recovery data:", error);
+  }
+};
+
 const MOTIVATIONAL = [
   "🔥 You're on fire!",
   "🎯 Keep going!",
@@ -158,6 +183,11 @@ const QuizRoom = () => {
   const [participants, setParticipants] = useState<Participant[]>([]);
   const [loading, setLoading] = useState(true);
   const [isHost, setIsHost] = useState(false);
+  const [isParticipant, setIsParticipant] = useState(false);
+  const [answerSyncState, setAnswerSyncState] = useState<"synced" | "saving" | "pending">("synced");
+  const pendingAnswerSyncRef = useRef(false);
+  const answerSaveInFlightRef = useRef<Set<number>>(new Set());
+  const syncingPendingAnswersRef = useRef(false);
   const [copied, setCopied] = useState(false);
   const [isAdvancing, setIsAdvancing] = useState(false);
   const [advanceCommitted, setAdvanceCommitted] = useState(false);
@@ -218,11 +248,20 @@ const QuizRoom = () => {
     if (!nextRoom) throw new Error("Quiz room not found.");
     setRoom(nextRoom);
     setIsHost(nextRoom.host_id === user.id);
+    setIsParticipant(Boolean(data.is_participant));
     setParticipants(data.participants || []);
     const savedAnswers = Array.isArray(data.my_answers)
       ? Object.fromEntries(data.my_answers.map((answer: { question_index: number; selected_option: string | null }) => [answer.question_index, answer.selected_option])) as Record<number, string | null>
       : {};
-    setAnswersByQuestion(savedAnswers);
+    const localPendingAnswers = data.is_participant ? readPendingQuizAnswers(nextRoom.id, user.id) : {};
+    const mergedAnswers = mergeQuizAnswers(savedAnswers, localPendingAnswers);
+    setAnswersByQuestion(mergedAnswers);
+    if (data.is_participant) {
+      const stillPending = Object.fromEntries(Object.entries(localPendingAnswers).filter(([index, option]) => savedAnswers[Number(index)] !== option));
+      writePendingQuizAnswers(nextRoom.id, user.id, stillPending);
+      pendingAnswerSyncRef.current = Object.keys(stillPending).length > 0;
+      setAnswerSyncState(pendingAnswerSyncRef.current ? "pending" : "synced");
+    }
     setHasSubmitted(Boolean(data.my_is_submitted));
     setPrivateAnswer(null);
     if (nextRoom.status === "ended") setQuizEnded(true);
@@ -527,48 +566,121 @@ const QuizRoom = () => {
   } : undefined;
 
   const submitAnswer = async (option: string | null) => {
-    if (!user || !room || hasSubmitted || room.status !== "live") return;
-    const previous = answersByQuestion[currentQ];
+    if (!user || !room || !isParticipant || hasSubmitted || room.status !== "live") return;
+    const questionIndex = currentQ;
+    const roomId = room.id;
+    const nextPending = { ...readPendingQuizAnswers(roomId, user.id), [questionIndex]: option };
+    writePendingQuizAnswers(roomId, user.id, nextPending);
+    pendingAnswerSyncRef.current = true;
+    answerSaveInFlightRef.current.add(questionIndex);
+    setAnswerSyncState("saving");
     setSelectedOption(option);
     setAnswered(option !== null);
     setShowResult(false);
-    setAnswersByQuestion((current) => ({ ...current, [currentQ]: option }));
+    setAnswersByQuestion((current) => ({ ...current, [questionIndex]: option }));
     try {
       const { data, error } = await supabase.functions.invoke("live-quiz", {
-        body: {
-          action: "submit",
-          room_id: room.id,
-          question_index: currentQ,
-          selected_option: option,
-        },
+        body: { action: "submit", room_id: roomId, question_index: questionIndex, selected_option: option },
       });
-      if (error) throw new Error(await getFunctionErrorMessage(error, "Your answer could not be saved."));
+      if (error) throw new Error(await getFunctionErrorMessage(error, "Your answer is safely stored on this device and will sync when the connection returns."));
       if (data?.error) throw new Error(data.error);
       if (data?.result?.quiz_expired) {
         await refreshRoom();
-        throw new Error("The quiz time has ended.");
+        throw new Error("The quiz time has ended. Your answer is retained on this device.");
       }
+      const remaining = removeSyncedQuizAnswer(readPendingQuizAnswers(roomId, user.id), questionIndex, option);
+      writePendingQuizAnswers(roomId, user.id, remaining);
+      pendingAnswerSyncRef.current = Object.keys(remaining).length > 0;
+      setAnswerSyncState(pendingAnswerSyncRef.current ? "pending" : "synced");
     } catch (err: unknown) {
-      setAnswersByQuestion((current) => {
-        const next = { ...current };
-        if (previous === undefined) delete next[currentQ];
-        else next[currentQ] = previous;
-        return next;
-      });
-      setSelectedOption(previous ?? null);
-      setAnswered(previous !== undefined && previous !== null);
       const message = errorMessage(err, "Please try again.");
+
       if (message.toLowerCase().includes("4 free live quiz plays as a participant")) {
+        const remaining = removeSyncedQuizAnswer(
+          readPendingQuizAnswers(roomId, user.id),
+          questionIndex,
+          option,
+        );
+        writePendingQuizAnswers(roomId, user.id, remaining);
+        pendingAnswerSyncRef.current = Object.keys(remaining).length > 0;
+        setAnswerSyncState(pendingAnswerSyncRef.current ? "pending" : "synced");
+
+        setAnswersByQuestion((current) => {
+          const next = { ...current };
+          delete next[questionIndex];
+          return next;
+        });
+        setSelectedOption(null);
+        setAnswered(false);
         setShowParticipantPaywall(true);
         return;
       }
-      toast({ title: "Answer not saved", description: message, variant: "destructive" });
+
+      pendingAnswerSyncRef.current = true;
+      setAnswerSyncState("pending");
+      toast({
+        title: "Answer saved on this device",
+        description: "The server has not confirmed it yet. Keep this page open; ROCKCBT will retry automatically when your connection returns.",
+      });
+      console.warn("[Live Quiz] Answer sync pending:", message);
+    } finally {
+      answerSaveInFlightRef.current.delete(questionIndex);
     }
   };
 
   const handleAnswer = async (option: string) => {
     await submitAnswer(option);
   };
+
+  const syncPendingQuizAnswers = useCallback(async () => {
+    if (!user || !room || !isParticipant || hasSubmitted || room.status !== "live" || !navigator.onLine || syncingPendingAnswersRef.current) return;
+    const pending = readPendingQuizAnswers(room.id, user.id);
+    const entries = Object.entries(pending).sort(([a], [b]) => Number(a) - Number(b));
+    if (!entries.length) {
+      pendingAnswerSyncRef.current = false;
+      setAnswerSyncState("synced");
+      return;
+    }
+    setAnswerSyncState("saving");
+    syncingPendingAnswersRef.current = true;
+    try {
+    for (const [indexText, option] of entries) {
+      const questionIndex = Number(indexText);
+      if (answerSaveInFlightRef.current.has(questionIndex)) continue;
+      try {
+        const { data, error } = await supabase.functions.invoke("live-quiz", {
+          body: { action: "submit", room_id: room.id, question_index: questionIndex, selected_option: option },
+        });
+        if (error || data?.error || data?.result?.quiz_expired) throw error || new Error(data?.error || "Quiz expired");
+        const latest = removeSyncedQuizAnswer(readPendingQuizAnswers(room.id, user.id), questionIndex, option);
+        writePendingQuizAnswers(room.id, user.id, latest);
+      } catch (error) {
+        pendingAnswerSyncRef.current = true;
+        setAnswerSyncState("pending");
+        console.warn("[Live Quiz] Automatic answer retry failed:", error);
+        return;
+      }
+    }
+    const remaining = readPendingQuizAnswers(room.id, user.id);
+    pendingAnswerSyncRef.current = Object.keys(remaining).length > 0;
+    setAnswerSyncState(pendingAnswerSyncRef.current ? "pending" : "synced");
+    if (!pendingAnswerSyncRef.current) await refreshRoom();
+    } finally {
+      syncingPendingAnswersRef.current = false;
+    }
+  }, [user, room, isParticipant, hasSubmitted, refreshRoom]);
+
+  useEffect(() => {
+    if (!pendingAnswerSyncRef.current || !isParticipant) return;
+    const retry = () => { void syncPendingQuizAnswers(); };
+    window.addEventListener("online", retry);
+    const interval = window.setInterval(retry, 12000);
+    retry();
+    return () => {
+      window.removeEventListener("online", retry);
+      window.clearInterval(interval);
+    };
+  }, [syncPendingQuizAnswers, isParticipant]);
 
   const advanceQuestion = () => {
     if (hasSubmitted || !room || currentQ >= room.questions.length - 1) return;
@@ -581,9 +693,14 @@ const QuizRoom = () => {
   };
 
   const finalizeQuiz = async () => {
-    if (!room || !user || hasSubmitted || submittingQuiz) return;
+    if (!room || !user || !isParticipant || hasSubmitted || submittingQuiz) return;
     setSubmittingQuiz(true);
     try {
+      await syncPendingQuizAnswers();
+      const pendingAnswers = readPendingQuizAnswers(room.id, user.id);
+      if (Object.keys(pendingAnswers).length > 0) {
+        throw new Error("Some answers are still waiting to sync. Reconnect to the internet and wait until all answers show Saved to server before submitting.");
+      }
       const { data, error } = await supabase.functions.invoke("live-quiz", {
         body: { action: "finalize", room_id: room.id },
       });
@@ -925,6 +1042,25 @@ const QuizRoom = () => {
     );
   }
 
+  // A host who did not opt into participation manages the room but never answers as a player.
+  if (isHost && !isParticipant && room.status === "live") {
+    const hostSorted = [...participants].sort((a, b) => b.score - a.score);
+    return (
+      <main className="min-h-screen bg-background px-4 py-8">
+        <section className="mx-auto max-w-3xl space-y-5">
+          <Card className="rounded-3xl border-primary/20 shadow-sm"><CardContent className="space-y-3 p-6">
+            <p className="text-xs font-bold uppercase tracking-widest text-primary">Quiz host dashboard</p>
+            <h1 className="text-2xl font-extrabold">Your quiz is live</h1>
+            <p className="text-sm text-muted-foreground">You created this quiz as host-only. Players answer on their own devices; your host account is not a player, so it cannot submit answers.</p>
+            <div className="rounded-2xl bg-muted p-4"><p className="text-xs text-muted-foreground">Room code</p><p className="text-3xl font-black tracking-widest">{room.room_code}</p><p className="mt-2 text-sm">{currentQ + 1} of {questions.length} questions · {Math.floor(timeLeft / 60)}:{String(timeLeft % 60).padStart(2, "0")} remaining</p></div>
+            <div className="flex flex-wrap gap-2"><Button onClick={shareLink} className="flex-1"><Share2 className="mr-2 h-4 w-4"/>Share quiz link</Button><Button variant="outline" onClick={copyRoomCode}><Copy className="mr-2 h-4 w-4"/>Copy room code</Button><Button variant="outline" onClick={() => void refreshRoom()}>Refresh status</Button></div>
+          </CardContent></Card>
+          <Card className="rounded-3xl"><CardContent className="space-y-3 p-5"><h2 className="font-extrabold">Players and scores</h2>{hostSorted.length ? hostSorted.map((player, index) => <div key={player.id} className="flex items-center justify-between rounded-xl bg-muted/60 p-3"><span className="font-semibold">{index + 1}. {player.display_name}{player.is_submitted ? " · Submitted" : " · Playing"}</span><span className="font-bold">{player.score} pts</span></div>) : <p className="text-sm text-muted-foreground">Waiting for players to join…</p>}</CardContent></Card>
+        </section>
+      </main>
+    );
+  }
+
   // LIVE QUIZ
   if (!currentQuestion) return null;
   const progress = ((currentQ + 1) / questions.length) * 100;
@@ -1024,7 +1160,7 @@ const QuizRoom = () => {
         </motion.div>
 
         <div className="quiz-live-answer-section space-y-2">
-          <p className="quiz-live-answer-label px-1 text-xs font-bold uppercase tracking-[0.14em] text-muted-foreground">Choose your answer</p>
+          <div className="flex flex-wrap items-center justify-between gap-2 px-1"><p className="quiz-live-answer-label text-xs font-bold uppercase tracking-[0.14em] text-muted-foreground">Choose your answer</p><span role="status" aria-live="polite" className="text-[11px] font-semibold text-muted-foreground">{answerSyncState === "synced" ? "✓ Saved to server" : answerSyncState === "saving" ? "Saving answer…" : "Saved on this device · waiting to sync"}</span></div>
           <div className="quiz-live-answer-grid">
           {["A", "B", "C", "D", ...(currentQuestion.option_e?.trim() ? ["E"] : [])].map(opt => {
             const optKey = `option_${opt.toLowerCase()}` as keyof QuizQuestion;

@@ -72,7 +72,7 @@ const AdminAuditLog = () => {
               <TableHeader><TableRow><TableHead>Action</TableHead><TableHead>Administrator ID</TableHead><TableHead>Target ID</TableHead><TableHead>Details</TableHead><TableHead>Date & time</TableHead></TableRow></TableHeader>
               <TableBody>
                 {rows.map((row) => <TableRow key={row.id}>
-                  <TableCell className="min-w-[190px] text-sm font-semibold">{labels[row.action] || row.action.replaceAll(".", " ")}</TableCell>
+                  <TableCell className="min-w-[190px] text-sm font-semibold">{labels[row.action] || row.action.replace(/\./g, " ")}</TableCell>
                   <TableCell className="whitespace-nowrap font-mono text-[11px]">{row.actor_user_id ? `${row.actor_user_id.slice(0, 8)}…` : "System"}</TableCell>
                   <TableCell className="whitespace-nowrap font-mono text-[11px]">{row.target_user_id ? row.target_user_id.slice(0, 8) + "…" : "—"}</TableCell>
                   <TableCell className="min-w-[180px] max-w-[300px] text-sm text-muted-foreground"><pre className="whitespace-pre-wrap break-words font-sans">{JSON.stringify(row.details || {})}</pre></TableCell>

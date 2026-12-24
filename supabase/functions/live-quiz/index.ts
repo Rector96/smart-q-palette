@@ -27,10 +27,32 @@ function shuffle<T>(items: T[]): T[] {
 }
 
 function statusFor(message: string): number {
-  if (message.includes("LIVE_QUIZ_LIMIT_REACHED") || message.includes("LIVE_QUIZ_PARTICIPANT_LIMIT_REACHED")) return 403;
-  if (message.includes("ROOM_NOT_FOUND") || message.includes("PROFILE_NOT_FOUND")) return 404;
-  if (message.includes("ROOM_FULL") || message.includes("already")) return 409;
-  if (message.includes("HOST_ONLY") || message.includes("NOT_A_PARTICIPANT")) return 403;
+  const code = message.toUpperCase();
+  if (
+    code.includes("LIVE_QUIZ_LIMIT_REACHED") ||
+    code.includes("LIVE_QUIZ_PARTICIPANT_LIMIT_REACHED") ||
+    code.includes("HOST_ONLY") ||
+    code.includes("NOT_A_PARTICIPANT")
+  ) return 403;
+
+  if (
+    code.includes("ROOM_NOT_FOUND") ||
+    code.includes("PROFILE_NOT_FOUND")
+  ) return 404;
+
+  if (
+    code.includes("ROOM_FULL") ||
+    code.includes("ALREADY") ||
+    code.includes("QUIZ_EXPIRED") ||
+    code.includes("QUIZ_ENDED")
+  ) return 409;
+
+  if (
+    code.includes("INVALID") ||
+    code.includes("REQUIRED") ||
+    code.includes("OUTSIDE")
+  ) return 400;
+
   return 500;
 }
 
@@ -659,19 +681,24 @@ let questions: GeneratedQuizQuestion[] | null = null;
     const message = error instanceof Error ? error.message : typeof error === "object" && error !== null && "message" in error && typeof error.message === "string" ? error.message : "Unexpected server error";
     console.error("live-quiz failed:", error);
     const status = statusFor(message);
-    const safeMessage = message.includes("LIVE_QUIZ_PARTICIPANT_LIMIT_REACHED")
+    const normalizedMessage = message.toUpperCase();
+    const safeMessage = normalizedMessage.includes("LIVE_QUIZ_PARTICIPANT_LIMIT_REACHED")
       ? "You have used all 4 free Live Quiz plays as a participant. Upgrade to ROCKCBT PRO for ₦2,500 (one-time lifetime payment) to answer more quizzes."
-      : message.includes("LIVE_QUIZ_LIMIT_REACHED")
-        ? "You have used your 2 free live quiz sessions. Subscribe for unlimited access."
-      : message.includes("ROOM_FULL")
-        ? "This 1-vs-1 battle already has two players."
-        : message.includes("ROOM_NOT_FOUND")
-          ? "Quiz room not found."
-          : message.includes("REVEAL_PERIOD_ACTIVE") || message.includes("QUESTION_TIMER_ACTIVE")
-            ? "The current question is still active."
-            : message.toLowerCase().includes("profile not found")
-              ? "Your player profile could not be found. Please sign out and sign in again."
-              : "Room creation failed on the server. Please try again; support diagnostics have been recorded.";
+      : normalizedMessage.includes("LIVE_QUIZ_LIMIT_REACHED")
+        ? "You have used your 2 free live quiz sessions. Upgrade to ROCKCBT PRO for ₦2,500 (one-time lifetime payment) for unlimited access."
+        : normalizedMessage.includes("NOT_A_PARTICIPANT")
+          ? "This account is hosting the quiz but is not registered as a player. Join with a player account or enable host participation when creating a new quiz."
+          : normalizedMessage.includes("HOST_ONLY")
+            ? "Only the quiz host can perform this action."
+            : normalizedMessage.includes("ROOM_FULL")
+              ? "This 1-vs-1 battle already has two players."
+              : normalizedMessage.includes("ROOM_NOT_FOUND")
+                ? "Quiz room not found."
+                : normalizedMessage.includes("REVEAL_PERIOD_ACTIVE") || normalizedMessage.includes("QUESTION_TIMER_ACTIVE")
+                  ? "The current question is still active."
+                  : normalizedMessage.toLowerCase().includes("profile not found")
+                    ? "Your player profile could not be found. Please sign out and sign in again."
+                    : "The quiz server could not complete this request. Please retry; support diagnostics have been recorded.";
     return respond({ error: safeMessage, code: message.slice(0, 160) }, status);
   }
 });

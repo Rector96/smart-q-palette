@@ -329,7 +329,13 @@ const Results = () => {
           variant="ghost"
           className="cbt-results-back"
           aria-label="Go back"
-          onClick={() => navigate(location.key === "default" ? "/dashboard" : -1)}
+          onClick={() => {
+            if (location.key === "default") {
+              navigate("/dashboard");
+            } else {
+              navigate(-1);
+            }
+          }}
         >
           <ArrowLeft aria-hidden="true" />
           <span>Back</span>
