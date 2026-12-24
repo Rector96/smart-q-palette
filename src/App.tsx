@@ -92,9 +92,11 @@ const RouteIndexing = () => {
       "/neco-cbt-practice",
     ]);
 
-    const isBlogPage = /^\/blog\/[^/]+$/.test(location.pathname);
-    const isLiteraturePage = /^\/literature\/[^/]+$/.test(location.pathname);
-    const isIndexable = indexablePaths.has(location.pathname) || isBlogPage || isLiteraturePage;
+    // Normalize trailing slashes before applying public-page indexing rules.
+    const pathname = location.pathname.replace(/\/+$/, "") || "/";
+    const isBlogPage = /^\/blog\/[^/]+$/.test(pathname);
+    const isLiteraturePage = /^\/literature\/[^/]+$/.test(pathname);
+    const isIndexable = indexablePaths.has(pathname) || isBlogPage || isLiteraturePage;
 
     let robots = document.querySelector(
       'meta[name="robots"]'
