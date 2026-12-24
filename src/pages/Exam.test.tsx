@@ -107,7 +107,7 @@ const examQuestions = ["english", "mathematics", "physics", "chemistry", "biolog
   exam_hint: null,
 }));
 
-describe("Exam Read Aloud answer selection", () => {
+describe("Exam practice flow", () => {
   let originalScrollIntoView: HTMLElement["scrollIntoView"] | undefined;
 
   beforeEach(() => {
@@ -178,4 +178,43 @@ describe("Exam Read Aloud answer selection", () => {
     },
     15_000,
   );
+
+  it("preserves the selected year when starting practice and hides the generated-question warning", async () => {
+    const generatedQuestion = {
+      ...examQuestions.find((question) => question.subject === "biology")!,
+      question_source: "ai_generated",
+    };
+    mocks.invoke.mockResolvedValueOnce({
+      data: {
+        session: {
+          id: "session-1",
+          started_at: new Date().toISOString(),
+          allowed_duration_seconds: 3600,
+        },
+        questions: [generatedQuestion],
+      },
+      error: null,
+    });
+
+    renderExam("practice");
+
+    await screen.findByRole("button", { name: /A\s*Alpha response/ }, { timeout: 10_000 });
+    expect(mocks.invoke).toHaveBeenCalledWith("cbt-start", expect.objectContaining({
+      body: expect.objectContaining({
+        examination: "JAMB",
+        year: 2015,
+        subjects: ["biology"],
+      }),
+    }));
+    expect(screen.queryByText(/AI practice|not official past paper|answer unverified/)).not.toBeInTheDocument();
+  });
+
+  it("shows the student-reading preparation scene without changing the loading card classes", () => {
+    mocks.invoke.mockImplementationOnce(() => new Promise(() => {}));
+    renderExam("practice");
+
+    expect(screen.getByRole("img", { name: "Student reading in a study room" })).toBeInTheDocument();
+    const loadingCard = screen.getByRole("heading", { name: "Preparing Your Exam..." }).closest("section");
+    expect(loadingCard?.className).toBe("w-full max-w-md rounded-2xl border border-slate-100 bg-white p-6 text-center shadow-lg sm:p-8");
+  });
 });

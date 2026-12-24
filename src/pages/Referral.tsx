@@ -11,6 +11,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { useToast } from "@/hooks/use-toast";
 import { Share2, Wallet, Loader2, Landmark, ArrowDownToLine, CheckCircle2, Coins, Gift, UserPlus, TrendingUp, ArrowLeft, FileText } from "lucide-react";
 import SEOHead from "@/components/SEOHead";
+import { StudyRoomBackground } from "@/components/StudyRoomScene";
 import logoImg from "@/assets/logo.webp";
 import { shareTransactionReceipt } from "@/lib/transactionReceipt";
 import ReferralSharePanel from "@/components/ReferralSharePanel";
@@ -306,7 +307,8 @@ const Referral = () => {
   const latestWithdrawalBank = latestOpenWithdrawal ? bankAccounts.find((account) => account.id === latestOpenWithdrawal.bank_account_id) : null;
 
   return (
-    <div className="min-h-[100dvh] bg-[#f4f7fb]">
+    <div className="relative isolate min-h-[100dvh] bg-[#f4f7fb]">
+      <StudyRoomBackground />
       <SEOHead title="ROCKCBT – Referral Wallet" description="Practise for exams and still earn with ROCKCBT referral rewards." path="/referrals" />
       <header className="sticky top-0 z-20 border-b border-[#e6eaf0] bg-white/95 backdrop-blur">
         <div className="mx-auto grid max-w-[1080px] grid-cols-[40px_1fr_40px] items-center px-4 py-3 sm:px-6">
@@ -317,7 +319,7 @@ const Referral = () => {
           <span aria-hidden="true" />
         </div>
       </header>
-      <main className="mx-auto w-full max-w-[1080px] px-4 py-4 sm:px-6 sm:py-6 lg:px-8 lg:py-3">
+      <main className="relative z-10 mx-auto w-full max-w-[1080px] px-4 py-4 sm:px-6 sm:py-6 lg:px-8 lg:py-3">
         <div className="referral-layout">
           <section className="referral-hero relative overflow-hidden rounded-3xl border border-primary/15 bg-gradient-to-br from-primary/[0.14] via-card to-card p-5 sm:p-6">
             <div className="referral-hero-glow" />

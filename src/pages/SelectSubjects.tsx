@@ -11,6 +11,8 @@ import { ArrowLeft, Check, Clock, Hash, GraduationCap, CalendarDays, BookOpen, L
 import { motion, useReducedMotion } from "framer-motion";
 import { cn } from "@/lib/utils";
 import Logo from "@/components/Logo";
+import studentReading from "@/assets/student-reading.webp";
+import { StudyRoomBackground } from "@/components/StudyRoomScene";
 import { useToast } from "@/hooks/use-toast";
 
 const QUESTION_PRESETS = [10, 20, 40, 60];
@@ -221,8 +223,9 @@ const SelectSubjects = () => {
   const examOptions: ExamType[] = ["JAMB", "WAEC", "NECO"];
 
   return (
-    <div className="min-h-screen bg-background">
-      <header className="border-b border-border bg-card/80 backdrop-blur-sm sticky top-0 z-10">
+    <div className="relative isolate min-h-screen overflow-x-clip">
+      <StudyRoomBackground />
+      <header className="sticky top-0 z-10 border-b border-white/60 bg-white/75 backdrop-blur-md">
         <div className="max-w-3xl mx-auto px-4 py-3 flex items-center gap-3">
           <Button variant="ghost" size="icon" className="h-10 w-10" onClick={() => navigate("/dashboard")}>
             <ArrowLeft className="h-4 w-4" />
@@ -232,14 +235,31 @@ const SelectSubjects = () => {
         </div>
       </header>
 
-      <main className="max-w-3xl mx-auto px-4 pt-6 pb-28 sm:pb-8">
-        <p className="text-sm text-muted-foreground mb-4">
-          {mode === "revision"
-            ? "Choose a subject to review. Questions you have practised and are due to repeat will appear first."
-            : isMock
-              ? `Select exactly 4 subjects for your mock exam (${selected.length}/4 selected)`
-              : "Choose your examination, year and one subject to begin."}
-        </p>
+      <main className="relative z-10 max-w-3xl mx-auto px-4 pt-4 pb-28 sm:pt-6 sm:pb-8">
+        <div className="relative mb-4 overflow-hidden rounded-2xl border border-white/80 bg-white/70 p-4 shadow-sm backdrop-blur-sm sm:mb-5 sm:p-5">
+          <div className="relative z-10 w-[calc(100%-5rem)] sm:w-[calc(100%-8rem)]">
+            <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-primary">Your study room</p>
+            <h1 className="mt-1 text-base font-bold tracking-tight text-slate-900 sm:text-lg">
+              {mode === "revision" ? "Review your practice" : "Choose your exam"}
+            </h1>
+            <p className="mt-1 text-xs leading-relaxed text-slate-600 sm:text-sm">
+              {mode === "revision"
+                ? "Choose a subject to review. Questions due for review will appear first."
+                : isMock
+                  ? `Select exactly 4 subjects for your mock exam (${selected.length}/4 selected)`
+                  : "Choose your examination, year and one subject to begin."}
+            </p>
+          </div>
+          <img
+            src={studentReading}
+            alt=""
+            aria-hidden="true"
+            width={800}
+            height={800}
+            decoding="async"
+            className="absolute -right-1 bottom-0 h-20 w-20 object-contain sm:right-1 sm:h-32 sm:w-32"
+          />
+        </div>
 
         {catalogLoading ? (
           <Card role="status" aria-live="polite" className="border-border/50"><CardContent className="p-6 flex items-center justify-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" /> Loading available examinations…</CardContent></Card>

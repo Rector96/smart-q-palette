@@ -13,6 +13,7 @@ import {
 import { motion } from "framer-motion";
 import { XAxis, YAxis, CartesianGrid, ResponsiveContainer, Area, AreaChart } from "recharts";
 import Logo from "@/components/Logo";
+import { StudyRoomBackground } from "@/components/StudyRoomScene";
 import { useToast } from "@/hooks/use-toast";
 import "./Profile.css";
 
@@ -130,8 +131,9 @@ const Profile = () => {
   // Not logged in view
   if (!user) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center px-4">
-        <div className="text-center space-y-6 max-w-xs">
+      <div className="relative isolate flex min-h-[100dvh] items-center justify-center overflow-x-clip px-4">
+        <StudyRoomBackground />
+        <div className="relative z-10 max-w-xs space-y-6 text-center">
           <Logo size="lg" />
           <p className="text-sm text-muted-foreground">Login to track your progress and access your dashboard.</p>
           <div className="space-y-2">
@@ -190,7 +192,8 @@ const Profile = () => {
   const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.replace(/_/g, " ").slice(1);
 
   return (
-    <div className="min-h-[100dvh] bg-[#f4f7fb]">
+    <div className="relative isolate min-h-[100dvh] bg-[#f4f7fb]">
+      <StudyRoomBackground />
       <header className="sticky top-0 z-20 border-b border-[#e6eaf0] bg-white/95 backdrop-blur">
         <div className="mx-auto grid max-w-[1080px] grid-cols-[40px_1fr_auto] items-center px-4 py-3 sm:px-6">
           <Button variant="ghost" size="icon" aria-label="Go back" className="h-9 w-9 rounded-full" onClick={() => navigate(-1)}>
@@ -203,7 +206,7 @@ const Profile = () => {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-[1080px] px-4 py-4 sm:px-6 sm:py-6 lg:px-8 lg:py-3">
+      <main className="relative z-10 mx-auto w-full max-w-[1080px] px-4 py-4 sm:px-6 sm:py-6 lg:px-8 lg:py-3">
         <div className="profile-grid">
           <motion.section
             className="profile-grid-profile"

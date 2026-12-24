@@ -66,7 +66,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       // The server checks the signup outbox and sends at most one welcome email.
       // Calling on every sign-in also covers users who verify their email later.
-      if (_event === "SIGNED_IN" && session?.user) {
+      if (_event === "SIGNED_IN" && session?.user?.email && session.user.email_confirmed_at) {
         // Defer Supabase work until the auth callback releases its internal lock.
         setTimeout(() => {
           void supabase.functions.invoke("send-email", {

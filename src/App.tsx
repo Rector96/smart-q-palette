@@ -1,9 +1,10 @@
-import { lazy, Suspense, useEffect, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
+import { AnimatePresence, motion } from "framer-motion";
 import { AuthProvider } from "@/contexts/AuthContext";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import AdminRoute from "@/components/AdminRoute";
@@ -73,6 +74,41 @@ const RouteTransition = ({ children }: { children: ReactNode }) => {
   );
 };
 
+const RouteLoadingOverlay = () => {
+  const { pathname } = useLocation();
+  const isQuizRoute =
+    pathname.includes("quiz") || pathname === "/q" || pathname.startsWith("/q/");
+  const [showRouteLoader, setShowRouteLoader] = useState(false);
+
+  useLayoutEffect(() => {
+    if (isQuizRoute) {
+      setShowRouteLoader(false);
+      return;
+    }
+
+    setShowRouteLoader(true);
+    const timeout = window.setTimeout(() => setShowRouteLoader(false), 2000);
+    return () => window.clearTimeout(timeout);
+  }, [isQuizRoute, pathname]);
+
+  return (
+    <AnimatePresence>
+      {showRouteLoader && (
+        <motion.div
+          key="route-page-loader"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.2 }}
+          className="fixed inset-0 z-[110]"
+        >
+          <PageLoader />
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+};
+
 const queryClient = new QueryClient();
 
 const RouteIndexing = () => {
@@ -123,6 +159,7 @@ const App = () => (
       <Sonner />
       <BrowserRouter>
                   <RouteIndexing /><AuthProvider>
+          <RouteLoadingOverlay />
           <ScrollToTop />
           <Suspense fallback={<PageLoader />}>
             <RouteTransition>

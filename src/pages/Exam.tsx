@@ -23,6 +23,7 @@ import OnboardingTour, { CBT_TOUR_STEPS, CBT_TOUR_STORAGE_KEY, useOnboardingTour
 import SubscriptionModal from "@/components/SubscriptionModal";
 import Logo from "@/components/Logo";
 import ExamSubmitOverlay from "@/components/ExamSubmitOverlay";
+import StudyRoomScene from "@/components/StudyRoomScene";
 import { useOnlinePresence } from "@/hooks/useOnlinePresence";
 import "./Exam.css";
 
@@ -916,7 +917,7 @@ const Exam = () => {
     ];
 
     return (
-      <div className="min-h-screen bg-white flex items-center justify-center p-4">
+      <StudyRoomScene>
         <section className="w-full max-w-md rounded-2xl border border-slate-100 bg-white p-6 text-center shadow-lg sm:p-8" aria-live="polite">
           <div className="relative mx-auto mb-5 flex h-16 w-16 items-center justify-center">
             <div className="absolute inset-0 rounded-full border-[3px] border-blue-100 border-t-blue-600 animate-spin" />
@@ -973,7 +974,7 @@ const Exam = () => {
             Tip: Use keys A–D to answer faster and N/P to move between questions.
           </p>
         </section>
-      </div>
+      </StudyRoomScene>
     );
   }
 
@@ -1242,11 +1243,6 @@ const Exam = () => {
                 <div className="flex items-start justify-between gap-2 mb-1">
                   <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                     <span className="text-[13px] font-medium leading-5 text-foreground/70">Q{currentIndex + 1} · {currentQuestion.topic} · {currentQuestion.difficulty}</span>
-                    {currentQuestion.question_source === "ai_generated" && (
-                      <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-900 dark:bg-amber-950/60 dark:text-amber-200">
-                        AI practice · not official past paper · answer unverified
-                      </span>
-                    )}
                   </div>
                   <button type="button" aria-label={flagged.has(currentQuestion.id) ? "Remove question flag" : "Flag question for review"} onClick={toggleFlag} className="shrink-0 rounded-lg p-2 hover:bg-secondary">
                     <Flag className={cn("h-3.5 w-3.5", flagged.has(currentQuestion.id) ? "text-warning fill-warning" : "text-muted-foreground")} />

@@ -10,10 +10,11 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ArrowLeft, Users, Plus, LogIn, Loader2, Copy, Share2, Crown, CheckCircle2, CreditCard, Shield } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { motion } from "framer-motion";
+import { motion, useReducedMotion } from "framer-motion";
 import { SUBJECTS } from "@/lib/subjects";
 import { SDASHAPI_SUBJECTS } from "@/lib/sdashapi";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { StudyRoomBackground } from "@/components/StudyRoomScene";
 
 import "./LiveQuiz.css";
 
@@ -61,6 +62,7 @@ const LiveQuiz = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
   const { toast } = useToast();
+  const shouldReduceMotion = useReducedMotion();
 
   const [view, setView] = useState<"menu" | "create" | "join">("menu");
   const [loading, setLoading] = useState(false);
@@ -247,7 +249,8 @@ const LiveQuiz = () => {
   ];
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-primary/[0.035] via-background to-background">
+    <div className="relative isolate min-h-[100dvh] overflow-x-clip">
+      <StudyRoomBackground />
       <DesktopHeader
         profileName={profile.full_name}
         isPro={profile.is_subscribed}
@@ -267,9 +270,9 @@ const LiveQuiz = () => {
         }
       />
 
-      <main className="mx-auto w-full max-w-6xl space-y-6 px-4 pb-[calc(7rem+env(safe-area-inset-bottom,0px))] pt-6 sm:px-6 sm:pb-10 sm:pt-8 md:px-8">
+      <main className="relative z-10 mx-auto flex w-full min-w-0 max-w-6xl flex-col items-center space-y-6 px-4 pb-[calc(7rem+env(safe-area-inset-bottom,0px))] pt-6 sm:px-6 sm:pb-10 sm:pt-8 md:px-8">
         {view === "menu" && (
-          <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="mx-auto grid w-full min-w-0 max-w-3xl grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5">
+          <motion.div initial={shouldReduceMotion ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: shouldReduceMotion ? 0 : 0.2 }} className="mx-auto grid w-full min-w-0 max-w-3xl grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5">
             <div className="col-span-full mb-2 space-y-3 rounded-3xl border border-primary/10 bg-gradient-to-br from-card via-card to-primary/[0.06] px-5 py-7 text-center shadow-sm sm:mb-3 sm:px-8 sm:py-9">
               <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-3xl bg-gradient-to-br from-primary/20 to-primary/5 shadow-md shadow-primary/10 ring-1 ring-primary/15">
                 <Users className="h-7 w-7 text-primary" />
@@ -305,7 +308,7 @@ const LiveQuiz = () => {
         )}
 
         {view === "create" && (
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mx-auto grid w-full min-w-0 max-w-5xl grid-cols-1 gap-5 lg:grid-cols-2">
+          <motion.div initial={shouldReduceMotion ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: shouldReduceMotion ? 0 : 0.2 }} className="mx-auto grid w-full min-w-0 max-w-5xl grid-cols-1 gap-5 lg:grid-cols-2">
             <div className="lg:col-span-2">
               <h2 className="text-xl font-extrabold">Create a Group Quiz</h2>
               <p className="mt-1 text-sm text-muted-foreground">Choose your examination and questions, then create a room to share.</p>
@@ -424,7 +427,7 @@ const LiveQuiz = () => {
         )}
 
         {view === "join" && (
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mx-auto grid w-full min-w-0 max-w-3xl grid-cols-1 gap-4 sm:grid-cols-[minmax(0,1fr)_10rem] sm:items-end">
+          <motion.div initial={shouldReduceMotion ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: shouldReduceMotion ? 0 : 0.2 }} className="mx-auto grid w-full min-w-0 max-w-3xl grid-cols-1 gap-4 sm:grid-cols-[minmax(0,1fr)_10rem] sm:items-end">
             <div className="sm:col-span-2">
               <h2 className="text-xl font-extrabold">Join a quiz</h2>
               <p className="mt-1 text-sm text-muted-foreground">Enter the room code shared by the host.</p>

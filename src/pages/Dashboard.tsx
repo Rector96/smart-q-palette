@@ -17,6 +17,7 @@ import SubscriptionModal from "@/components/SubscriptionModal";
 import { Badge } from "@/components/ui/badge";
 import DesktopHeader from "@/components/DesktopHeader";
 import OnboardingTour, { useOnboardingTour } from "@/components/OnboardingTour";
+import { StudyRoomBackground } from "@/components/StudyRoomScene";
 import { useOnlinePresence } from "@/hooks/useOnlinePresence";
 import SEOHead from "@/components/SEOHead";
 import { FREE_EXAM_TRIAL_LIMIT } from "@/lib/accessPolicy";
@@ -189,27 +190,26 @@ const Dashboard = () => {
   );
 
   return (
-    <div className="min-h-[100dvh] overflow-x-clip bg-[#EEF5FF]">
+    <div className="relative isolate min-h-[100dvh] overflow-x-clip bg-[#EEF5FF]">
+      <StudyRoomBackground />
       <SEOHead title="Dashboard - ROCKCBT" description="Your personalized exam dashboard. Track progress, start practice sessions, and access all features." path="/dashboard" />
       <DesktopHeader profileName={profile.full_name} isPro={isPro} />
-      <main className="mx-auto w-full max-w-[1320px] px-3 pb-28 pt-4 sm:px-5 sm:pb-8 lg:px-6 lg:pb-8 xl:px-7">
+      <main className="relative z-10 mx-auto w-full max-w-[1320px] px-3 pb-28 pt-4 sm:px-5 sm:pb-8 lg:px-6 lg:pb-8 xl:px-7">
         <div className="dashboard-overview">
-          <section className="dashboard-welcome relative isolate overflow-hidden rounded-[26px] bg-gradient-to-br from-[#1E3A8A] via-[#1D4ED8] to-[#2563EB] p-5 text-white shadow-lg shadow-blue-900/10 sm:p-7">
-            <div className="pointer-events-none absolute -right-16 -top-24 h-64 w-64 rounded-full border border-white/15 bg-white/[0.04]" />
-            <div className="pointer-events-none absolute right-16 top-20 h-40 w-40 rounded-full border border-white/10 bg-white/[0.04]" />
-            <div className="relative z-10 flex h-full flex-col items-start">
-              <div className="mb-3 inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/15 px-3 py-1 text-[11px] font-semibold text-blue-50 backdrop-blur-md">
+          <section className="dashboard-welcome rounded-2xl border border-slate-200/80 bg-white p-5 text-slate-900 shadow-sm sm:p-7">
+            <div className="flex h-full flex-col items-start">
+              <div className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-blue-50 px-3 py-1 text-[11px] font-semibold text-blue-700">
                 {isPro ? <><Crown className="h-3.5 w-3.5" /> Pro Member</> : <><Shield className="h-3.5 w-3.5" /> Free Plan · {attemptsLeft}/{FREE_EXAM_TRIAL_LIMIT} attempts</>}
               </div>
-              <h1 className="text-[22px] font-extrabold leading-tight tracking-tight sm:text-3xl">Welcome back{getSurname(profile.full_name) ? `, ${getSurname(profile.full_name)}` : ""} 👋</h1>
-              <p className="mt-2 max-w-lg text-[13px] leading-relaxed text-blue-100 sm:text-sm">
+              <h1 className="text-[22px] font-bold leading-tight tracking-tight sm:text-3xl">Welcome back{getSurname(profile.full_name) ? `, ${getSurname(profile.full_name)}` : ""} 👋</h1>
+              <p className="mt-2 max-w-lg text-[13px] leading-relaxed text-slate-600 sm:text-sm">
                 {isPro ? "You have unlimited access. Keep crushing it!" : `You have ${attemptsLeft} free attempt${attemptsLeft !== 1 ? "s" : ""} remaining. Keep building your confidence!`}
               </p>
               <motion.div whileTap={{ scale: 0.98 }} data-tour="start-test" className="mt-5 flex flex-wrap gap-2">
-                <Button className="min-h-11 rounded-xl bg-white px-4 text-sm font-bold text-blue-800 shadow-sm hover:bg-blue-50" onClick={handleStartTest}>
+                <Button className="min-h-11 rounded-xl px-4 text-sm font-semibold" onClick={handleStartTest}>
                   <Sparkles className="mr-2 h-4 w-4" /> Start Practice Test <ChevronRight className="ml-1 h-4 w-4" />
                 </Button>
-                <Button variant="outline" className="min-h-11 rounded-xl border-white/40 bg-white/10 px-4 text-sm font-semibold text-white hover:bg-white/20 hover:text-white" onClick={() => void shareRockcbt()}>
+                <Button variant="outline" className="min-h-11 rounded-xl border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50 hover:text-slate-900" onClick={() => void shareRockcbt()}>
                   <Share2 className="mr-2 h-4 w-4" /> Share ROCKCBT
                 </Button>
               </motion.div>
