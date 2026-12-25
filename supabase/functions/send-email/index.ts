@@ -10,7 +10,7 @@ const corsHeaders = {
 const BRAND = {
   name: "ROCKCBT",
   url: "https://rockcbt.com",
-  email: "rockwavedigital@gmail.com",
+  email: "support@rockcbt.com",
   color: "#7521e8",
   logo: "https://rockcbt.com/logo.png",
 };
@@ -210,7 +210,7 @@ serve(async (req) => {
           method: "POST",
           headers: { Authorization: `Bearer ${RESEND_API_KEY}`, "Content-Type": "application/json" },
           body: JSON.stringify({
-            from: `ROCKCBT <noreply@rockcbt.com>`,
+            from: `ROCKCBT Support <support@rockcbt.com>`,
             to: [user.email],
             subject,
             html,
@@ -309,7 +309,7 @@ serve(async (req) => {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          from: "ROCKCBT <noreply@rockcbt.com>",
+          from: "ROCKCBT Support <support@rockcbt.com>",
           to: [user.email],
           subject: `[TEST] ${safeSubject}`,
           html: emailTemplate(safeSubject, htmlBody, "Visit ROCKCBT", BRAND.url),
@@ -398,7 +398,7 @@ serve(async (req) => {
               method: "POST",
               headers: { Authorization: `Bearer ${RESEND_API_KEY}`, "Content-Type": "application/json" },
               body: JSON.stringify({
-                from: `ROCKCBT <noreply@rockcbt.com>`,
+                from: `ROCKCBT Support <support@rockcbt.com>`,
                 to: [email],
                 subject: rawSubject,
                 html,
