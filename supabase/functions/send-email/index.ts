@@ -1,5 +1,5 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { createClient, type SupabaseClient, type User } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -98,22 +98,22 @@ const TEMPLATES: Record<string, (name: string) => { subject: string; html: strin
   }),
 };
 
-// Fetch ALL users with pagination
-async function getAllUsers(supabase: SupabaseClient): Promise<User[]> {
-  const allUsers: User[] = [];
-  let page = 1;
-  const perPage = 1000;
-  while (true) {
-    const { data, error } = await supabase.auth.admin.listUsers({ page, perPage });
-    if (error) throw new Error("Failed to fetch users: " + error.message);
-    if (!data.users || data.users.length === 0) break;
-    allUsers.push(...data.users);
-    if (data.users.length < perPage) break;
-    page++;
-  }
-  return allUsers;
-}
+// Fetch only confirmed email addresses through the restricted database RPC.
+async function getVerifiedRecipients(supabase: SupabaseClient): Promise<string[]> {
+  const { data, error } = await supabase.rpc("admin_broadcast_verified_recipients");
 
+  if (error) {
+    console.error("Verified recipient lookup failed:", error);
+    throw new Error("Failed to fetch verified recipients");
+  }
+
+  const rows = (data ?? []) as Array<{ email: string | null }>;
+  const emails: string[] = rows
+    .map((row) => row.email?.toLowerCase().trim() ?? "")
+    .filter((email): email is string => email.length > 0);
+
+  return Array.from(new Set<string>(emails));
+}
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
@@ -372,14 +372,8 @@ serve(async (req) => {
         throw new Error("Missing subject or body");
       }
 
-      const users = await getAllUsers(supabase);
-      const emailSet = new Set<string>();
-      for (const u of users) {
-        if (u.email && u.email_confirmed_at) emailSet.add(u.email.toLowerCase().trim());
-      }
-      const validEmails = Array.from(emailSet);
-      console.log(`Broadcasting to ${validEmails.length} verified unique users (fetched ${users.length} total)`);
-
+      const validEmails = await getVerifiedRecipients(supabase);
+      console.log(`Broadcasting to ${validEmails.length} verified unique users`);
       const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (character) => ({
         "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
       })[character] || character);
