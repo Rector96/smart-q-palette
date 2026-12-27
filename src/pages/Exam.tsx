@@ -33,7 +33,8 @@ const normalizeSubjectKey = (value?: string | null) =>
 const Exam = () => {
   const [searchParams] = useSearchParams();
   const mode = searchParams.get("mode") || "practice";
-  const useSdashApi = searchParams.get("provider") === "sdashapi";
+  const focusTopic = searchParams.get("topic")?.trim() || "";
+  const useSdashApi = searchParams.get("provider") === "sdashapi" && !focusTopic;
   const startImmediately = searchParams.get("start") === "true";
   const adaptivePractice = searchParams.get("adaptive") === "true" && (mode === "practice" || mode === "revision");
   const examination = searchParams.get("examination") || "";
@@ -165,7 +166,7 @@ const Exam = () => {
     const startConfiguration = JSON.stringify({
       provider: startProvider, subjects, mode, subjectQuestionCounts,
       duration: isTimed ? customDuration : 0, examination, year: selectedYear,
-      adaptive: adaptivePractice,
+      adaptive: adaptivePractice, topic: focusTopic,
     });
     const startStorageKey = `rockcbt:exam-start:${user.id}:${startProvider}:${startConfiguration}`;
     startRequestStorageKeyRef.current = startStorageKey;
@@ -190,7 +191,7 @@ const Exam = () => {
             },
           })
         : await supabase.functions.invoke("cbt-start", {
-            body: { requestId, subjects, mode, count: requestedCount, counts: subjectQuestionCounts, duration_seconds: customDuration, examination, year: selectedYear, adaptive: adaptivePractice },
+            body: { requestId, subjects, mode, count: requestedCount, counts: subjectQuestionCounts, duration_seconds: customDuration, examination, year: selectedYear, adaptive: adaptivePractice, topic: focusTopic },
           });
       let responseData = data;
       if (error && !responseData && error.context instanceof Response) {
@@ -338,7 +339,7 @@ const Exam = () => {
     const startConfiguration = JSON.stringify({
       provider: startProvider, subjects, mode, subjectQuestionCounts,
       duration: isTimed ? customDuration : 0, examination, year: selectedYear,
-      adaptive: adaptivePractice,
+      adaptive: adaptivePractice, topic: focusTopic,
     });
     const startStorageKey = `rockcbt:exam-start:${user.id}:${startProvider}:${startConfiguration}`;
     const draftStorageKey = `${startStorageKey}:draft`;
@@ -352,7 +353,7 @@ const Exam = () => {
     } catch (error) {
       console.warn("Could not inspect the saved exam recovery draft:", error);
     }
-  }, [user, sessionId, loading, trialBlocked, startImmediately, useSdashApi, subjectsParam, mode, countsParam, questionCountParam, timerParam, examination, yearParam, adaptivePractice]);
+  }, [user, sessionId, loading, trialBlocked, startImmediately, useSdashApi, subjectsParam, mode, countsParam, questionCountParam, timerParam, examination, yearParam, adaptivePractice, focusTopic]);
 
   useEffect(() => {
     if (!sessionId || submitting || submissionComplete) return;

@@ -172,7 +172,7 @@ const examContext = quizType === "examination"
   ? `This is a ${examination} examination quiz for the year ${examYear}. Questions must reflect that examination board and year. Do not mix questions from other examination boards or years.`
   : "This is a general knowledge quiz. Do not restrict questions to JAMB, WAEC, NECO or any examination year.";
 
-const prompt = `Create exactly ${count} original multiple-choice quiz questions for the subject "${subject}" on the topic "${topic}". ${examContext} Difficulty: ${difficulty}. Use clear Nigerian secondary-school level language. Return ONLY a JSON array. Every item must contain question_text, optional passage (shared reading passage for comprehension questions), option_a, option_b, option_c, option_d, optional option_e, correct_answer (A, B, C, D or E), explanation, and exam_hint. Options must be plausible, and exactly one answer must be correct. If correct_answer is E, option_e must be provided. Do not include markdown or explanations outside JSON.`;
+const prompt = `Create exactly ${count} original multiple-choice quiz questions for the subject "${subject}" on the topic "${topic}". ${examContext} Difficulty: ${difficulty}. Use clear Nigerian secondary-school level language. Return ONLY a JSON array. Every item must contain question_text, topic (a concise, specific curriculum subtopic, not just the overall subject), optional passage (shared reading passage for comprehension questions), option_a, option_b, option_c, option_d, optional option_e, correct_answer (A, B, C, D or E), explanation, and exam_hint. Distribute questions across meaningful subtopics where possible, and use the same topic spelling for questions about the same concept. Options must be plausible, and exactly one answer must be correct. If correct_answer is E, option_e must be provided. Do not include markdown or explanations outside JSON.`;
       const providers = [
         groqKey && { name: "Groq", url: "https://api.groq.com/openai/v1/chat/completions", key: groqKey, model: "openai/gpt-oss-120b" },
         geminiKey && { name: "Gemini", url: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", key: geminiKey, model: "gemini-3.8-flash" },
@@ -265,7 +265,7 @@ let questions: GeneratedQuizQuestion[] | null = null;
             correct_answer: String(q.correct_answer ?? "").trim().toUpperCase(),
             explanation: String(q.explanation ?? "").trim(),
             exam_hint: String(q.exam_hint ?? q.learning_tip ?? "").trim(),
-            topic: topic,
+            topic: String(q.topic ?? topic).trim().slice(0, 100) || topic,
           }))
           .filter((q) =>
             q.question_text && q.option_a && q.option_b && q.option_c && q.option_d &&
@@ -543,7 +543,7 @@ let questions: GeneratedQuizQuestion[] | null = null;
 
       const { data: room, error: roomError } = await admin
         .from("quiz_rooms")
-        .select("id,status,host_id")
+        .select("id,status,host_id,questions,started_at,duration_seconds")
         .eq("id", roomId)
         .maybeSingle();
 
@@ -556,7 +556,7 @@ let questions: GeneratedQuizQuestion[] | null = null;
 
       const { data: participant, error: participantError } = await admin
         .from("quiz_participants")
-        .select("user_id")
+        .select("user_id,submitted_at")
         .eq("room_id", roomId)
         .eq("user_id", user.id)
         .maybeSingle();
@@ -569,20 +569,45 @@ let questions: GeneratedQuizQuestion[] | null = null;
 
       // Hosts may review the final standings even when they chose not to play.
       // Never expose another player's private answer history to a host-only viewer.
+      let hostAnalytics = undefined;
+      if (isHost) {
+        const { data, error } = await admin.rpc("live_quiz_host_analytics_internal", {
+          p_user_id: user.id,
+          p_room_id: roomId,
+        });
+        if (error) throw error;
+        hostAnalytics = data;
+      }
+
       if (!participant) {
-        return respond({ answers: [], is_host: true, is_participant: false });
+        return respond({ answers: [], is_host: true, is_participant: false, host_analytics: hostAnalytics });
       }
 
       const { data: answers, error: answersError } = await admin
         .from("quiz_answers")
-        .select("question_index,is_correct,time_taken")
+        .select("question_index,selected_option,is_correct,time_taken")
         .eq("room_id", roomId)
         .eq("user_id", user.id)
         .order("question_index", { ascending: true });
 
       if (answersError) throw answersError;
 
-      return respond({ answers: answers ?? [], is_host: isHost, is_participant: true });
+      const startedAt = room.started_at ? Date.parse(room.started_at) : Number.NaN;
+      const submittedAt = participant.submitted_at ? Date.parse(participant.submitted_at) : Number.NaN;
+      const secondsUsed = Number.isFinite(startedAt) && Number.isFinite(submittedAt)
+        ? Math.min(
+          Number(room.duration_seconds) || 0,
+          Math.max(0, Math.floor((submittedAt - startedAt) / 1000)),
+        )
+        : null;
+
+      return respond({
+        answers: answers ?? [],
+        seconds_used: secondsUsed,
+        is_host: isHost,
+        is_participant: true,
+        host_analytics: hostAnalytics,
+      });
     }
     if (action === "submit") {
       const roomId = typeof body.room_id === "string" ? body.room_id : "";

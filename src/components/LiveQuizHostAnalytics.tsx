@@ -1,0 +1,162 @@
+import { useMemo, useState } from "react";
+import { Search, Users, Target, TrendingUp, AlertCircle, ChevronDown } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import type { LiveQuizHostAnalytics as HostAnalytics } from "../../supabase/functions/_shared/live-quiz-analytics";
+
+interface Props {
+  analytics: HostAnalytics;
+}
+
+const LiveQuizHostAnalytics = ({ analytics }: Props) => {
+  const [search, setSearch] = useState("");
+  const participantsNeedingSupport = analytics.participants.filter((participant) =>
+    participant.topics.some((topic) => topic.answered >= 3 && topic.accuracy < 60)
+  ).length;
+  const averageAccuracy = analytics.participants.length
+    ? Math.round(analytics.participants.reduce((sum, participant) => sum + participant.accuracy, 0) / analytics.participants.length)
+    : 0;
+  const filteredParticipants = useMemo(() => {
+    const query = search.trim().toLocaleLowerCase();
+    return query
+      ? analytics.participants.filter((participant) => participant.display_name.toLocaleLowerCase().includes(query))
+      : analytics.participants;
+  }, [analytics.participants, search]);
+
+  return (
+    <section aria-labelledby="live-quiz-host-report-title" className="mx-auto mt-5 w-full max-w-5xl overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
+      <header className="bg-gradient-to-br from-slate-950 via-blue-950 to-indigo-900 p-5 text-white sm:p-7">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs font-bold text-blue-100">
+              <Users className="h-3.5 w-3.5" /> Private host report
+            </span>
+            <h2 id="live-quiz-host-report-title" className="mt-3 text-xl font-extrabold tracking-tight sm:text-2xl">
+              How your students are doing
+            </h2>
+            <p className="mt-1 max-w-xl text-sm leading-6 text-blue-100/80">
+              Individual topic results are visible to you as the host. Students see their own report only.
+            </p>
+          </div>
+          <div className="flex gap-2">
+            <div className="min-w-24 rounded-2xl border border-white/10 bg-white/10 p-3">
+              <p className="flex items-center gap-1 text-xs font-semibold text-blue-100"><Users className="h-3.5 w-3.5" /> Players</p>
+              <p className="mt-1 text-2xl font-black">{analytics.participants.length}</p>
+            </div>
+            <div className="min-w-24 rounded-2xl border border-white/10 bg-white/10 p-3">
+              <p className="flex items-center gap-1 text-xs font-semibold text-blue-100"><Target className="h-3.5 w-3.5" /> Avg. accuracy</p>
+              <p className="mt-1 text-2xl font-black">{averageAccuracy}%</p>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <div className="grid gap-5 p-5 sm:p-7 lg:grid-cols-2">
+        <section className="min-w-0">
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <div>
+              <h3 className="text-sm font-extrabold text-slate-900">Topics to revisit as a group</h3>
+              <p className="mt-1 text-xs text-slate-500">Based on all question attempts in this room</p>
+            </div>
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-700">
+              <AlertCircle className="h-5 w-5" />
+            </span>
+          </div>
+          {analytics.topics.length ? (
+            <ul className="space-y-4">
+              {analytics.topics.map((topic) => (
+                <li key={topic.topic}>
+                  <div className="mb-1.5 flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="break-words text-sm font-bold text-slate-800">{topic.topic}</p>
+                      <p className="mt-0.5 text-xs text-slate-500">
+                        {topic.correct}/{topic.total} correct · {topic.participants} {topic.participants === 1 ? "player" : "players"}
+                      </p>
+                    </div>
+                    <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-extrabold ${
+                      topic.accuracy < 60 ? "bg-amber-100 text-amber-800" : topic.accuracy >= 75 ? "bg-emerald-100 text-emerald-800" : "bg-slate-100 text-slate-700"
+                    }`}>{topic.accuracy}%</span>
+                  </div>
+                  <div
+                    role="progressbar"
+                    aria-label={`${topic.topic} group accuracy`}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={topic.accuracy}
+                    className="h-2 overflow-hidden rounded-full bg-slate-100"
+                  >
+                    <div className={`h-full rounded-full ${topic.accuracy < 60 ? "bg-amber-500" : topic.accuracy >= 75 ? "bg-emerald-500" : "bg-blue-500"}`} style={{ width: `${topic.accuracy}%` }} />
+                  </div>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-600">No topic analytics are available for this room.</p>
+          )}
+        </section>
+
+        <section className="min-w-0">
+          <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <h3 className="text-sm font-extrabold text-slate-900">Individual learner reports</h3>
+              <p className="mt-1 text-xs text-slate-500">
+                {participantsNeedingSupport} {participantsNeedingSupport === 1 ? "learner may" : "learners may"} benefit from topic review
+              </p>
+            </div>
+            <label className="relative block w-full sm:w-52">
+              <span className="sr-only">Search quiz participants</span>
+              <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <Input
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Find a student"
+                className="h-10 rounded-xl pl-9"
+              />
+            </label>
+          </div>
+          <div className="max-h-[min(60vh,620px)] space-y-2 overflow-y-auto pr-1">
+            {filteredParticipants.map((participant) => (
+              <details key={participant.user_id} className="group rounded-2xl border border-slate-200 bg-white open:border-blue-200 open:bg-blue-50/30">
+                <summary className="flex min-h-16 cursor-pointer list-none items-center gap-3 p-3 [&::-webkit-details-marker]:hidden">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-100 text-blue-800">
+                    <TrendingUp className="h-5 w-5" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-extrabold text-slate-900">{participant.display_name}</span>
+                    <span className="mt-0.5 block text-xs text-slate-500">
+                      {participant.correct}/{participant.total} correct · {participant.accuracy}% · {participant.score} pts
+                    </span>
+                  </span>
+                  <span className="shrink-0 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-700 group-open:bg-blue-100 group-open:text-blue-800">
+                    {participant.topics.length} topics
+                  </span>
+                  <ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-400 transition-transform group-open:rotate-180" />
+                </summary>
+                <div className="space-y-3 border-t border-slate-100 px-3 py-4">
+                  {participant.topics.map((topic) => (
+                    <div key={topic.topic}>
+                      <div className="mb-1 flex items-start justify-between gap-2">
+                        <span className="min-w-0 break-words text-xs font-semibold text-slate-700">{topic.topic}</span>
+                        <span className="shrink-0 text-xs font-extrabold text-slate-700">{topic.correct}/{topic.total} · {topic.accuracy}%</span>
+                      </div>
+                      <div className="h-1.5 overflow-hidden rounded-full bg-slate-200" role="progressbar" aria-label={`${participant.display_name}: ${topic.topic}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={topic.accuracy}>
+                        <div className={`h-full rounded-full ${topic.accuracy < 60 ? "bg-amber-500" : topic.accuracy >= 75 ? "bg-emerald-500" : "bg-blue-500"}`} style={{ width: `${topic.accuracy}%` }} />
+                      </div>
+                      {topic.answered < 3 && <p className="mt-1 text-[11px] text-slate-500">Early signal · {topic.answered} answered</p>}
+                    </div>
+                  ))}
+                </div>
+              </details>
+            ))}
+            {filteredParticipants.length === 0 && (
+              <p className="rounded-xl bg-slate-50 p-4 text-center text-sm text-slate-600">
+                {analytics.participants.length ? "No students match that search." : "No students took part in this quiz."}
+              </p>
+            )}
+          </div>
+        </section>
+      </div>
+    </section>
+  );
+};
+
+export default LiveQuizHostAnalytics;

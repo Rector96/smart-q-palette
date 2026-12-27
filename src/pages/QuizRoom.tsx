@@ -13,7 +13,14 @@ import { motion, AnimatePresence } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { mergeQuizAnswers, parsePendingQuizAnswers, removeSyncedQuizAnswer } from "@/lib/quiz-answer-recovery";
 import QuizResultMobileShare from "@/components/QuizResultMobileShare";
+import LiveQuizTopicReport from "@/components/LiveQuizTopicReport";
+import LiveQuizHostAnalytics from "@/components/LiveQuizHostAnalytics";
 import PageLoader from "@/components/PageLoader";
+import {
+  buildLiveQuizStudentTopicStats,
+  type LiveQuizHostAnalytics as HostAnalytics,
+  type LiveQuizTopicStats,
+} from "../../supabase/functions/_shared/live-quiz-analytics";
 import "./QuizRoom.css";
 
 interface Participant {
@@ -73,6 +80,7 @@ interface QuizResultStats {
   total: number;
   secondsUsed: number;
   weakestTopic: { topic: string; accuracy: number } | null;
+  topics: LiveQuizTopicStats[];
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -84,6 +92,56 @@ const isQuizQuestion = (value: unknown): value is QuizQuestion => {
     .every((key) => typeof value[key] === "string") &&
     (value.topic === undefined || value.topic === null || typeof value.topic === "string") &&
     (value.passage === undefined || value.passage === null || typeof value.passage === "string");
+};
+
+const isLiveQuizTopicStats = (value: unknown): value is LiveQuizTopicStats => {
+  if (!isRecord(value) ||
+      typeof value.topic !== "string" ||
+      typeof value.correct !== "number" || !Number.isInteger(value.correct) ||
+      typeof value.total !== "number" || !Number.isInteger(value.total) ||
+      typeof value.answered !== "number" || !Number.isInteger(value.answered) ||
+      typeof value.accuracy !== "number" || !Number.isInteger(value.accuracy) ||
+      value.correct < 0 || value.total < 0 || value.answered < 0 ||
+      value.correct > value.answered || value.answered > value.total ||
+      value.accuracy < 0 || value.accuracy > 100 ||
+      (value.participants !== undefined &&
+        (typeof value.participants !== "number" || !Number.isInteger(value.participants) || value.participants < 0))) {
+    return false;
+  }
+  return true;
+};
+
+const parseLiveQuizHostAnalytics = (value: unknown): HostAnalytics | null => {
+  if (!isRecord(value) || !Array.isArray(value.participants) || !Array.isArray(value.topics)) return null;
+  if (!value.topics.every(isLiveQuizTopicStats)) return null;
+  const participants: HostAnalytics["participants"] = [];
+  for (const candidate of value.participants) {
+    if (!isRecord(candidate) ||
+        typeof candidate.user_id !== "string" ||
+        typeof candidate.display_name !== "string" ||
+        typeof candidate.score !== "number" || !Number.isInteger(candidate.score) ||
+        typeof candidate.correct !== "number" || !Number.isInteger(candidate.correct) ||
+        typeof candidate.total !== "number" || !Number.isInteger(candidate.total) ||
+        typeof candidate.answered !== "number" || !Number.isInteger(candidate.answered) ||
+        typeof candidate.accuracy !== "number" || !Number.isInteger(candidate.accuracy) ||
+        candidate.score < 0 || candidate.correct < 0 || candidate.total < 0 ||
+        candidate.answered < 0 || candidate.correct > candidate.answered ||
+        candidate.answered > candidate.total || candidate.accuracy < 0 ||
+        candidate.accuracy > 100 ||
+        !Array.isArray(candidate.topics) ||
+        !candidate.topics.every(isLiveQuizTopicStats)) return null;
+    participants.push({
+      user_id: candidate.user_id,
+      display_name: candidate.display_name,
+      score: candidate.score,
+      correct: candidate.correct,
+      total: candidate.total,
+      answered: candidate.answered,
+      accuracy: candidate.accuracy,
+      topics: candidate.topics,
+    });
+  }
+  return { participants, topics: value.topics };
 };
 
 const parseQuizRoom = (value: unknown): QuizRoomState | null => {
@@ -213,6 +271,8 @@ const QuizRoom = () => {
   const [tabWarning, setTabWarning] = useState(false);
   const [quizResultStats, setQuizResultStats] = useState<QuizResultStats | null>(null);
   const [hostOnlyResults, setHostOnlyResults] = useState(false);
+  const [hostAnalytics, setHostAnalytics] = useState<HostAnalytics | null>(null);
+  const [hostAnalyticsError, setHostAnalyticsError] = useState("");
   const [resultStatsLoading, setResultStatsLoading] = useState(true);
   const [resultStatsError, setResultStatsError] = useState("");
   const [resultProfileName, setResultProfileName] = useState("");
@@ -378,6 +438,7 @@ const QuizRoom = () => {
 
   if (resultsResponse.error) {
     setResultStatsError(resultsResponse.error.message);
+    if (isHost) setHostAnalyticsError(resultsResponse.error.message);
     setResultStatsLoading(false);
     toast({
       title: "Could not load your quiz details",
@@ -389,42 +450,46 @@ const QuizRoom = () => {
 
   if (resultsResponse.data?.is_host && !resultsResponse.data?.is_participant) {
     setHostOnlyResults(true);
+    const report = parseLiveQuizHostAnalytics(resultsResponse.data.host_analytics);
+    if (report) {
+      setHostAnalytics(report);
+    } else {
+      setHostAnalyticsError("The host performance report is unavailable. Please refresh to try again.");
+    }
     loadedResultsRoom.current = room.id;
     setResultStatsLoading(false);
     return;
   }
 
-  const answers = resultsResponse.data?.answers ?? [];
-
-  const topicTotals = new Map<string, { correct: number; total: number }>();
-
-  for (const answer of answers) {
-    const topic = room.questions[answer.question_index]?.topic?.trim();
-    if (!topic) continue;
-
-    const current = topicTotals.get(topic) || { correct: 0, total: 0 };
-    current.total += 1;
-    if (answer.is_correct) current.correct += 1;
-    topicTotals.set(topic, current);
+  if (resultsResponse.data?.is_host) {
+    const report = parseLiveQuizHostAnalytics(resultsResponse.data.host_analytics);
+    if (report) {
+      setHostAnalytics(report);
+    } else {
+      setHostAnalyticsError("The host performance report is unavailable. Please refresh to try again.");
+    }
   }
 
-  const weakest = [...topicTotals.entries()]
-    .map(([topic, result]) => ({
-      topic,
-      accuracy: result.total > 0
-        ? Math.round((result.correct / result.total) * 100)
-        : 0,
-    }))
-    .sort((a, b) => a.accuracy - b.accuracy)[0] || null;
+  const answers = resultsResponse.data?.answers ?? [];
+  const topicStats = buildLiveQuizStudentTopicStats(
+    room.questions.map((question) => question.topic),
+    answers,
+  );
+  const weakest = topicStats.find((topic) => topic.accuracy < 60) || null;
+  const answerElapsed = answers.reduce(
+    (latest, answer) => Math.max(latest, answer.time_taken),
+    0,
+  );
 
   setQuizResultStats({
     correct: answers.filter((answer) => answer.is_correct).length,
     total: room.questions.length,
-    secondsUsed: answers.reduce(
-      (total, answer) => total + answer.time_taken,
-      0,
-    ),
+    secondsUsed: Number.isInteger(resultsResponse.data?.seconds_used) &&
+      resultsResponse.data.seconds_used >= 0
+      ? resultsResponse.data.seconds_used
+      : answerElapsed,
     weakestTopic: weakest,
+    topics: topicStats,
   });
 
   if (profileResult.error) {
@@ -451,11 +516,13 @@ const QuizRoom = () => {
 
     loadResultDetails().catch((error: unknown) => {
       if (active) {
-        setResultStatsError(errorMessage(error, "Please refresh and try again."));
+        const message = errorMessage(error, "Please refresh and try again.");
+        setResultStatsError(message);
+        if (isHost) setHostAnalyticsError(message);
         setResultStatsLoading(false);
         toast({
           title: "Could not load your quiz details",
-          description: errorMessage(error, "Please refresh and try again."),
+          description: message,
           variant: "destructive",
         });
       }
@@ -464,7 +531,7 @@ const QuizRoom = () => {
     return () => {
       active = false;
     };
-  }, [quizEnded, room, user, toast]);
+  }, [quizEnded, room, user, toast, isHost]);
 
   // One shared countdown for the entire quiz, independent of whether a
   // participant has answered the current question.
@@ -839,8 +906,8 @@ const QuizRoom = () => {
             )}
 
             <div className="quiz-results-stats">
-              <div><span>Your score</span><strong>{myScore} <small>pts</small></strong></div>
-              <div><span>Your place</span><strong>{myRank > 0 ? `#${myRank}` : "—"} <small>{participants.length ? `/ ${participants.length}` : ""}</small></strong></div>
+              <div><span>{isParticipant ? "Your score" : "Players"}</span><strong>{isParticipant ? <>{myScore} <small>pts</small></> : participants.length}</strong></div>
+              <div><span>{isParticipant ? "Your place" : "Topics"}</span><strong>{isParticipant ? <>{myRank > 0 ? `#${myRank}` : "—"} <small>{participants.length ? `/ ${participants.length}` : ""}</small></> : new Set(questions.map((question) => question.topic?.trim()).filter(Boolean)).size}</strong></div>
               <div><span>Questions</span><strong>{questions.length}</strong></div>
             </div>
           </section>
@@ -880,6 +947,34 @@ const QuizRoom = () => {
             <Button variant="outline" className="h-12 w-full rounded-xl text-base font-bold" onClick={() => navigate("/live-quiz")}>Create another quiz</Button>
             <Button variant="outline" className="h-12 w-full rounded-xl text-base font-bold" onClick={() => navigate("/dashboard")}>Back to Dashboard</Button>
           </div>
+          <div className="quiz-results-insights">
+            {!hostOnlyResults && quizResultStats && (
+              <LiveQuizTopicReport subject={room.subject} topics={quizResultStats.topics} />
+            )}
+            {!hostOnlyResults && resultStatsLoading && !quizResultStats && (
+              <p className="mx-auto mt-4 max-w-5xl rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-600" role="status">
+                Preparing your personal topic report…
+              </p>
+            )}
+            {!hostOnlyResults && resultStatsError && (
+              <div className="mx-auto mt-4 flex max-w-5xl flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/20 bg-destructive/5 p-4 text-sm text-destructive" role="alert">
+                <p>Your personal topic report could not be loaded: {resultStatsError}</p>
+                <Button variant="outline" onClick={() => window.location.reload()}>Reload report</Button>
+              </div>
+            )}
+            {isHost && resultStatsLoading && !hostAnalytics && !hostAnalyticsError && (
+              <p className="mx-auto mt-4 max-w-5xl rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-600" role="status">
+                Preparing the private participant and topic report…
+              </p>
+            )}
+            {isHost && hostAnalytics && <LiveQuizHostAnalytics analytics={hostAnalytics} />}
+            {isHost && hostAnalyticsError && (
+              <div className="mx-auto mt-4 flex max-w-5xl flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/20 bg-destructive/5 p-4 text-sm text-destructive" role="alert">
+                <p>{hostAnalyticsError}</p>
+                <Button variant="outline" onClick={() => window.location.reload()}>Reload report</Button>
+              </div>
+            )}
+          </div>
         </main>
         </div>
         <div className="quiz-results-mobile">
@@ -904,6 +999,9 @@ const QuizRoom = () => {
                   </Card>
                 ))}
               </div>
+              {resultStatsLoading && !hostAnalytics && !hostAnalyticsError && <p className="rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-600" role="status">Preparing the private participant and topic report…</p>}
+              {hostAnalytics && <LiveQuizHostAnalytics analytics={hostAnalytics} />}
+              {hostAnalyticsError && <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/20 bg-destructive/5 p-4 text-sm text-destructive" role="alert"><p>{hostAnalyticsError}</p><Button variant="outline" onClick={() => window.location.reload()}>Reload report</Button></div>}
               <Button className="h-12 w-full rounded-xl font-bold" onClick={handleRematch} disabled={rematchLoading || participants.length === 0}>
                 {rematchLoading ? "Preparing rematch..." : "Rematch with same players"}
               </Button>
@@ -928,12 +1026,17 @@ const QuizRoom = () => {
                 bestScoreThisWeek={null}
                 secondsUsed={quizResultStats.secondsUsed}
                 weakestTopic={quizResultStats.weakestTopic}
+                showWeakspot={false}
                 rematchAvailable={isHost && participants.length > 0}
                 rematchLoading={rematchLoading}
                 onRematch={() => void handleRematch()}
                 onCreateAnother={() => navigate("/live-quiz")}
                 onDashboard={() => navigate("/dashboard")}
               />
+              <LiveQuizTopicReport subject={room.subject} topics={quizResultStats.topics} />
+              {isHost && hostAnalytics && <LiveQuizHostAnalytics analytics={hostAnalytics} />}
+              {isHost && resultStatsLoading && !hostAnalytics && !hostAnalyticsError && <p className="mx-auto mt-4 max-w-xl rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-600" role="status">Preparing the private participant and topic report…</p>}
+              {isHost && hostAnalyticsError && <div className="mx-auto mt-4 flex max-w-xl flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/20 bg-destructive/5 p-4 text-sm text-destructive" role="alert"><p>{hostAnalyticsError}</p><Button variant="outline" onClick={() => window.location.reload()}>Reload report</Button></div>}
               <section className="mx-auto mt-4 w-full max-w-xl space-y-3">
                 <div className="grid grid-cols-2 gap-2">
                   <Card className="rounded-2xl border-border/60 shadow-none"><CardContent className="p-3"><p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Highest score</p><p className="mt-1 truncate text-sm font-extrabold">{sorted[0]?.display_name || "—"}</p><p className="text-xs font-semibold text-primary">{sorted[0]?.score ?? 0} pts</p></CardContent></Card>

@@ -32,6 +32,7 @@ type LiveQuizQuestionInput = {
   correct_answer: string;
   explanation?: string;
   exam_hint?: string;
+  topic?: string;
 };
 
 const AI_LIVE_QUIZ_SUBJECTS = [...new Set([
@@ -443,6 +444,7 @@ const LiveQuiz = () => {
                     <p className="break-words text-sm font-semibold">{index + 1}. {question.question_text}</p>
                     {(["a", "b", "c", "d", "e"] as const).map(option => { const value = question[`option_${option}` as keyof LiveQuizQuestionInput]; return value ? <p key={option} className="break-words text-sm text-muted-foreground">{option.toUpperCase()}. {value}</p> : null; })}
                     <p className="break-words text-sm text-primary">Answer: {question.correct_answer}</p>
+                    <p className="break-words text-xs font-semibold text-muted-foreground">Topic: {question.topic || aiTopic}</p>
                   </div>)}
                 </div>
                 <Button type="button" variant="outline" className="w-full rounded-xl" onClick={() => setGeneratedQuestions(null)}>Regenerate questions</Button>
