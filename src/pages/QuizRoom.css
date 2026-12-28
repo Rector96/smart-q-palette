@@ -844,6 +844,11 @@
     gap: 18px;
   }
 
+  .quiz-results-insights {
+    grid-column: 1 / -1;
+    min-width: 0;
+  }
+
   .quiz-results-hero {
     grid-area: hero;
     gap: 18px;

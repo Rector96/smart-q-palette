@@ -172,7 +172,7 @@ const examContext = quizType === "examination"
   ? `This is a ${examination} examination quiz for the year ${examYear}. Questions must reflect that examination board and year. Do not mix questions from other examination boards or years.`
   : "This is a general knowledge quiz. Do not restrict questions to JAMB, WAEC, NECO or any examination year.";
 
-const prompt = `Create exactly ${count} original multiple-choice quiz questions for the subject "${subject}" on the topic "${topic}". ${examContext} Difficulty: ${difficulty}. Use clear Nigerian secondary-school level language. Return ONLY a JSON array. Every item must contain question_text, optional passage (shared reading passage for comprehension questions), option_a, option_b, option_c, option_d, optional option_e, correct_answer (A, B, C, D or E), explanation, and exam_hint. Options must be plausible, and exactly one answer must be correct. If correct_answer is E, option_e must be provided. Do not include markdown or explanations outside JSON.`;
+const prompt = `Create exactly ${count} original multiple-choice quiz questions for the subject "${subject}" on the topic "${topic}". ${examContext} Difficulty: ${difficulty}. Use clear Nigerian secondary-school level language. Return ONLY a JSON array. Every item must contain question_text, topic (a concise, specific curriculum subtopic, not just the overall subject), optional passage (shared reading passage for comprehension questions), option_a, option_b, option_c, option_d, optional option_e, correct_answer (A, B, C, D or E), explanation, and exam_hint. Distribute questions across meaningful subtopics where possible, and use the same topic spelling for questions about the same concept. Options must be plausible, and exactly one answer must be correct. If correct_answer is E, option_e must be provided. Do not include markdown or explanations outside JSON.`;
       const providers = [
         groqKey && { name: "Groq", url: "https://api.groq.com/openai/v1/chat/completions", key: groqKey, model: "openai/gpt-oss-120b" },
         geminiKey && { name: "Gemini", url: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", key: geminiKey, model: "gemini-3.8-flash" },
@@ -265,7 +265,7 @@ let questions: GeneratedQuizQuestion[] | null = null;
             correct_answer: String(q.correct_answer ?? "").trim().toUpperCase(),
             explanation: String(q.explanation ?? "").trim(),
             exam_hint: String(q.exam_hint ?? q.learning_tip ?? "").trim(),
-            topic: topic,
+            topic: String(q.topic ?? topic).trim().slice(0, 100) || topic,
           }))
           .filter((q) =>
             q.question_text && q.option_a && q.option_b && q.option_c && q.option_d &&
@@ -472,6 +472,110 @@ let questions: GeneratedQuizQuestion[] | null = null;
       return respond({ room: data });
     }
 
+    if (action === "host-history") {
+      const [activeResult, completedResult] = await Promise.all([
+        admin
+          .from("quiz_rooms")
+          .select("id,room_code,subject,quiz_type,examination,exam_year,num_questions,created_at,ended_at,status")
+          .eq("host_id", user.id)
+          .eq("session_mode", "live")
+          .in("status", ["waiting", "live", "paused"])
+          .gt("expires_at", new Date().toISOString())
+          .order("created_at", { ascending: false })
+          .limit(50),
+        admin
+          .from("quiz_rooms")
+          .select("id,room_code,subject,quiz_type,examination,exam_year,num_questions,created_at,ended_at,status")
+          .eq("host_id", user.id)
+          .eq("session_mode", "live")
+          .eq("status", "ended")
+          .order("ended_at", { ascending: false, nullsFirst: false })
+          .order("created_at", { ascending: false })
+          .limit(10),
+      ]);
+
+      if (activeResult.error) throw activeResult.error;
+      if (completedResult.error) throw completedResult.error;
+      const activeRooms = activeResult.data ?? [];
+      const completedRooms = completedResult.data ?? [];
+      const allRooms = [...activeRooms, ...completedRooms];
+      if (allRooms.length === 0) return respond({ history: [] });
+
+      const roomIds = allRooms.map((room) => room.id);
+      const [participantRoomsResult, completedParticipantsResult] = await Promise.all([
+        admin
+          .from("quiz_participants")
+          .select("room_id")
+          .in("room_id", roomIds),
+        completedRooms.length > 0
+          ? admin
+            .from("quiz_participants")
+            .select("room_id,user_id,display_name,score")
+            .in("room_id", completedRooms.map((room) => room.id))
+            .order("score", { ascending: false })
+            .order("display_name", { ascending: true })
+          : Promise.resolve({ data: [], error: null }),
+      ]);
+
+      if (participantRoomsResult.error) throw participantRoomsResult.error;
+      if (completedParticipantsResult.error) throw completedParticipantsResult.error;
+      const participantCountByRoom = new Map<string, number>();
+      for (const participant of participantRoomsResult.data ?? []) {
+        participantCountByRoom.set(
+          participant.room_id,
+          (participantCountByRoom.get(participant.room_id) ?? 0) + 1,
+        );
+      }
+
+      const participantsByRoom = new Map<string, Array<{
+        user_id: string;
+        display_name: string;
+        score: number;
+      }>>();
+      for (const participant of completedParticipantsResult.data ?? []) {
+        const roomParticipants = participantsByRoom.get(participant.room_id) ?? [];
+        roomParticipants.push({
+          user_id: participant.user_id,
+          display_name: participant.display_name,
+          score: participant.score,
+        });
+        participantsByRoom.set(participant.room_id, roomParticipants);
+      }
+
+      return respond({
+        history: allRooms.map((room) => ({
+          ...room,
+          participant_count: participantCountByRoom.get(room.id) ?? 0,
+          can_delete: room.status === "ended",
+          participants: participantsByRoom.get(room.id) ?? [],
+        })),
+      });
+    }
+
+    if (action === "delete-ended-room") {
+      const roomId = typeof body.room_id === "string" ? body.room_id.trim() : "";
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(roomId)) {
+        return respond({ error: "A valid quiz room ID is required." }, 400);
+      }
+
+      const { data: deletedRoom, error: deleteError } = await admin
+        .from("quiz_rooms")
+        .delete()
+        .eq("id", roomId)
+        .eq("host_id", user.id)
+        .eq("session_mode", "live")
+        .eq("status", "ended")
+        .select("id")
+        .maybeSingle();
+
+      if (deleteError) throw deleteError;
+      if (!deletedRoom) {
+        return respond({ error: "Only the host can permanently delete a completed live quiz." }, 404);
+      }
+
+      return respond({ deleted: true, room_id: deletedRoom.id });
+    }
+
     if (action === "get") {
       const roomCode = typeof body.room_code === "string" ? body.room_code.trim().toUpperCase() : "";
       if (!roomCode) return respond({ error: "Room code is required." }, 400);
@@ -543,7 +647,7 @@ let questions: GeneratedQuizQuestion[] | null = null;
 
       const { data: room, error: roomError } = await admin
         .from("quiz_rooms")
-        .select("id,status,host_id")
+        .select("id,status,host_id,questions,started_at,duration_seconds")
         .eq("id", roomId)
         .maybeSingle();
 
@@ -556,7 +660,7 @@ let questions: GeneratedQuizQuestion[] | null = null;
 
       const { data: participant, error: participantError } = await admin
         .from("quiz_participants")
-        .select("user_id")
+        .select("user_id,submitted_at")
         .eq("room_id", roomId)
         .eq("user_id", user.id)
         .maybeSingle();
@@ -569,20 +673,45 @@ let questions: GeneratedQuizQuestion[] | null = null;
 
       // Hosts may review the final standings even when they chose not to play.
       // Never expose another player's private answer history to a host-only viewer.
+      let hostAnalytics = undefined;
+      if (isHost) {
+        const { data, error } = await admin.rpc("live_quiz_host_analytics_internal", {
+          p_user_id: user.id,
+          p_room_id: roomId,
+        });
+        if (error) throw error;
+        hostAnalytics = data;
+      }
+
       if (!participant) {
-        return respond({ answers: [], is_host: true, is_participant: false });
+        return respond({ answers: [], is_host: true, is_participant: false, host_analytics: hostAnalytics });
       }
 
       const { data: answers, error: answersError } = await admin
         .from("quiz_answers")
-        .select("question_index,is_correct,time_taken")
+        .select("question_index,selected_option,is_correct,time_taken")
         .eq("room_id", roomId)
         .eq("user_id", user.id)
         .order("question_index", { ascending: true });
 
       if (answersError) throw answersError;
 
-      return respond({ answers: answers ?? [], is_host: isHost, is_participant: true });
+      const startedAt = room.started_at ? Date.parse(room.started_at) : Number.NaN;
+      const submittedAt = participant.submitted_at ? Date.parse(participant.submitted_at) : Number.NaN;
+      const secondsUsed = Number.isFinite(startedAt) && Number.isFinite(submittedAt)
+        ? Math.min(
+          Number(room.duration_seconds) || 0,
+          Math.max(0, Math.floor((submittedAt - startedAt) / 1000)),
+        )
+        : null;
+
+      return respond({
+        answers: answers ?? [],
+        seconds_used: secondsUsed,
+        is_host: isHost,
+        is_participant: true,
+        host_analytics: hostAnalytics,
+      });
     }
     if (action === "submit") {
       const roomId = typeof body.room_id === "string" ? body.room_id : "";

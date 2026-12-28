@@ -363,7 +363,7 @@ describe("blog rich content", () => {
       expect(savedHtml).toContain("text-decoration: underline");
       expect(savedHtml).toContain("background-color: rgb(255, 255, 0)");
       expect(savedHtml).toContain("background-color: rgb(238, 238, 238)");
-      expect(savedHtml).toContain("border: 1px solid #444");
+      expect(savedHtml).toMatch(/border: 1px solid (?:#444|rgb\(68, 68, 68\))/);
       expect(editor.getMarkdown()).toContain("Word text");
     } finally {
       editor.destroy();

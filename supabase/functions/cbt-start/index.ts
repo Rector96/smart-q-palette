@@ -346,6 +346,7 @@ Deno.serve(async (req: Request) => {
     const requestedExamination = typeof requestBody.examination === "string" ? requestBody.examination.trim().toUpperCase() : "";
     const examination = requestedExamination || "JAMB";
     const examYear = requestBody.year === null || requestBody.year === undefined || requestBody.year === "" ? null : Number(requestBody.year);
+    const focusTopic = typeof requestBody.topic === "string" ? requestBody.topic.trim().slice(0, 100) : "";
     const rawCounts = requestBody.counts;
     const legacyCount = Math.max(1, Math.min(Number(requestBody.count) || 60, 60));
     const subjectQuestionCounts: Record<string, number> = rawCounts && typeof rawCounts === "object" && !Array.isArray(rawCounts)
@@ -377,6 +378,9 @@ Deno.serve(async (req: Request) => {
     if (!["JAMB", "WAEC", "NECO"].includes(examination)) return respond({ error: "Choose JAMB, WAEC or NECO." }, 400);
     if (examYear !== null && (!Number.isInteger(examYear) || examYear < 1900 || examYear > new Date().getFullYear())) return respond({ error: "Choose a valid examination year." }, 400);
     if (!["practice", "cbt", "mock", "revision"].includes(mode)) return respond({ error: "Invalid examination mode." }, 400);
+    if (focusTopic && (mode !== "practice" || subjects.length !== 1)) {
+      return respond({ error: "Focused topic practice requires one subject in Practice Mode." }, 400);
+    }
 
     const { data: profile, error: profileError } = await admin.from("profiles")
       .select("trial_count, is_subscribed").eq("user_id", user.id).single();
@@ -424,11 +428,12 @@ Deno.serve(async (req: Request) => {
         .eq("examination", examination)
         .eq("is_published", true);
       if (examYear !== null) questionQuery = questionQuery.eq("year", examYear);
+      if (focusTopic) questionQuery = questionQuery.ilike("topic", focusTopic.replace(/[\\%_]/g, "\\$&"));
       const { data, error } = await questionQuery.limit(1000);
       if (error) return respond({ error: "Could not load the question bank." }, 500);
       let pool = data ?? [];
       const requestedForSubject = Number(subjectQuestionCounts[subject]);
-      if (pool.length < requestedForSubject && mode !== "revision") {
+      if (pool.length < requestedForSubject && mode !== "revision" && !focusTopic) {
         const generation = await ensureAiQuestionCoverage(
           admin, examination, examYear, subject, requestedForSubject, pool,
         );
@@ -439,6 +444,7 @@ Deno.serve(async (req: Request) => {
           .eq("examination", examination)
           .eq("is_published", true);
         if (examYear !== null) refreshedQuery = refreshedQuery.eq("year", examYear);
+        if (focusTopic) refreshedQuery = refreshedQuery.ilike("topic", focusTopic.replace(/[\\%_]/g, "\\$&"));
         const { data: refreshed, error: refreshError } = await refreshedQuery.limit(1000);
         if (refreshError) return respond({ error: "Could not reload the generated question bank." }, 500);
         pool = refreshed ?? [];
@@ -465,6 +471,11 @@ Deno.serve(async (req: Request) => {
       const count = Number(subjectQuestionCounts[subject]);
       const shuffled = shuffle(questionPools.get(subject) ?? []);
       if (shuffled.length < count) {
+        if (focusTopic) {
+          return respond({
+            error: `${subject} has only ${shuffled.length} published questions for “${focusTopic}”. Reduce the question count or choose another topic.`,
+          }, 400);
+        }
         return respond({ error: `${subject} has only ${shuffled.length} available questions for the selected examination and year.` }, 400);
       }
       let unseen = shuffled.filter((q) => !seen.has(q.id));
