@@ -859,7 +859,7 @@ const Exam = () => {
         if (startRequestStorageKeyRef.current) localStorage.removeItem(startRequestStorageKeyRef.current);
         if (draftStorageKeyRef.current) localStorage.removeItem(draftStorageKeyRef.current);
         await import("./Results");
-        navigate(`/results/${sessionId}`, { state: { showSubmissionOverlay: true } });
+        navigate(`/results/${sessionId}`, { replace: true, state: { showSubmissionOverlay: true } });
         return;
       }
       submittingRef.current = false;
@@ -879,7 +879,7 @@ const Exam = () => {
     // Keep post-exam navigation independent of optional email delivery.
     await new Promise(r => setTimeout(r, 2000));
     await import("./Results");
-    navigate(`/results/${sessionId}`, { state: { showSubmissionOverlay: true } });
+    navigate(`/results/${sessionId}`, { replace: true, state: { showSubmissionOverlay: true } });
   };
   submitRef.current = handleSubmit;
 

@@ -63,6 +63,7 @@ interface QuizRoomState {
   time_per_question: number;
   duration_seconds: number;
   started_at: string | null;
+  ended_at: string | null;
   paused_duration_remaining_seconds: number | null;
   host_participates: boolean;
   questions: QuizQuestion[];
@@ -170,6 +171,7 @@ const parseQuizRoom = (value: unknown): QuizRoomState | null => {
     time_per_question: value.time_per_question,
     duration_seconds: value.duration_seconds,
     started_at: typeof value.started_at === "string" ? value.started_at : null,
+    ended_at: typeof value.ended_at === "string" ? value.ended_at : null,
     paused_duration_remaining_seconds: typeof value.paused_duration_remaining_seconds === "number" ? value.paused_duration_remaining_seconds : null,
     host_participates: value.host_participates === true,
     questions: value.questions,
@@ -875,6 +877,13 @@ const QuizRoom = () => {
     const resultSubject = room.quiz_type === "examination" && room.examination
       ? `${room.examination}${room.exam_year ? ` ${room.exam_year}` : ""} · ${room.subject}`
       : `General quiz · ${room.subject}`;
+    const reportMetadata = {
+      title: resultSubject,
+      subject: room.subject,
+      roomCode: room.room_code,
+      questionCount: questions.length,
+      completedAt: room.ended_at,
+    };
     return (
       <div className="quiz-results-page min-h-screen bg-[#f4f7fb] px-4 py-5 pb-[calc(2rem+env(safe-area-inset-bottom))] sm:px-6 sm:py-7">
         <div className="quiz-results-desktop">
@@ -967,7 +976,7 @@ const QuizRoom = () => {
                 Preparing the private participant and topic report…
               </p>
             )}
-            {isHost && hostAnalytics && <LiveQuizHostAnalytics analytics={hostAnalytics} />}
+            {isHost && hostAnalytics && <LiveQuizHostAnalytics analytics={hostAnalytics} report={reportMetadata} />}
             {isHost && hostAnalyticsError && (
               <div className="mx-auto mt-4 flex max-w-5xl flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/20 bg-destructive/5 p-4 text-sm text-destructive" role="alert">
                 <p>{hostAnalyticsError}</p>
@@ -1000,7 +1009,7 @@ const QuizRoom = () => {
                 ))}
               </div>
               {resultStatsLoading && !hostAnalytics && !hostAnalyticsError && <p className="rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-600" role="status">Preparing the private participant and topic report…</p>}
-              {hostAnalytics && <LiveQuizHostAnalytics analytics={hostAnalytics} />}
+              {hostAnalytics && <LiveQuizHostAnalytics analytics={hostAnalytics} report={reportMetadata} />}
               {hostAnalyticsError && <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/20 bg-destructive/5 p-4 text-sm text-destructive" role="alert"><p>{hostAnalyticsError}</p><Button variant="outline" onClick={() => window.location.reload()}>Reload report</Button></div>}
               <Button className="h-12 w-full rounded-xl font-bold" onClick={handleRematch} disabled={rematchLoading || participants.length === 0}>
                 {rematchLoading ? "Preparing rematch..." : "Rematch with same players"}
@@ -1034,7 +1043,7 @@ const QuizRoom = () => {
                 onDashboard={() => navigate("/dashboard")}
               />
               <LiveQuizTopicReport subject={room.subject} topics={quizResultStats.topics} />
-              {isHost && hostAnalytics && <LiveQuizHostAnalytics analytics={hostAnalytics} />}
+              {isHost && hostAnalytics && <LiveQuizHostAnalytics analytics={hostAnalytics} report={reportMetadata} />}
               {isHost && resultStatsLoading && !hostAnalytics && !hostAnalyticsError && <p className="mx-auto mt-4 max-w-xl rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-600" role="status">Preparing the private participant and topic report…</p>}
               {isHost && hostAnalyticsError && <div className="mx-auto mt-4 flex max-w-xl flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/20 bg-destructive/5 p-4 text-sm text-destructive" role="alert"><p>{hostAnalyticsError}</p><Button variant="outline" onClick={() => window.location.reload()}>Reload report</Button></div>}
               <section className="mx-auto mt-4 w-full max-w-xl space-y-3">

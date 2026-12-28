@@ -472,6 +472,110 @@ let questions: GeneratedQuizQuestion[] | null = null;
       return respond({ room: data });
     }
 
+    if (action === "host-history") {
+      const [activeResult, completedResult] = await Promise.all([
+        admin
+          .from("quiz_rooms")
+          .select("id,room_code,subject,quiz_type,examination,exam_year,num_questions,created_at,ended_at,status")
+          .eq("host_id", user.id)
+          .eq("session_mode", "live")
+          .in("status", ["waiting", "live", "paused"])
+          .gt("expires_at", new Date().toISOString())
+          .order("created_at", { ascending: false })
+          .limit(50),
+        admin
+          .from("quiz_rooms")
+          .select("id,room_code,subject,quiz_type,examination,exam_year,num_questions,created_at,ended_at,status")
+          .eq("host_id", user.id)
+          .eq("session_mode", "live")
+          .eq("status", "ended")
+          .order("ended_at", { ascending: false, nullsFirst: false })
+          .order("created_at", { ascending: false })
+          .limit(10),
+      ]);
+
+      if (activeResult.error) throw activeResult.error;
+      if (completedResult.error) throw completedResult.error;
+      const activeRooms = activeResult.data ?? [];
+      const completedRooms = completedResult.data ?? [];
+      const allRooms = [...activeRooms, ...completedRooms];
+      if (allRooms.length === 0) return respond({ history: [] });
+
+      const roomIds = allRooms.map((room) => room.id);
+      const [participantRoomsResult, completedParticipantsResult] = await Promise.all([
+        admin
+          .from("quiz_participants")
+          .select("room_id")
+          .in("room_id", roomIds),
+        completedRooms.length > 0
+          ? admin
+            .from("quiz_participants")
+            .select("room_id,user_id,display_name,score")
+            .in("room_id", completedRooms.map((room) => room.id))
+            .order("score", { ascending: false })
+            .order("display_name", { ascending: true })
+          : Promise.resolve({ data: [], error: null }),
+      ]);
+
+      if (participantRoomsResult.error) throw participantRoomsResult.error;
+      if (completedParticipantsResult.error) throw completedParticipantsResult.error;
+      const participantCountByRoom = new Map<string, number>();
+      for (const participant of participantRoomsResult.data ?? []) {
+        participantCountByRoom.set(
+          participant.room_id,
+          (participantCountByRoom.get(participant.room_id) ?? 0) + 1,
+        );
+      }
+
+      const participantsByRoom = new Map<string, Array<{
+        user_id: string;
+        display_name: string;
+        score: number;
+      }>>();
+      for (const participant of completedParticipantsResult.data ?? []) {
+        const roomParticipants = participantsByRoom.get(participant.room_id) ?? [];
+        roomParticipants.push({
+          user_id: participant.user_id,
+          display_name: participant.display_name,
+          score: participant.score,
+        });
+        participantsByRoom.set(participant.room_id, roomParticipants);
+      }
+
+      return respond({
+        history: allRooms.map((room) => ({
+          ...room,
+          participant_count: participantCountByRoom.get(room.id) ?? 0,
+          can_delete: room.status === "ended",
+          participants: participantsByRoom.get(room.id) ?? [],
+        })),
+      });
+    }
+
+    if (action === "delete-ended-room") {
+      const roomId = typeof body.room_id === "string" ? body.room_id.trim() : "";
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(roomId)) {
+        return respond({ error: "A valid quiz room ID is required." }, 400);
+      }
+
+      const { data: deletedRoom, error: deleteError } = await admin
+        .from("quiz_rooms")
+        .delete()
+        .eq("id", roomId)
+        .eq("host_id", user.id)
+        .eq("session_mode", "live")
+        .eq("status", "ended")
+        .select("id")
+        .maybeSingle();
+
+      if (deleteError) throw deleteError;
+      if (!deletedRoom) {
+        return respond({ error: "Only the host can permanently delete a completed live quiz." }, 404);
+      }
+
+      return respond({ deleted: true, room_id: deletedRoom.id });
+    }
+
     if (action === "get") {
       const roomCode = typeof body.room_code === "string" ? body.room_code.trim().toUpperCase() : "";
       if (!roomCode) return respond({ error: "Room code is required." }, 400);

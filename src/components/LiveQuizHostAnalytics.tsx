@@ -1,14 +1,21 @@
 import { useMemo, useState } from "react";
-import { Search, Users, Target, TrendingUp, AlertCircle, ChevronDown } from "lucide-react";
+import { Search, Users, Target, TrendingUp, AlertCircle, ChevronDown, Download, LoaderCircle } from "lucide-react";
 import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { useToast } from "@/hooks/use-toast";
+import type { LiveQuizPdfMetadata } from "@/lib/liveQuizPdf";
 import type { LiveQuizHostAnalytics as HostAnalytics } from "../../supabase/functions/_shared/live-quiz-analytics";
 
 interface Props {
   analytics: HostAnalytics;
+  report: LiveQuizPdfMetadata;
 }
 
-const LiveQuizHostAnalytics = ({ analytics }: Props) => {
+const LiveQuizHostAnalytics = ({ analytics, report }: Props) => {
   const [search, setSearch] = useState("");
+  const [downloadingReport, setDownloadingReport] = useState(false);
+  const [downloadingParticipantId, setDownloadingParticipantId] = useState<string | null>(null);
+  const { toast } = useToast();
   const participantsNeedingSupport = analytics.participants.filter((participant) =>
     participant.topics.some((topic) => topic.answered >= 3 && topic.accuracy < 60)
   ).length;
@@ -21,6 +28,42 @@ const LiveQuizHostAnalytics = ({ analytics }: Props) => {
       ? analytics.participants.filter((participant) => participant.display_name.toLocaleLowerCase().includes(query))
       : analytics.participants;
   }, [analytics.participants, search]);
+
+  const handleDownloadCohort = async () => {
+    if (downloadingReport || downloadingParticipantId) return;
+    setDownloadingReport(true);
+    try {
+      const { downloadLiveQuizCohortPdf } = await import("@/lib/liveQuizPdf");
+      await downloadLiveQuizCohortPdf(report, analytics);
+      toast({ title: "Quiz summary downloaded", description: "Your ROCKCBT cohort PDF is ready." });
+    } catch (error) {
+      toast({
+        title: "Could not create quiz summary",
+        description: error instanceof Error ? error.message : "Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setDownloadingReport(false);
+    }
+  };
+
+  const handleDownloadParticipant = async (participant: HostAnalytics["participants"][number]) => {
+    if (downloadingReport || downloadingParticipantId) return;
+    setDownloadingParticipantId(participant.user_id);
+    try {
+      const { downloadLiveQuizParticipantPdf } = await import("@/lib/liveQuizPdf");
+      await downloadLiveQuizParticipantPdf(report, participant);
+      toast({ title: "Learner report downloaded", description: "The ROCKCBT individual PDF is ready." });
+    } catch (error) {
+      toast({
+        title: "Could not create learner report",
+        description: error instanceof Error ? error.message : "Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setDownloadingParticipantId(null);
+    }
+  };
 
   return (
     <section aria-labelledby="live-quiz-host-report-title" className="mx-auto mt-5 w-full max-w-5xl overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
@@ -37,7 +80,19 @@ const LiveQuizHostAnalytics = ({ analytics }: Props) => {
               Individual topic results are visible to you as the host. Students see their own report only.
             </p>
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              className="min-h-10 rounded-xl bg-white text-slate-950 hover:bg-blue-50"
+              disabled={downloadingReport || Boolean(downloadingParticipantId)}
+              onClick={() => void handleDownloadCohort()}
+            >
+              {downloadingReport
+                ? <LoaderCircle aria-hidden="true" className="mr-2 h-4 w-4 animate-spin" />
+                : <Download aria-hidden="true" className="mr-2 h-4 w-4" />}
+              {downloadingReport ? "Preparing PDF…" : "Download quiz summary"}
+            </Button>
             <div className="min-w-24 rounded-2xl border border-white/10 bg-white/10 p-3">
               <p className="flex items-center gap-1 text-xs font-semibold text-blue-100"><Users className="h-3.5 w-3.5" /> Players</p>
               <p className="mt-1 text-2xl font-black">{analytics.participants.length}</p>
@@ -132,6 +187,19 @@ const LiveQuizHostAnalytics = ({ analytics }: Props) => {
                   <ChevronDown aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-400 transition-transform group-open:rotate-180" />
                 </summary>
                 <div className="space-y-3 border-t border-slate-100 px-3 py-4">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="min-h-10 w-full rounded-xl sm:w-auto"
+                    disabled={downloadingReport || Boolean(downloadingParticipantId)}
+                    onClick={() => void handleDownloadParticipant(participant)}
+                  >
+                    {downloadingParticipantId === participant.user_id
+                      ? <LoaderCircle aria-hidden="true" className="mr-2 h-4 w-4 animate-spin" />
+                      : <Download aria-hidden="true" className="mr-2 h-4 w-4" />}
+                    {downloadingParticipantId === participant.user_id ? "Preparing learner PDF…" : "Download learner PDF"}
+                  </Button>
                   {participant.topics.map((topic) => (
                     <div key={topic.topic}>
                       <div className="mb-1 flex items-start justify-between gap-2">
