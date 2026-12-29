@@ -9,6 +9,11 @@ import {
 } from "@/lib/blog-image-metadata";
 import { Markdown } from "@tiptap/markdown";
 import { TableKit } from "@tiptap/extension-table";
+import FontSize from "@tiptap/extension-text-style/font-size";
+import BackgroundColor from "@tiptap/extension-text-style/background-color";
+import Color from "@tiptap/extension-color";
+import FontFamily from "@tiptap/extension-font-family";
+import TextAlign from "@tiptap/extension-text-align";
 import {
   Bold,
   BookOpen,
@@ -26,7 +31,7 @@ import {
   Quote,
   Redo2,
   Search,
-  Table,
+  Table as TableIcon,
   Underline as UnderlineIcon,
   Undo2,
   Unlink,
@@ -40,13 +45,34 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import type { BlogCategory } from "@/lib/blog-types";
-import { estimateReadingTime, formatPlainTextArticleMarkdown, slugifyHeading } from "@/lib/blog-utils";
+import {
+  countBlogWords,
+  estimateReadingTime,
+  formatPlainTextArticleMarkdown,
+  slugifyHeading,
+} from "@/lib/blog-utils";
+import {
+  BlogTable,
+  BlogTableCell,
+  BlogTableHeader,
+  BlogTableRow,
+  BlogTextStyle,
+} from "@/lib/blog-editor-extensions";
+import {
+  hasBlogPostContent,
+  sanitizeBlogRichContent,
+} from "@/lib/blog-rich-content";
+import {
+  matchPastedBlogImageFiles,
+  uploadAndCommitPastedBlogImages,
+} from "@/lib/blog-image-upload";
 
 export interface BlogEditorDraft {
   title: string;
   slug: string;
   excerpt: string;
   content_markdown: string;
+  content_html: string;
   seo_title: string;
   seo_description: string;
   author_name: string;
@@ -65,6 +91,7 @@ export const emptyBlogEditorDraft: BlogEditorDraft = {
   slug: "",
   excerpt: "",
   content_markdown: "",
+  content_html: "",
   seo_title: "",
   seo_description: "",
   author_name: "ROCKCBT Editorial Team",
@@ -154,6 +181,20 @@ export default function BlogArticleEditor({
   const [selectedImageAlt, setSelectedImageAlt] = useState("");
   const inlineImageInput = useRef<HTMLInputElement>(null);
   const coverImageInput = useRef<HTMLInputElement>(null);
+  const imageUploadRef = useRef(onUploadImage);
+  const imageUrlRef = useRef(getCoverUrl);
+  const editorRef = useRef<ReturnType<typeof useEditor>>(null);
+  const sanitizedContentHtml = useMemo(
+    () => draft.content_html ? sanitizeBlogRichContent(draft.content_html) : "",
+    [draft.content_html],
+  );
+  const hasSafeHtmlContent = useMemo(
+    () => Boolean(sanitizedContentHtml && hasBlogPostContent("", sanitizedContentHtml)),
+    [sanitizedContentHtml],
+  );
+
+  imageUploadRef.current = onUploadImage;
+  imageUrlRef.current = getCoverUrl;
 
   const editor = useEditor({
     extensions: [
@@ -162,28 +203,140 @@ export default function BlogArticleEditor({
   inline: false,
   allowBase64: false,
 }),
-      TableKit,
+      TableKit.configure({
+        table: false,
+        tableRow: false,
+        tableCell: false,
+        tableHeader: false,
+      }),
+      BlogTable,
+      BlogTableRow,
+      BlogTableCell,
+      BlogTableHeader,
+      BlogTextStyle,
+      FontSize,
+      Color,
+      BackgroundColor,
+      FontFamily,
+      TextAlign.configure({ types: ["heading", "paragraph"] }),
       Markdown,
     ],
-    content: draft.content_markdown,
-    contentType: "markdown",
+    content: hasSafeHtmlContent ? sanitizedContentHtml : draft.content_markdown,
+    contentType: hasSafeHtmlContent ? "html" : "markdown",
     immediatelyRender: false,
     editorProps: {
       attributes: {
         class:
           "tiptap min-h-[500px] w-full max-w-none px-4 py-5 text-sm leading-7 outline-none sm:px-6 [&_h1]:mb-4 [&_h1]:mt-7 [&_h1]:text-3xl [&_h1]:font-bold [&_h2]:mb-3 [&_h2]:mt-7 [&_h2]:text-2xl [&_h2]:font-bold [&_h3]:mb-2 [&_h3]:mt-5 [&_h3]:text-xl [&_h3]:font-semibold [&_p]:my-3 [&_ul]:my-3 [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:my-3 [&_ol]:list-decimal [&_ol]:pl-6 [&_blockquote]:my-4 [&_blockquote]:border-l-4 [&_blockquote]:border-primary [&_blockquote]:pl-4 [&_blockquote]:italic [&_pre]:my-4 [&_pre]:overflow-x-auto [&_pre]:rounded-lg [&_pre]:bg-muted [&_pre]:p-4 [&_code]:rounded [&_code]:bg-muted [&_code]:px-1 [&_table]:my-5 [&_table]:w-full [&_table]:border-collapse [&_td]:border [&_td]:border-border [&_td]:p-2 [&_th]:border [&_th]:border-border [&_th]:bg-muted [&_th]:p-2 [&_img]:my-5 [&_img]:h-auto [&_img]:max-w-full [&_img]:rounded-lg",
       },
+      transformPastedHTML: sanitizeBlogRichContent,
+      handlePaste: (_view, event) => {
+        const clipboard = event.clipboardData;
+        if (!clipboard) return false;
+
+        const html = clipboard?.getData("text/html");
+        const files = Array.from(clipboard.items)
+          .filter((item) => item.kind === "file")
+          .map((item) => item.getAsFile())
+          .filter((file): file is File => Boolean(file && imageExtensions.includes(file.type)));
+        const uploadImage = imageUploadRef.current;
+        const getImageUrl = imageUrlRef.current;
+
+        if (!html) {
+          if (!files.length) return false;
+          event.preventDefault();
+          if (!uploadImage || !getImageUrl) {
+            console.error("Could not paste article images: image uploads are unavailable.");
+            return true;
+          }
+
+          void uploadAndCommitPastedBlogImages(
+            files,
+            files.length,
+            uploadImage,
+            getImageUrl,
+            (publicUrls) => {
+              const pastedDocument = new DOMParser().parseFromString("<div></div>", "text/html");
+              publicUrls.forEach((publicUrl, index) => {
+                const image = pastedDocument.createElement("img");
+                image.src = publicUrl;
+                image.alt = files[index]?.name.replace(/\.[^.]+$/, "") ?? "Pasted article image";
+                pastedDocument.body.firstElementChild?.append(image);
+              });
+              editorRef.current
+                ?.chain()
+                .focus()
+                .insertContent(sanitizeBlogRichContent(pastedDocument.body.innerHTML))
+                .run();
+            },
+          ).catch((error) => {
+            console.error("Could not paste article images.", error);
+          });
+          return true;
+        }
+
+        if (!/<img\b/i.test(html)) return false;
+        const pastedDocument = new DOMParser().parseFromString(html, "text/html");
+        const pastedImages = Array.from(pastedDocument.querySelectorAll("img"));
+        const localImages = pastedImages.filter((image) => {
+          const src = image.getAttribute("src") ?? "";
+          return !/^https?:\/\//i.test(src);
+        });
+        if (!localImages.length) return false;
+
+        event.preventDefault();
+        if (!files.length || localImages.length !== files.length || !uploadImage || !getImageUrl) {
+          console.error("Could not paste article images: each local image must have a matching upload.");
+          return true;
+        }
+
+        void matchPastedBlogImageFiles(
+          localImages.map((image) => image.getAttribute("src") ?? ""),
+          files,
+        )
+          .then((fileIndexes) => {
+            if (!fileIndexes) {
+              console.error("Could not paste article images: local images could not be matched unambiguously.");
+              return;
+            }
+
+            const matchedFiles = fileIndexes.map((fileIndex) => files[fileIndex]);
+            return uploadAndCommitPastedBlogImages(
+              matchedFiles,
+              localImages.length,
+              uploadImage,
+              getImageUrl,
+              (publicUrls) => {
+                localImages.forEach((image, index) => {
+                  image.setAttribute("src", publicUrls[index]);
+                });
+                editorRef.current
+                  ?.chain()
+                  .focus()
+                  .insertContent(sanitizeBlogRichContent(pastedDocument.body.innerHTML))
+                  .run();
+              },
+            );
+          })
+          .catch((error) => {
+            console.error("Could not paste article images.", error);
+          });
+        return true;
+      },
     },
     onUpdate: ({ editor: updatedEditor }) => {
       const markdown =
         updatedEditor.getMarkdown();
+      const html = updatedEditor.getHTML();
 
       setDraft((current) => ({
         ...current,
         content_markdown: markdown,
+        content_html: html,
       }));
     },
   });
+  editorRef.current = editor;
 
  useEffect(() => {
   onDraftChange?.(draft);
@@ -219,16 +372,16 @@ useEffect(() => {
 }, [editor]);
 
   const readingTime = useMemo(
-    () => estimateReadingTime(draft.content_markdown),
-    [draft.content_markdown],
+    () => estimateReadingTime(hasSafeHtmlContent ? sanitizedContentHtml : draft.content_markdown),
+    [draft.content_markdown, hasSafeHtmlContent, sanitizedContentHtml],
   );
 
   const wordCount = useMemo(
-    () =>
-      draft.content_markdown.trim()
-        ? draft.content_markdown.trim().split(/\s+/).length
-        : 0,
-    [draft.content_markdown],
+    () => countBlogWords(
+      hasSafeHtmlContent ? "" : draft.content_markdown,
+      hasSafeHtmlContent ? sanitizedContentHtml : "",
+    ),
+    [draft.content_markdown, hasSafeHtmlContent, sanitizedContentHtml],
   );
 
   const update = <K extends keyof BlogEditorDraft>(
@@ -364,7 +517,7 @@ useEffect(() => {
   const canSave = Boolean(
     draft.title.trim() &&
       draft.slug.trim() &&
-      draft.content_markdown.trim(),
+    hasBlogPostContent(draft.content_markdown, draft.content_html),
   );
 
   return (
@@ -744,7 +897,7 @@ useEffect(() => {
                           .run()
                       }
                     >
-                      <Table className="h-4 w-4" />
+                      <TableIcon className="h-4 w-4" />
                     </ToolbarButton>
 
                     <ToolbarButton
@@ -912,7 +1065,13 @@ useEffect(() => {
                   {draft.title && <h1>{draft.title}</h1>}
                   {draft.excerpt && <p>{draft.excerpt}</p>}
 
-                  {draft.content_markdown.trim() ? (
+                  {hasSafeHtmlContent ? (
+                    <div
+                      dangerouslySetInnerHTML={{
+                        __html: sanitizedContentHtml,
+                      }}
+                    />
+                  ) : draft.content_markdown.trim() ? (
                     <ReactMarkdown>
                       {draft.content_markdown}
                     </ReactMarkdown>
@@ -926,7 +1085,7 @@ useEffect(() => {
 
               <div className="flex items-center justify-between text-xs text-muted-foreground">
                 <span>{wordCount} words</span>
-                <span>Content is saved as Markdown.</span>
+                <span>Rich formatting is saved; Markdown fallback is kept.</span>
               </div>
             </CardContent>
           </Card>

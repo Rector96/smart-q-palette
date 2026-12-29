@@ -43,6 +43,7 @@ export interface BlogPost {
   slug: string;
   excerpt: string;
   content_markdown: string;
+  content_html: string | null;
   status: BlogPostStatus;
   featured: boolean;
   author_name: string;

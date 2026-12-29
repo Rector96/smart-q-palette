@@ -14,6 +14,7 @@ export interface QuestionWithShuffledOptions {
   diagram_url: string | null;
   question_type: string | null;
   exam_hint: string | null;
+  question_source?: "question_bank" | "ai_generated" | "teacher_contributed" | "open_resource" | null;
 }
 
 function shuffleArray<T>(array: T[]): T[] {

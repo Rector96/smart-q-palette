@@ -12,6 +12,9 @@ export default defineConfig(({ mode }) => ({
       overlay: false,
     },
   },
+  optimizeDeps: {
+    include: ["@radix-ui/react-select", "recharts"],
+  },
   plugins: [
     react(),
     VitePWA({

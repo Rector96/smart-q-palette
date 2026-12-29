@@ -1,16 +1,19 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
-import { Clock, ArrowLeft, ArrowRight, Send, CheckCircle2, XCircle, Loader2, Zap } from "lucide-react";
+import { Clock, ArrowLeft, ArrowRight, Send, CheckCircle2, XCircle, Loader2, Zap, Volume2, VolumeX } from "lucide-react";
 import PageLoader from "@/components/PageLoader";
 import ScientificCalculator from "@/components/ScientificCalculator";
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
+import { buildQuestionAnnouncement } from "@/lib/exam-read-aloud";
+
+const OPTION_LABELS = ["A", "B", "C", "D"] as const;
 
 interface ExamQuestion {
   question_text: string;
@@ -51,6 +54,7 @@ const TakeExam = () => {
   const [answers, setAnswers] = useState<Record<number, string>>({});
   const [timeLeft, setTimeLeft] = useState(0);
   const [passageFontSize, setPassageFontSize] = useState(16);
+  const [readAloudEnabled, setReadAloudEnabled] = useState(true);
   const [submitted, setSubmitted] = useState(false);
   const [score, setScore] = useState(0);
   const [review, setReview] = useState<Array<{ passage?: string | null; question_text: string; selected_answer: string | null; correct_answer: string }>>([]);
@@ -58,7 +62,106 @@ const TakeExam = () => {
   const deadlineRef = useRef<number | null>(null);
   const submitRef = useRef<() => Promise<void>>(async () => {});
   const submittedRef = useRef(false);
+  const lastSpokenQuestionKeyRef = useRef<string | null>(null);
   answersRef.current = answers;
+  const currentQuestion = exam?.questions[currentIdx];
+  const questionAnnouncement = useMemo(() => {
+    if (!currentQuestion) return "";
+    return buildQuestionAnnouncement({
+      question_text: currentQuestion.question_text,
+      passage: currentQuestion.passage,
+      options: [
+        { label: "A", text: currentQuestion.option_a },
+        { label: "B", text: currentQuestion.option_b },
+        { label: "C", text: currentQuestion.option_c },
+        { label: "D", text: currentQuestion.option_d },
+      ],
+    }, currentIdx + 1);
+  }, [currentIdx, currentQuestion]);
+
+  const stopSpeechPlayback = useCallback(() => {
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+    }
+  }, []);
+
+  const speakText = useCallback((text: string) => {
+    if (
+      !text ||
+      typeof window === "undefined" ||
+      !("speechSynthesis" in window) ||
+      typeof SpeechSynthesisUtterance === "undefined"
+    ) return;
+
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.rate = 0.95;
+    window.speechSynthesis.speak(utterance);
+  }, []);
+
+  const primeSpeechSynthesis = () => {
+    if (
+      typeof window === "undefined" ||
+      !("speechSynthesis" in window) ||
+      typeof SpeechSynthesisUtterance === "undefined"
+    ) return;
+
+    window.speechSynthesis.cancel();
+    window.speechSynthesis.resume();
+    const primer = new SpeechSynthesisUtterance(" ");
+    primer.volume = 0;
+    window.speechSynthesis.speak(primer);
+  };
+
+  const toggleReadAloud = () => {
+    if (
+      typeof window === "undefined" ||
+      !("speechSynthesis" in window) ||
+      typeof SpeechSynthesisUtterance === "undefined"
+    ) {
+      toast({ title: "Read aloud unavailable", description: "This browser does not support speech playback." });
+      return;
+    }
+
+    if (readAloudEnabled) {
+      stopSpeechPlayback();
+    } else {
+      lastSpokenQuestionKeyRef.current = null;
+    }
+    setReadAloudEnabled((enabled) => !enabled);
+  };
+
+  const startExam = () => {
+    if (!exam) return;
+    deadlineRef.current = Date.now() + (exam.duration_minutes || 60) * 60 * 1000;
+    setTimeLeft((exam.duration_minutes || 60) * 60);
+    if (readAloudEnabled) primeSpeechSynthesis();
+    setStarted(true);
+  };
+
+  const navigateToQuestion = (index: number) => {
+    stopSpeechPlayback();
+    setCurrentIdx(index);
+  };
+
+  const selectAnswer = (label: string) => {
+    if (readAloudEnabled) stopSpeechPlayback();
+    const nextAnswers = { ...answersRef.current, [currentIdx]: label };
+    answersRef.current = nextAnswers;
+    setAnswers(nextAnswers);
+  };
+
+  useEffect(() => {
+    if (!started || !readAloudEnabled || submitted || !questionAnnouncement) return;
+
+    const questionKey = `${currentIdx}:${questionAnnouncement}`;
+    if (lastSpokenQuestionKeyRef.current === questionKey) return;
+
+    stopSpeechPlayback();
+    lastSpokenQuestionKeyRef.current = questionKey;
+    speakText(questionAnnouncement);
+  }, [currentIdx, questionAnnouncement, readAloudEnabled, speakText, started, stopSpeechPlayback, submitted]);
+
+  useEffect(() => () => stopSpeechPlayback(), [stopSpeechPlayback]);
 
   useEffect(() => {
     const load = async () => {
@@ -123,6 +226,7 @@ const TakeExam = () => {
 
   const handleSubmit = async () => {
     if (!exam || submittedRef.current) return;
+    stopSpeechPlayback();
     submittedRef.current = true;
     const finalAnswers = answersRef.current;
     const { data, error } = await supabase.functions.invoke("custom-exam", {
@@ -247,7 +351,7 @@ const TakeExam = () => {
           <div className="space-y-2">
             <Input value={studentName} onChange={(e) => setStudentName(e.target.value)} placeholder="Enter your name" className="h-11 text-center" />
           </div>
-          <Button className="w-full h-11" onClick={() => { deadlineRef.current = Date.now() + (exam.duration_minutes || 60) * 60 * 1000; setTimeLeft((exam.duration_minutes || 60) * 60); setStarted(true); }} disabled={!studentName.trim()}>
+          <Button className="w-full h-11" onClick={startExam} disabled={!studentName.trim()}>
             Start Exam
           </Button>
         </motion.div>
@@ -264,6 +368,18 @@ const TakeExam = () => {
         <div className="max-w-3xl mx-auto px-4 py-2 flex items-center justify-between">
           <span className="min-w-0 flex-1 truncate text-xs font-semibold">{exam.title}</span>
           <div className="flex shrink-0 items-center gap-2">
+          <Button
+            type="button"
+            variant={readAloudEnabled ? "default" : "outline"}
+            size="icon"
+            className="h-9 w-9 rounded-xl shrink-0"
+            onClick={toggleReadAloud}
+            aria-label={readAloudEnabled ? "Turn read aloud off" : "Turn read aloud on"}
+            aria-pressed={readAloudEnabled}
+            title={readAloudEnabled ? "Turn read aloud off" : "Turn read aloud on"}
+          >
+            {readAloudEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
+          </Button>
           <ScientificCalculator />
           <div className={cn("flex items-center gap-1 text-xs font-mono", timeLeft < 300 && "text-destructive")}>
             <Clock className="h-3.5 w-3.5" />
@@ -295,13 +411,13 @@ const TakeExam = () => {
         <p className="text-base font-semibold leading-7 mb-4">{q.question_text}</p>
 
         <div className="space-y-2">
-          {(["A", "B", "C", "D"] as const).map(label => {
+          {OPTION_LABELS.map(label => {
             const optionText = q[`option_${label.toLowerCase()}` as keyof ExamQuestion];
             const selected = answers[currentIdx] === label;
             return (
               <button
                 key={label}
-                onClick={() => { const nextAnswers = { ...answersRef.current, [currentIdx]: label }; answersRef.current = nextAnswers; setAnswers(nextAnswers); }}
+                onClick={() => selectAnswer(label)}
                 className={cn(
                   "w-full text-left p-3 rounded-xl border text-base transition-all flex items-center gap-3",
                   selected ? "border-primary bg-primary/5 font-medium" : "border-border/50 hover:border-primary/30"
@@ -319,11 +435,11 @@ const TakeExam = () => {
 
       <footer className="border-t border-border bg-card/80 p-4">
         <div className="max-w-3xl mx-auto flex flex-wrap justify-between gap-3">
-          <Button variant="outline" className="min-h-11 min-w-24 rounded-xl" disabled={currentIdx === 0} onClick={() => setCurrentIdx(currentIdx - 1)}>
+          <Button variant="outline" className="min-h-11 min-w-24 rounded-xl" disabled={currentIdx === 0} onClick={() => navigateToQuestion(currentIdx - 1)}>
             <ArrowLeft className="h-4 w-4 mr-1" /> Prev
           </Button>
           {currentIdx < exam.questions.length - 1 ? (
-            <Button className="min-h-11 min-w-24 rounded-xl" onClick={() => setCurrentIdx(currentIdx + 1)}>
+            <Button className="min-h-11 min-w-24 rounded-xl" onClick={() => navigateToQuestion(currentIdx + 1)}>
               Next <ArrowRight className="h-4 w-4 ml-1" />
             </Button>
           ) : (

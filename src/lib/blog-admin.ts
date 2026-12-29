@@ -9,6 +9,10 @@ import type {
 } from "@/lib/blog-types";
 import type { BlogEditorDraft } from "@/components/blog/BlogArticleEditor";
 import { estimateReadingTime, slugifyHeading } from "@/lib/blog-utils";
+import {
+  hasBlogPostContent,
+  sanitizeBlogRichContent,
+} from "@/lib/blog-rich-content";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -98,11 +102,18 @@ export async function loadBlogPostForAdmin(id: string): Promise<BlogPost> {
 export async function saveBlogDraft(draft: BlogEditorDraft, userId: string, postId?: string): Promise<string> {
   const title = draft.title.trim();
   const slug = slugifyHeading(draft.slug || title);
-  if (!title || !slug || !draft.content_markdown.trim()) {
+  if (!title || !slug || !hasBlogPostContent(draft.content_markdown, draft.content_html)) {
     throw new Error("Add an article title, URL slug and article content before saving.");
   }
+  const sanitizedHtml = draft.content_html.trim()
+    ? sanitizeBlogRichContent(draft.content_html)
+    : "";
+  const contentHtml = sanitizedHtml && hasBlogPostContent("", sanitizedHtml)
+    ? sanitizedHtml
+    : null;
   const payload = {
     title, slug, excerpt: draft.excerpt.trim(), content_markdown: draft.content_markdown,
+    content_html: contentHtml,
     author_name: draft.author_name.trim() || "ROCKCBT Editorial Team",
     reviewer_name: draft.reviewer_name.trim() || null,
     reviewed_at: draft.reviewed_at ? `${draft.reviewed_at}T12:00:00.000Z` : null,
@@ -113,7 +124,7 @@ export async function saveBlogDraft(draft: BlogEditorDraft, userId: string, post
     cover_image_alignment: draft.cover_image_alignment,
     cover_image_caption: draft.cover_image_caption.trim() || null,
     seo_title: draft.seo_title.trim() || null, seo_description: draft.seo_description.trim() || null,
-    reading_time_minutes: estimateReadingTime(draft.content_markdown),
+    reading_time_minutes: estimateReadingTime(contentHtml || draft.content_markdown),
     status: "draft" as const, published_at: null, updated_by: userId,
   };
   if (postId) {
@@ -128,7 +139,7 @@ export async function saveBlogDraft(draft: BlogEditorDraft, userId: string, post
 }
 
 export async function publishBlogPost(post: BlogPostWithCategory): Promise<void> {
-  if (!post.title.trim() || !post.excerpt.trim() || !post.content_markdown.trim()) {
+  if (!post.title.trim() || !post.excerpt.trim() || !hasBlogPostContent(post.content_markdown, post.content_html)) {
     throw new Error("Add an article title, introduction and content before publishing.");
   }
   const { data, error } = await supabase.from("blog_posts")

@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import Logo from "@/components/Logo";
 import SEOHead from "@/components/SEOHead";
+import PublicPageFooter from "@/components/PublicPageFooter";
 
 const contacts = [
   {
@@ -197,6 +198,7 @@ const contacts = [
           </div>
         </section>
       </main>
+      <PublicPageFooter />
     </div>
   );
 };

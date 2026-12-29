@@ -123,7 +123,7 @@
 }
 
 .route-page-enter {
-  animation: route-page-enter 200ms ease-out both;
+  animation: route-page-enter 240ms ease-out both;
 }
 
 /* App-like mobile foundations */

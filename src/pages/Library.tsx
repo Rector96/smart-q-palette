@@ -8,6 +8,7 @@ import { BookOpen, Eye, ArrowLeft, FileText, Lock, Search, BookMarked } from "lu
 import { motion } from "framer-motion";
 import { Skeleton } from "@/components/ui/skeleton";
 import SubscriptionModal from "@/components/SubscriptionModal";
+import { StudyRoomBackground } from "@/components/StudyRoomScene";
 
 interface LibraryItem {
   id: string;
@@ -87,7 +88,8 @@ const Library = () => {
   });
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="relative isolate min-h-[100dvh] overflow-x-clip">
+      <StudyRoomBackground />
       <header className="border-b border-border bg-card/80 backdrop-blur-sm sticky top-0 z-10">
         <div className="mx-auto flex max-w-4xl items-center gap-3 px-3 py-3 sm:px-4">
           <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => navigate("/dashboard")}>
@@ -98,7 +100,7 @@ const Library = () => {
         </div>
       </header>
 
-      <main className="mx-auto max-w-5xl space-y-4 px-3 py-4 sm:px-4 sm:py-6">
+      <main className="relative z-10 mx-auto max-w-5xl space-y-4 px-3 py-4 sm:px-4 sm:py-6">
         <div className="space-y-3">
           <div className="relative">
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />

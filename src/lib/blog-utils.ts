@@ -1,17 +1,39 @@
+import { decodeHTML } from "entities";
+import type { PhrasingContent, Root, RootContent } from "mdast";
+import remarkParse from "remark-parse";
+import { unified } from "unified";
 import type { BlogTableOfContentsItem } from "./blog-types";
+
+const htmlTagPattern = /<(?:[^<>"']|"[^"]*"|'[^']*')*>/g;
+const nonTextElementPattern =
+  /<(script|style|template|noscript)\b(?:[^<>"']|"[^"]*"|'[^']*')*>[\s\S]*?<\/\1\s*>/gi;
+
+function getVisibleHtmlText(html: string): string {
+  return decodeHTML(
+    html
+      .replace(/<!--[\s\S]*?-->/g, " ")
+      .replace(nonTextElementPattern, " ")
+      .replace(htmlTagPattern, " "),
+  );
+}
 
 export function estimateReadingTime(markdown: string): number {
   const body = markdown.split(/\r?\n/).filter((line) => !/^\s{0,3}#{1,6}\s/.test(line)).join(" ");
-  const words = body
+  const visibleText = getVisibleHtmlText(body
     .replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
-    .replace(/\[[^\]]*\]\([^)]*\)/g, " ")
-    .replace(/<[^>]*>/g, " ")
-    .replace(/[#>*_~`-]/g, " ")
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean).length;
+    .replace(/\[[^\]]*\]\([^)]*\)/g, " "))
+    .replace(/[#>*_~`-]/g, " ");
+  const words = visibleText.trim().split(/\s+/).filter(Boolean).length;
 
   return Math.max(1, Math.ceil(words / 220));
+}
+
+export function countBlogWords(markdown: string, html?: string | null): number {
+  const content = html?.trim()
+    ? getVisibleHtmlText(html)
+    : markdown;
+
+  return content.trim().split(/\s+/).filter(Boolean).length;
 }
 
 export function slugifyHeading(value: string): string {
@@ -26,32 +48,48 @@ export function slugifyHeading(value: string): string {
     .replace(/^-|-$/g, "") || "section";
 }
 
-export function extractTableOfContents(markdown: string): BlogTableOfContentsItem[] {
-  const used = new Map<string, number>();
-  const items: BlogTableOfContentsItem[] = [];
+export function createUniqueHeadingId(value: string, used: Set<string>): string {
+  const base = slugifyHeading(value);
+  let id = base;
+  let suffix = 2;
 
-  let insideFence = false;
-  for (const line of markdown.split(/\r?\n/)) {
-    if (/^\s*```/.test(line) || /^\s*~~~/.test(line)) {
-      insideFence = !insideFence;
-      continue;
-    }
-    if (insideFence) continue;
-
-    const match = /^(##|###)\s+(.+?)\s*#*\s*$/.exec(line.trim());
-    if (!match) continue;
-
-    const text = match[2].replace(/\*\*|__|\*|_|~~/g, "").trim();
-    const base = slugifyHeading(text);
-    const count = used.get(base) ?? 0;
-    used.set(base, count + 1);
-
-    items.push({
-      id: count === 0 ? base : `${base}-${count + 1}`,
-      text,
-      level: match[1].length as 2 | 3,
-    });
+  while (used.has(id)) {
+    id = `${base}-${suffix++}`;
   }
+
+  used.add(id);
+  return id;
+}
+
+export function extractTableOfContents(markdown: string): BlogTableOfContentsItem[] {
+  const used = new Set<string>();
+  const items: BlogTableOfContentsItem[] = [];
+  const tree = unified().use(remarkParse).parse(markdown);
+
+  const getHeadingText = (node: PhrasingContent): string => {
+    if ("value" in node && typeof node.value === "string") return node.value;
+    if ("alt" in node && typeof node.alt === "string") return node.alt;
+    if (node.type === "break") return " ";
+    if (node.type === "html") return "";
+    if ("children" in node) return node.children.map(getHeadingText).join("");
+    return "";
+  };
+
+  const visit = (node: Root | RootContent | PhrasingContent) => {
+    if (node.type === "heading" && (node.depth === 2 || node.depth === 3)) {
+      const text = node.children.map(getHeadingText).join("").trim() || "Section";
+      items.push({
+        id: createUniqueHeadingId(text, used),
+        text,
+        level: node.depth,
+      });
+      return;
+    }
+
+    if ("children" in node) node.children.forEach(visit);
+  };
+
+  visit(tree);
 
   return items;
 }
