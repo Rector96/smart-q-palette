@@ -31,6 +31,7 @@ interface Participant {
   is_connected: boolean;
   is_submitted?: boolean;
   submitted_at?: string | null;
+  left_at?: string | null;
 }
 
 interface QuizQuestion {
@@ -260,6 +261,8 @@ const QuizRoom = () => {
   const [answered, setAnswered] = useState(false);
   const [answersByQuestion, setAnswersByQuestion] = useState<Record<number, string | null>>({});
   const [hasSubmitted, setHasSubmitted] = useState(false);
+  const [hasLeft, setHasLeft] = useState(false);
+  const [leavingQuiz, setLeavingQuiz] = useState(false);
   const [submittingQuiz, setSubmittingQuiz] = useState(false);
   const [showSubmitConfirm, setShowSubmitConfirm] = useState(false);
   const [showParticipantPaywall, setShowParticipantPaywall] = useState(false);
@@ -325,6 +328,7 @@ const QuizRoom = () => {
       setAnswerSyncState(pendingAnswerSyncRef.current ? "pending" : "synced");
     }
     setHasSubmitted(Boolean(data.my_is_submitted));
+    setHasLeft(Boolean(data.my_has_left));
     setPrivateAnswer(null);
     if (nextRoom.status === "ended") setQuizEnded(true);
     else setQuizEnded(false);
@@ -788,6 +792,31 @@ const QuizRoom = () => {
     }
   };
 
+  const leaveQuiz = async () => {
+    if (!room || !user || !isParticipant || isHost || !hasSubmitted || leavingQuiz) return;
+    setLeavingQuiz(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("live-quiz", {
+        body: { action: "leave", room_id: room.id },
+      });
+      if (error) throw new Error(await getFunctionErrorMessage(error, "You could not leave this quiz."));
+      if (data?.error) throw new Error(data.error);
+      setHasLeft(true);
+      toast({
+        title: "You left the quiz",
+        description: "Your submitted score and answers remain saved in the room results.",
+      });
+      navigate("/dashboard");
+    } catch (error: unknown) {
+      toast({
+        title: "Could not leave quiz",
+        description: errorMessage(error, "Please try again."),
+        variant: "destructive",
+      });
+    } finally {
+      setLeavingQuiz(false);
+    }
+  };
   const handleStart = async () => {
     if (!room || !isHost) return;
     const { data, error } = await supabase.functions.invoke("live-quiz", {
@@ -1155,7 +1184,7 @@ const QuizRoom = () => {
   }
 
   // A host who did not opt into participation manages the room but never answers as a player.
-  if (isHost && !isParticipant && room.status === "live") {
+  if (isHost && (!isParticipant || hasSubmitted) && room.status === "live") {
     const hostSorted = [...participants].sort((a, b) => b.score - a.score);
     return (
       <main className="min-h-screen bg-background px-4 py-8">
@@ -1163,16 +1192,80 @@ const QuizRoom = () => {
           <Card className="rounded-3xl border-primary/20 shadow-sm"><CardContent className="space-y-3 p-6">
             <p className="text-xs font-bold uppercase tracking-widest text-primary">Quiz host dashboard</p>
             <h1 className="text-2xl font-extrabold">Your quiz is live</h1>
-            <p className="text-sm text-muted-foreground">You created this quiz as host-only. Players answer on their own devices; your host account is not a player, so it cannot submit answers.</p>
+            <p className="text-sm text-muted-foreground">{isParticipant ? "You have submitted your answers. Your host dashboard is ready while the remaining players finish." : "You created this quiz as host-only. Players answer on their own devices; your host account is not a player, so it cannot submit answers."}</p>
             <div className="rounded-2xl bg-muted p-4"><p className="text-xs text-muted-foreground">Room code</p><p className="text-3xl font-black tracking-widest">{room.room_code}</p><p className="mt-2 text-sm">{currentQ + 1} of {questions.length} questions · {Math.floor(timeLeft / 60)}:{String(timeLeft % 60).padStart(2, "0")} remaining</p></div>
             <div className="flex flex-wrap gap-2"><Button onClick={shareLink} className="flex-1"><Share2 className="mr-2 h-4 w-4"/>Share quiz link</Button><Button variant="outline" onClick={copyRoomCode}><Copy className="mr-2 h-4 w-4"/>Copy room code</Button><Button variant="outline" onClick={() => void refreshRoom()}>Refresh status</Button></div>
           </CardContent></Card>
-          <Card className="rounded-3xl"><CardContent className="space-y-3 p-5"><h2 className="font-extrabold">Players and scores</h2>{hostSorted.length ? hostSorted.map((player, index) => <div key={player.id} className="flex items-center justify-between rounded-xl bg-muted/60 p-3"><span className="font-semibold">{index + 1}. {player.display_name}{player.is_submitted ? " · Submitted" : " · Playing"}</span><span className="font-bold">{player.score} pts</span></div>) : <p className="text-sm text-muted-foreground">Waiting for players to join…</p>}</CardContent></Card>
+          <Card className="rounded-3xl"><CardContent className="space-y-3 p-5"><h2 className="font-extrabold">Players and scores</h2>{hostSorted.length ? hostSorted.map((player, index) => <div key={player.id} className="flex items-center justify-between rounded-xl bg-muted/60 p-3"><span className="font-semibold">{index + 1}. {player.display_name}{player.left_at ? " · Left" : player.is_submitted ? " · Submitted" : " · Playing"}</span><span className="font-bold">{player.score} pts</span></div>) : <p className="text-sm text-muted-foreground">Waiting for players to join…</p>}</CardContent></Card>
         </section>
       </main>
     );
   }
 
+  // A submitted participant waits here while the remaining players finish.
+  if (isParticipant && !isHost && hasSubmitted && !hasLeft && room.status === "live") {
+    const waitingSorted = [...participants].sort((a, b) => b.score - a.score);
+    const myParticipant = participants.find((player) => player.user_id === user?.id);
+
+    return (
+      <main className="min-h-screen bg-background px-4 py-8">
+        <section className="mx-auto max-w-2xl space-y-5">
+          <Card className="rounded-3xl">
+            <CardContent className="space-y-4 p-6">
+              <div className="flex items-center gap-3">
+                <CheckCircle2 className="h-8 w-8 text-green-600" />
+                <div>
+                  <p className="text-xs font-bold uppercase tracking-widest text-primary">Submission confirmed</p>
+                  <h1 className="text-2xl font-extrabold">Your quiz is submitted</h1>
+                </div>
+              </div>
+              <p className="text-sm text-muted-foreground">Your answers are saved and locked. You can follow the live standings while other players finish.</p>
+              <div className="rounded-2xl bg-muted p-5">
+                <p className="text-sm text-muted-foreground">Your current score</p>
+                <p className="text-4xl font-black">{myParticipant?.score ?? 0} <span className="text-lg">pts</span></p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button className="flex-1" variant="outline" onClick={() => void refreshRoom()}>
+                  <Trophy className="mr-2 h-4 w-4" /> Refresh leaderboard
+                </Button>
+                <Button className="flex-1" variant="destructive" disabled={leavingQuiz} onClick={() => void leaveQuiz()}>
+                  {leavingQuiz ? "Leaving..." : "Leave Quiz"}
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+          <Card className="rounded-3xl">
+            <CardContent className="space-y-3 p-5">
+              <h2 className="font-extrabold">Live leaderboard</h2>
+              {waitingSorted.length ? waitingSorted.map((player, index) => (
+                <div key={player.id} className="flex items-center justify-between rounded-xl bg-muted/60 p-3">
+                  <span className="font-semibold">{index + 1}. {player.display_name}{player.left_at ? " · Left" : player.is_submitted ? " · Submitted" : " · Still playing"}</span>
+                  <span className="font-bold">{player.score} pts</span>
+                </div>
+              )) : <p className="text-sm text-muted-foreground">Waiting for players…</p>}
+            </CardContent>
+          </Card>
+        </section>
+      </main>
+    );
+  }
+
+  // A participant who has left cannot resume answering this room.
+  if (isParticipant && !isHost && hasLeft && room.status !== "ended") {
+    return (
+      <main className="min-h-screen bg-background px-4 py-8">
+        <section className="mx-auto max-w-lg">
+          <Card className="rounded-3xl">
+            <CardContent className="space-y-4 p-6">
+              <h1 className="text-2xl font-extrabold">You left this quiz</h1>
+              <p className="text-sm text-muted-foreground">Your submitted score and answers remain saved for the host's final results and analytics.</p>
+              <Button className="w-full" onClick={() => navigate("/dashboard")}>Back to Dashboard</Button>
+            </CardContent>
+          </Card>
+        </section>
+      </main>
+    );
+  }
   // LIVE QUIZ
   if (!currentQuestion) return null;
   const progress = ((currentQ + 1) / questions.length) * 100;
