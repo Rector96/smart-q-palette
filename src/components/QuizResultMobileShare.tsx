@@ -23,6 +23,7 @@ interface Props {
   bestScoreThisWeek: number | null;
   secondsUsed: number;
   weakestTopic: { topic: string; accuracy: number } | null;
+  showWeakspot?: boolean;
   rematchAvailable: boolean;
   rematchLoading: boolean;
   onRematch: () => void;
@@ -46,6 +47,7 @@ const QuizResultMobileShare = ({
   bestScoreThisWeek,
   secondsUsed,
   weakestTopic,
+  showWeakspot = true,
   rematchAvailable,
   rematchLoading,
   onRematch,
@@ -366,7 +368,7 @@ const QuizResultMobileShare = ({
         <div><Clock aria-hidden="true" /><span>Time used</span><strong>{formattedTime}</strong></div>
       </section>
 
-      {weakestTopic && (
+      {showWeakspot && weakestTopic && (
         <button
           type="button"
           className="quiz-results-mobile-weakspot"

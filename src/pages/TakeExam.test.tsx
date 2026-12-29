@@ -121,7 +121,7 @@ describe("TakeExam Read Aloud", () => {
     const speechCountAfterQuestion = speech.speak.mock.calls.length;
     const cancelCountBeforeAnswer = speech.cancel.mock.calls.length;
     expect(speechIsActive).toBe(true);
-    fireEvent.click(screen.getByRole("button", { name: "A First A." }));
+    fireEvent.click(screen.getByRole("button", { name: "Option A: First A." }));
     expect(speech.cancel.mock.calls.length).toBeGreaterThan(cancelCountBeforeAnswer);
     expect(speechIsActive).toBe(false);
     expect(speech.speak).toHaveBeenCalledTimes(speechCountAfterQuestion);

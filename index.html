@@ -1,6 +1,25 @@
 <!doctype html>
 <html lang="en">
   <head>
+    <style>
+      html.app-booting #root { visibility: hidden; }
+      #app-startup {
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: linear-gradient(135deg, #1d4ed8, #2563eb, #1e40af);
+        color: #fff;
+        font: 600 1rem system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      }
+      html:not(.app-booting) #app-startup { display: none; }
+    </style>
+    <script>
+      document.documentElement.classList.add("app-booting");
+      window.setTimeout(() => document.documentElement.classList.remove("app-booting"), 10000);
+    </script>
     <!-- Google Tag Manager -->
     <script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
     new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
@@ -126,6 +145,7 @@
     <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-W3KGK86H"
     height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     <!-- End Google Tag Manager (noscript) -->
+    <div id="app-startup" role="status" aria-live="polite">Loading ROCKCBT</div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

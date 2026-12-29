@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { Link, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -19,9 +19,15 @@ import {
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { supabase } from "@/integrations/supabase/client";
-import logoImg from "@/assets/logo.webp";
 import { clearSavedReferralAttribution, getSavedReferralAttribution, normalizeReferralCode, saveReferralAttribution } from "@/lib/referral";
+import PageLoader from "@/components/PageLoader";
+import Logo from "@/components/Logo";
 import "./Auth.css";
+
+const getPostAuthRedirect = () => {
+  const target = new URLSearchParams(window.location.search).get("redirect");
+  return target && target.startsWith("/") && !target.startsWith("//") ? target : "/dashboard";
+};
 
 const Auth = () => {
   const [mode, setMode] = useState<"login" | "signup" | "forgot">("login");
@@ -39,13 +45,17 @@ const Auth = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
-  const { signIn, signUp } = useAuth();
+  const { signIn, signUp, user, loading: authLoading } = useAuth();
   const { toast } = useToast();
   const navigate = useNavigate();
-  const getPostAuthRedirect = () => {
-    const target = new URLSearchParams(window.location.search).get("redirect");
-    return target && target.startsWith("/") && !target.startsWith("//") ? target : "/dashboard";
-  };
+
+  useEffect(() => {
+    if (!authLoading && user) {
+      navigate(getPostAuthRedirect(), { replace: true });
+    }
+  }, [authLoading, navigate, user]);
+
+  if (authLoading || user) return <PageLoader />;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -69,8 +79,6 @@ const Auth = () => {
         const { error } = await signIn(email, password);
         if (error) {
           toast({ title: "Login failed", description: error.message, variant: "destructive" });
-        } else {
-          navigate(getPostAuthRedirect(), { replace: true });
         }
       } else {
         const referralSource = referralCode && referralCode === initialReferral?.code
@@ -142,10 +150,11 @@ const Auth = () => {
           <div className="absolute -bottom-40 -left-28 h-[40rem] w-[40rem] rounded-full border border-white/[0.08]" />
           <div className="absolute inset-0 bg-gradient-to-tr from-[#60a5fa]/20 via-transparent to-transparent" />
         </div>
-        <div className="auth-brand-logo relative z-10 flex items-center gap-3">
-          <img src={logoImg} alt="ROCKCBT" width={120} height={120} className="shrink-0 rounded-2xl bg-white object-contain shadow-lg" />
-          <span className="text-lg font-bold tracking-tight">ROCKCBT</span>
-        </div>
+        <Logo
+          size="lg"
+          showText
+          className="auth-brand-logo relative z-10 gap-3 [&_img]:rounded-2xl [&_img]:bg-white [&_img]:shadow-lg"
+        />
 
         <div className="auth-brand-copy relative z-10 max-w-[520px]">
           <p className="auth-brand-kicker mb-3 text-xs font-bold uppercase tracking-[0.2em] text-white/65">Prepare · Practice · Achieve</p>

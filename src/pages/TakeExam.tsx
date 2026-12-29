@@ -418,6 +418,7 @@ const TakeExam = () => {
               <button
                 key={label}
                 onClick={() => selectAnswer(label)}
+                aria-label={`Option ${label}: ${optionText}`}
                 className={cn(
                   "w-full text-left p-3 rounded-xl border text-base transition-all flex items-center gap-3",
                   selected ? "border-primary bg-primary/5 font-medium" : "border-border/50 hover:border-primary/30"

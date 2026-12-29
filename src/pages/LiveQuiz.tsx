@@ -1,4 +1,4 @@
-﻿import { useState, useEffect } from "react";
+﻿import { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
@@ -8,13 +8,16 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ArrowLeft, Users, Plus, LogIn, Loader2, Copy, Share2, Crown, CheckCircle2, CreditCard, Shield } from "lucide-react";
+import { ArrowLeft, Users, Plus, LogIn, Loader2, Copy, Share2, Crown, CheckCircle2, CreditCard, Shield, History } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { motion, useReducedMotion } from "framer-motion";
 import { SUBJECTS } from "@/lib/subjects";
 import { SDASHAPI_SUBJECTS } from "@/lib/sdashapi";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { StudyRoomBackground } from "@/components/StudyRoomScene";
+import LiveQuizHostHistory, {
+  type LiveQuizHostHistoryRoom,
+} from "@/components/LiveQuizHostHistory";
 
 import "./LiveQuiz.css";
 
@@ -32,6 +35,7 @@ type LiveQuizQuestionInput = {
   correct_answer: string;
   explanation?: string;
   exam_hint?: string;
+  topic?: string;
 };
 
 const AI_LIVE_QUIZ_SUBJECTS = [...new Set([
@@ -58,14 +62,84 @@ async function getFunctionErrorMessage(
 const isQuizDifficulty = (value: string): value is QuizDifficulty =>
   value === "easy" || value === "medium" || value === "hard" || value === "mixed";
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+const requiredHistoryString = (value: unknown, field: string): string => {
+  if (typeof value !== "string" || !value.trim()) {
+    throw new Error(`Quiz history returned an invalid ${field}.`);
+  }
+  return value;
+};
+
+const parseHostHistory = (value: unknown): LiveQuizHostHistoryRoom[] => {
+  if (!Array.isArray(value)) throw new Error("Quiz history returned an invalid response.");
+
+  return value.map((item) => {
+    if (
+      !isRecord(item) ||
+      !Array.isArray(item.participants) ||
+      (item.quiz_type !== "general" && item.quiz_type !== "examination") ||
+      (typeof item.exam_year !== "number" && item.exam_year !== null) ||
+      typeof item.num_questions !== "number" ||
+      (item.ended_at !== null && typeof item.ended_at !== "string") ||
+      (item.status !== undefined && !["waiting", "live", "paused", "ended"].includes(String(item.status))) ||
+      (item.can_delete !== undefined && typeof item.can_delete !== "boolean") ||
+      (item.participant_count !== undefined &&
+        (typeof item.participant_count !== "number" || !Number.isInteger(item.participant_count) || item.participant_count < 0))
+    ) {
+      throw new Error("Quiz history returned incomplete session details.");
+    }
+
+    const participants = item.participants.map((participant) => {
+      if (
+        !isRecord(participant) ||
+        typeof participant.score !== "number" ||
+        typeof participant.user_id !== "string"
+      ) {
+        throw new Error("Quiz history returned invalid learner scores.");
+      }
+      return {
+        user_id: participant.user_id,
+        display_name: requiredHistoryString(participant.display_name, "learner name"),
+        score: participant.score,
+      };
+    });
+
+    return {
+      id: requiredHistoryString(item.id, "session ID"),
+      room_code: requiredHistoryString(item.room_code, "room code"),
+      subject: requiredHistoryString(item.subject, "subject"),
+      quiz_type: item.quiz_type,
+      examination: typeof item.examination === "string" ? item.examination : null,
+      exam_year: typeof item.exam_year === "number" ? item.exam_year : null,
+      num_questions: item.num_questions,
+      created_at: requiredHistoryString(item.created_at, "creation date"),
+      ended_at: typeof item.ended_at === "string" ? item.ended_at : null,
+      status: item.status === "waiting" || item.status === "live" || item.status === "paused"
+        ? item.status
+        : "ended",
+      participant_count: typeof item.participant_count === "number"
+        ? item.participant_count
+        : participants.length,
+      can_delete: item.can_delete === true,
+      participants,
+    };
+  });
+};
+
 const LiveQuiz = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
   const { toast } = useToast();
   const shouldReduceMotion = useReducedMotion();
 
-  const [view, setView] = useState<"menu" | "create" | "join">("menu");
+  const [view, setView] = useState<"menu" | "create" | "join" | "history">("menu");
   const [loading, setLoading] = useState(false);
+  const [hostHistory, setHostHistory] = useState<LiveQuizHostHistoryRoom[]>([]);
+  const [hostHistoryLoading, setHostHistoryLoading] = useState(false);
+  const [hostHistoryError, setHostHistoryError] = useState("");
+  const [deletingHostRoomId, setDeletingHostRoomId] = useState<string | null>(null);
   const [profile, setProfile] = useState<{ is_subscribed: boolean; free_live_quiz_used: number; full_name: string | null }>({ is_subscribed: false, free_live_quiz_used: 0, full_name: null });
   const [showPaywall, setShowPaywall] = useState(false);
   const [availableSubjects, setAvailableSubjects] = useState<string[] | null>(null);
@@ -127,6 +201,53 @@ const LiveQuiz = () => {
     setShowPaywall(true);
     return false;
   };
+
+  const loadHostHistory = useCallback(async () => {
+    if (!user) return;
+    setHostHistoryLoading(true);
+    setHostHistoryError("");
+    try {
+      const { data, error } = await supabase.functions.invoke("live-quiz", {
+        body: { action: "host-history" },
+      });
+      if (error) throw new Error(await getFunctionErrorMessage(error, "Could not load your past quizzes."));
+      if (data?.error) throw new Error(data.error);
+      setHostHistory(parseHostHistory(data?.history));
+    } catch (error) {
+      setHostHistoryError(error instanceof Error ? error.message : "Could not load your past quizzes.");
+    } finally {
+      setHostHistoryLoading(false);
+    }
+  }, [user]);
+
+  const deleteHostHistoryRoom = useCallback(async (roomId: string): Promise<boolean> => {
+    if (!user || deletingHostRoomId) return false;
+    setDeletingHostRoomId(roomId);
+    try {
+      const { data, error } = await supabase.functions.invoke("live-quiz", {
+        body: { action: "delete-ended-room", room_id: roomId },
+      });
+      if (error) throw new Error(await getFunctionErrorMessage(error, "Could not delete the completed quiz."));
+      if (data?.error) throw new Error(data.error);
+      if (data?.deleted !== true) throw new Error("The server did not confirm quiz deletion.");
+      toast({ title: "Quiz permanently deleted", description: "Its saved quiz data and reports were removed." });
+      await loadHostHistory();
+      return true;
+    } catch (error) {
+      toast({
+        title: "Could not delete quiz",
+        description: error instanceof Error ? error.message : "Please try again.",
+        variant: "destructive",
+      });
+      return false;
+    } finally {
+      setDeletingHostRoomId(null);
+    }
+  }, [deletingHostRoomId, loadHostHistory, toast, user]);
+
+  useEffect(() => {
+    if (view === "history") void loadHostHistory();
+  }, [loadHostHistory, view]);
 
   const handleCreate = async () => {
     if (!user || !subject) {
@@ -271,7 +392,7 @@ const LiveQuiz = () => {
         }
       />
 
-      <main className="relative z-10 mx-auto flex w-full min-w-0 max-w-6xl flex-col items-center space-y-6 px-4 pb-[calc(7rem+env(safe-area-inset-bottom,0px))] pt-6 sm:px-6 sm:pb-10 sm:pt-8 md:px-8">
+      <main className="relative z-10 mx-auto flex w-full min-w-0 max-w-6xl flex-col items-center space-y-6 px-4 pb-8 pt-6 sm:px-6 sm:pb-10 sm:pt-8 md:px-8">
         {view === "menu" && (
           <motion.div initial={shouldReduceMotion ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: shouldReduceMotion ? 0 : 0.2 }} className="mx-auto grid w-full min-w-0 max-w-3xl grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5">
             <div className="col-span-full mb-2 space-y-3 rounded-3xl border border-primary/10 bg-gradient-to-br from-card via-card to-primary/[0.06] px-5 py-7 text-center shadow-sm sm:mb-3 sm:px-8 sm:py-9">
@@ -305,6 +426,23 @@ const LiveQuiz = () => {
                 </div>
               </CardContent>
             </Card>
+
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setView("history")}
+              className="col-span-full h-auto min-h-[84px] justify-start gap-4 whitespace-normal rounded-3xl border border-primary/10 bg-card p-5 text-left text-foreground shadow-sm hover:border-primary/35 hover:bg-card sm:p-6"
+            >
+              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+                <History aria-hidden="true" className="h-5 w-5" />
+              </span>
+              <span className="min-w-0">
+                <span className="block font-bold text-base tracking-tight">Quiz history &amp; reports</span>
+                <span className="mt-1 block text-sm font-normal leading-5 text-muted-foreground">
+                  Review recent sessions, learner scores, and topic reports.
+                </span>
+              </span>
+            </Button>
           </motion.div>
         )}
 
@@ -443,6 +581,7 @@ const LiveQuiz = () => {
                     <p className="break-words text-sm font-semibold">{index + 1}. {question.question_text}</p>
                     {(["a", "b", "c", "d", "e"] as const).map(option => { const value = question[`option_${option}` as keyof LiveQuizQuestionInput]; return value ? <p key={option} className="break-words text-sm text-muted-foreground">{option.toUpperCase()}. {value}</p> : null; })}
                     <p className="break-words text-sm text-primary">Answer: {question.correct_answer}</p>
+                    <p className="break-words text-xs font-semibold text-muted-foreground">Topic: {question.topic || aiTopic}</p>
                   </div>)}
                 </div>
                 <Button type="button" variant="outline" className="w-full rounded-xl" onClick={() => setGeneratedQuestions(null)}>Regenerate questions</Button>
@@ -469,6 +608,18 @@ const LiveQuiz = () => {
               {loading ? <><Loader2 className="h-4 w-4 animate-spin mr-2" /> Joining...</> : "Join Room"}
             </Button>
           </motion.div>
+        )}
+
+        {view === "history" && (
+          <LiveQuizHostHistory
+            history={hostHistory}
+            loading={hostHistoryLoading}
+            error={hostHistoryError}
+            deletingRoomId={deletingHostRoomId}
+            onRetry={() => void loadHostHistory()}
+            onOpenReport={(code) => navigate(`/quiz-room/${encodeURIComponent(code)}`)}
+            onDelete={deleteHostHistoryRoom}
+          />
         )}
       </main>
 

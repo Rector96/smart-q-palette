@@ -44,6 +44,7 @@ const SelectSubjects = () => {
   const [searchParams] = useSearchParams();
   const mode = (searchParams.get("mode") || "practice") as ExamMode;
   const preselected = searchParams.get("subject");
+  const focusTopic = searchParams.get("topic")?.trim() || "";
   const navigate = useNavigate();
   const { toast } = useToast();
   const shouldReduceMotion = useReducedMotion();
@@ -216,6 +217,7 @@ const SelectSubjects = () => {
       ...(isTimedMode ? { timer: String(parsedCustomMinutes) } : {}),
       adaptive: String(adaptivePractice && catalogProvider === "local" && (mode === "practice" || mode === "revision")),
       provider: catalogProvider === "sdashapi" ? "sdashapi" : "local",
+      ...(focusTopic ? { topic: focusTopic } : {}),
     });
     navigate(`/exam?${params.toString()}`);
   };
@@ -235,7 +237,14 @@ const SelectSubjects = () => {
         </div>
       </header>
 
-      <main className="relative z-10 max-w-3xl mx-auto px-4 pt-4 pb-28 sm:pt-6 sm:pb-8">
+      <main className="relative z-10 max-w-3xl mx-auto px-4 pt-4 pb-8 sm:pt-6 sm:pb-8">
+        {focusTopic && (
+          <section className="mb-5 rounded-2xl border border-blue-200 bg-blue-50 p-4 sm:p-5" aria-label="Focused topic practice">
+            <p className="text-xs font-bold uppercase tracking-wider text-blue-800">Focused practice</p>
+            <h2 className="mt-1 break-words text-lg font-extrabold text-slate-950">{focusTopic}</h2>
+            <p className="mt-1 text-sm leading-5 text-slate-600">Your practice set will focus on this topic where published questions are available.</p>
+          </section>
+        )}
         <div className="relative mb-4 overflow-hidden rounded-2xl border border-white/80 bg-white/70 p-4 shadow-sm backdrop-blur-sm sm:mb-5 sm:p-5">
           <div className="relative z-10 w-[calc(100%-5rem)] sm:w-[calc(100%-8rem)]">
             <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-primary">Your study room</p>

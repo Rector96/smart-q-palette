@@ -62,7 +62,9 @@ export default function AdminBlogEditorPage() {
         reviewed_at: post.reviewed_at ? new Date(post.reviewed_at).toISOString().slice(0, 10) : "",
         category_id: post.category_id ?? "", cover_image_path: post.cover_image_path ?? "",
         cover_image_alt: post.cover_image_alt ?? "",
-        cover_image_width: post.cover_image_width ?? 100,
+        cover_image_width: ([25, 50, 75, 100] as const).find(
+          (width) => width === post.cover_image_width,
+        ) ?? 100,
         cover_image_alignment: post.cover_image_alignment ?? "center",
         cover_image_caption: post.cover_image_caption ?? "",
       };
