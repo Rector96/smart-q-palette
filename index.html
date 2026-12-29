@@ -11,8 +11,6 @@
         align-items: center;
         justify-content: center;
         background: linear-gradient(135deg, #1d4ed8, #2563eb, #1e40af);
-        color: #fff;
-        font: 600 1rem system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
       }
       html:not(.app-booting) #app-startup { display: none; }
     </style>
@@ -145,7 +143,9 @@
     <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-W3KGK86H"
     height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
     <!-- End Google Tag Manager (noscript) -->
-    <div id="app-startup" role="status" aria-live="polite">Loading ROCKCBT</div>
+    <div id="app-startup" role="status" aria-live="polite" aria-label="Loading">
+      <img src="/logo.png" alt="" width="120" height="120">
+    </div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
