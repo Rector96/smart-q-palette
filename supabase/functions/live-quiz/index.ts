@@ -36,7 +36,8 @@ function statusFor(message: string): number {
     code.includes("LIVE_QUIZ_LIMIT_REACHED") ||
     code.includes("LIVE_QUIZ_PARTICIPANT_LIMIT_REACHED") ||
     code.includes("HOST_ONLY") ||
-    code.includes("NOT_A_PARTICIPANT")
+    code.includes("NOT_A_PARTICIPANT") ||
+    code.includes("HOST_CANNOT_LEAVE")
   ) return 403;
 
   if (
@@ -51,7 +52,9 @@ function statusFor(message: string): number {
     code.includes("LATE_JOIN_DISABLED") ||
     code.includes("ALREADY") ||
     code.includes("QUIZ_EXPIRED") ||
-    code.includes("QUIZ_ENDED")
+    code.includes("QUIZ_ENDED") ||
+    code.includes("QUIZ_NOT_SUBMITTED") ||
+    code.includes("PARTICIPANT_LEFT")
   ) return 409;
 
   if (
@@ -614,7 +617,7 @@ let questions: GeneratedQuizQuestion[] | null = null;
         return respond({ error: "This quiz session has expired." }, 410);
       }
       const { data: participants, error: participantsError } = await admin.from("quiz_participants")
-        .select("id,user_id,display_name,score,is_connected,joined_at,is_submitted,submitted_at")
+        .select("id,user_id,display_name,score,is_connected,joined_at,is_submitted,submitted_at,left_at")
         .eq("room_id", room.id).order("joined_at", { ascending: true });
       if (participantsError) throw participantsError;
       const isHost = room.host_id === user.id;
@@ -626,6 +629,7 @@ let questions: GeneratedQuizQuestion[] | null = null;
 
       let myAnswers: Array<{ question_index: number; selected_option: string | null }> = [];
       let myIsSubmitted = false;
+      let myHasLeft = false;
       if (isParticipant) {
         const [{ data: answers, error: answerError }, { data: participant, error: participantError }] = await Promise.all([
           admin.from("quiz_answers")
@@ -634,7 +638,7 @@ let questions: GeneratedQuizQuestion[] | null = null;
             .eq("user_id", user.id)
             .order("question_index", { ascending: true }),
           admin.from("quiz_participants")
-            .select("is_submitted")
+            .select("is_submitted,left_at")
             .eq("room_id", room.id)
             .eq("user_id", user.id)
             .maybeSingle(),
@@ -643,6 +647,7 @@ let questions: GeneratedQuizQuestion[] | null = null;
         if (participantError) throw participantError;
         myAnswers = answers ?? [];
         myIsSubmitted = Boolean(participant?.is_submitted);
+        myHasLeft = Boolean(participant?.left_at);
       }
 
       return respond({
@@ -650,6 +655,7 @@ let questions: GeneratedQuizQuestion[] | null = null;
         participants: participants ?? [],
         my_answers: myAnswers,
         my_is_submitted: myIsSubmitted,
+        my_has_left: myHasLeft,
         is_host: isHost,
         is_participant: isParticipant,
       });
@@ -757,6 +763,18 @@ let questions: GeneratedQuizQuestion[] | null = null;
       return respond({ result: data });
     }
 
+    if (action === "leave") {
+      const roomId = typeof body.room_id === "string" ? body.room_id : "";
+      if (!roomId) return respond({ error: "Room ID is required." }, 400);
+
+      const { data, error } = await admin.rpc("live_quiz_leave_participant_internal", {
+        p_user_id: user.id,
+        p_room_id: roomId,
+      });
+
+      if (error) throw error;
+      return respond({ result: data });
+    }
     if (action === "finalize") {
       const roomId = typeof body.room_id === "string" ? body.room_id : "";
       if (!roomId) return respond({ error: "Room ID is required." }, 400);
