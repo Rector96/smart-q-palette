@@ -28,6 +28,10 @@ function shuffle<T>(items: T[]): T[] {
 
 function statusFor(message: string): number {
   const code = message.toUpperCase();
+
+  if (code.includes("ROOM_REQUEST_RATE_LIMITED")) return 429;
+  if (code.includes("ROOM_UNAVAILABLE")) return 410;
+
   if (
     code.includes("LIVE_QUIZ_LIMIT_REACHED") ||
     code.includes("LIVE_QUIZ_PARTICIPANT_LIMIT_REACHED") ||
@@ -42,6 +46,9 @@ function statusFor(message: string): number {
 
   if (
     code.includes("ROOM_FULL") ||
+    code.includes("HOST_PARTICIPATION_DISABLED") ||
+    code.includes("ROOM_LOCKED") ||
+    code.includes("LATE_JOIN_DISABLED") ||
     code.includes("ALREADY") ||
     code.includes("QUIZ_EXPIRED") ||
     code.includes("QUIZ_ENDED")
@@ -84,6 +91,25 @@ Deno.serve(async (req: Request) => {
     }
     const body = requestBody as Record<string, unknown>;
     const action = typeof body.action === "string" ? body.action : "";
+
+    if (action === "join" || action === "get") {
+      const { data: rateLimit, error: rateLimitError } = await admin.rpc(
+        "live_quiz_check_join_rate_limit_internal",
+        {
+          p_user_id: user.id,
+          p_action: action,
+        },
+      );
+
+      if (rateLimitError) throw rateLimitError;
+
+      if (rateLimit?.allowed === false) {
+        return respond({
+          error: "Too many room requests. Please try again shortly.",
+          code: "ROOM_REQUEST_RATE_LIMITED",
+        }, 429);
+      }
+    }
 
     const roomLookup = getLegacyRoomLookup(action, body);
     if (roomLookup?.column === "room_code") {
