@@ -17,28 +17,27 @@ export const useOnlinePresence = (currentPage = "browsing", currentSubject?: str
         .eq("user_id", user.id)
         .single();
 
-      await supabase.from("online_presence").upsert(
-        {
-          user_id: user.id,
-          display_name: profile?.full_name || user.email?.split("@")[0] || "Anonymous",
-          current_page: currentPage,
-          current_subject: currentSubject || null,
-          last_seen: new Date().toISOString(),
-        },
-        { onConflict: "user_id" }
-      );
+      const { error } = await supabase.rpc("set_own_online_presence", {
+        p_display_name: profile?.full_name || user.email?.split("@")[0] || "Anonymous",
+        p_current_page: currentPage,
+        p_current_subject: currentSubject || null,
+      });
+
+      if (error) {
+        console.warn("[Presence] Could not update own online presence:", error);
+      }
     };
 
-    upsertPresence();
+    void upsertPresence();
 
     // Heartbeat every 30s
     intervalRef.current = setInterval(() => {
       if (Date.now() - lastActivityRef.current > 60000) {
         // Inactive for 60s, remove presence
-        supabase.from("online_presence").delete().eq("user_id", user.id).then();
+        void supabase.from("online_presence").delete().eq("user_id", user.id);
         return;
       }
-      upsertPresence();
+      void upsertPresence();
     }, 30000);
 
     // Track user activity
@@ -49,7 +48,7 @@ export const useOnlinePresence = (currentPage = "browsing", currentSubject?: str
 
     // Cleanup on unmount / page leave
     const cleanup = () => {
-      supabase.from("online_presence").delete().eq("user_id", user.id).then();
+      void supabase.from("online_presence").delete().eq("user_id", user.id);
     };
     window.addEventListener("beforeunload", cleanup);
 
