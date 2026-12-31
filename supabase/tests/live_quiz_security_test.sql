@@ -657,7 +657,18 @@ select diag(format(
   coalesce(current_setting('request.jwt.claims', true), 'NULL')
 ));
 select diag(coalesce((
-  select string_agg(format('%s: %s', policyname, coalesce(qual, 'NULL')), E'\\n')
+  select string_agg(
+    format(
+      '%s.%s | permissive=%s | roles=%s | qual=%s | with_check=%s',
+      tablename,
+      policyname,
+      permissive,
+      roles::text,
+      coalesce(qual, 'NULL'),
+      coalesce(with_check, 'NULL')
+    ),
+    E'\\n'
+  )
   from pg_policies
   where schemaname = 'public'
     and tablename in ('quiz_rooms', 'quiz_participants', 'quiz_answers')
