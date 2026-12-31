@@ -646,6 +646,7 @@ select throws_ok(
 
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000002', true);
+select set_config('request.jwt.claims', '{"sub":"10000000-0000-0000-0000-000000000002","role":"authenticated","aud":"authenticated"}', true);
 
 select is(
   (select count(*)::bigint from public.quiz_rooms where id = '20000000-0000-0000-0000-000000000005'),
@@ -681,6 +682,7 @@ select is(
 );
 
 select set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000003', true);
+select set_config('request.jwt.claims', '{"sub":"10000000-0000-0000-0000-000000000003","role":"authenticated","aud":"authenticated"}', true);
 
 select is(
   (select count(*)::bigint
@@ -691,6 +693,7 @@ select is(
 );
 
 select set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000005', true);
+select set_config('request.jwt.claims', '{"sub":"10000000-0000-0000-0000-000000000005","role":"authenticated","aud":"authenticated"}', true);
 
 select is(
   (select count(*)::bigint from public.quiz_rooms where id = '20000000-0000-0000-0000-000000000005'),
@@ -711,6 +714,7 @@ select is(
 );
 
 select set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000001', true);
+select set_config('request.jwt.claims', '{"sub":"10000000-0000-0000-0000-000000000001","role":"authenticated","aud":"authenticated"}', true);
 
 select is(
   (select count(*)::bigint from public.quiz_rooms where id = '20000000-0000-0000-0000-000000000005'),
