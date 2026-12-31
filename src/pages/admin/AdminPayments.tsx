@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Link } from "react-router-dom";
@@ -38,7 +38,7 @@ const AdminPayments = () => {
   const [anonymizedCustomers, setAnonymizedCustomers] = useState<Record<string, boolean>>({});
   const { toast } = useToast();
 
-  const fetchPayments = async () => {
+  const fetchPayments = useCallback(async () => {
     setLoading(true);
     const from = page * PAGE_SIZE;
     const to = from + PAGE_SIZE - 1;
@@ -90,9 +90,9 @@ const AdminPayments = () => {
       }
     }
     setLoading(false);
-  };
+  }, [page, toast]);
 
-  useEffect(() => { void fetchPayments(); }, [page]);
+  useEffect(() => { void fetchPayments(); }, [fetchPayments]);
 
   useEffect(() => {
     let active = true;
@@ -142,8 +142,8 @@ const AdminPayments = () => {
     }
     toast({ title: "Payment verified", description: "The customer's paid access is now active." });
     setSelected(null); setCustomerSearch(""); setCustomers([]); setAmount(""); setReference(""); setNote(""); setPlanId("manual");
-    setPage(0);
-    await fetchPayments();
+    if (page === 0) await fetchPayments();
+    else setPage(0);
   };
 
   const statusVariant = (status: string) => status === "success" ? "default" : status === "pending" ? "secondary" : "destructive";
