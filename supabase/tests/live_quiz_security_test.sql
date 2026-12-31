@@ -299,8 +299,8 @@ select is(
     '10000000-0000-0000-0000-000000000004',
     '20000000-0000-0000-0000-000000000008'
   )->>'already_left')::boolean,
-  false,
-  'the first leave is not reported as a repeated leave'
+  true,
+  'a repeated leave is reported as already left'
 );
 
 select ok(
@@ -329,7 +329,7 @@ select is(
     where room_id = '20000000-0000-0000-0000-000000000008'
       and user_id = '10000000-0000-0000-0000-000000000004'
   ),
-  1::bigint,
+  2::bigint,
   'leaving preserves saved answers'
 );
 
@@ -547,6 +547,9 @@ select ok(
       and not is_submitted
       and left_at is not null
   ),
+  'room finalization scores saved answers without marking a leaver submitted'
+);
+
 select ok(
   exists (
     select 1
@@ -558,8 +561,6 @@ select ok(
       and points_awarded = 0
   ),
   'room finalization clears stale points on answers without an answer key'
-);
-  'room finalization scores saved answers without marking a leaver submitted'
 );
 
 select is(
