@@ -659,9 +659,10 @@ select diag(format(
 select diag(coalesce((
   select string_agg(
     format(
-      '%s.%s | permissive=%s | roles=%s | qual=%s | with_check=%s',
+      '%s.%s | command=%s | permissive=%s | roles=%s | qual=%s | with_check=%s',
       tablename,
       policyname,
+      cmd,
       permissive,
       roles::text,
       coalesce(qual, 'NULL'),
@@ -672,8 +673,8 @@ select diag(coalesce((
   from pg_policies
   where schemaname = 'public'
     and tablename in ('quiz_rooms', 'quiz_participants', 'quiz_answers')
-    and cmd = 'SELECT'
-), 'No SELECT policies found'));
+    and cmd in ('SELECT', 'ALL')
+), 'No SELECT/ALL policies found'));
 
 select diag(format(
   'RLS helper debug: private schema usage=%s, room table SELECT=%s, member helper=%s, host helper=%s, member fixture rows=%s, host fixture rows=%s',
