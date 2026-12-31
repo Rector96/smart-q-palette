@@ -94,13 +94,11 @@ const parseHostHistory = (value: unknown): LiveQuizHostHistoryRoom[] => {
     const participants = item.participants.map((participant) => {
       if (
         !isRecord(participant) ||
-        typeof participant.score !== "number" ||
-        typeof participant.user_id !== "string"
+        typeof participant.score !== "number"
       ) {
         throw new Error("Quiz history returned invalid learner scores.");
       }
       return {
-        user_id: participant.user_id,
         display_name: requiredHistoryString(participant.display_name, "learner name"),
         score: participant.score,
       };

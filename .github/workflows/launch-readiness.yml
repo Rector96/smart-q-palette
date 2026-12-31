@@ -68,3 +68,31 @@ jobs:
 
       - name: Build production bundle
         run: npm run build
+
+  database-security:
+    name: Local Supabase migration and security tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Supabase CLI
+        uses: supabase/setup-cli@v3
+        with:
+          version: v2.stable
+
+      - name: Start isolated local Supabase stack
+        id: start
+        run: supabase start --exclude inbucket
+
+      - name: Apply all migrations to the isolated local database
+        run: supabase db reset --local
+
+      - name: Run Live Quiz database security tests
+        run: supabase test db --local
+
+      - name: Stop local Supabase stack
+        if: always() && steps.start.outcome == 'success'
+        run: supabase stop --no-backup

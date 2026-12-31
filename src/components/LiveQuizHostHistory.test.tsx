@@ -17,8 +17,8 @@ const quizHistory: LiveQuizHostHistoryRoom[] = [{
   participant_count: 2,
   can_delete: true,
   participants: [
-    { user_id: "student-1", display_name: "Amara Okafor", score: 180 },
-    { user_id: "student-2", display_name: "Chinedu Adeyemi", score: 140 },
+    { display_name: "Amara Okafor", score: 180 },
+    { display_name: "Chinedu Adeyemi", score: 140 },
   ],
 }];
 

@@ -3,6 +3,7 @@ import {
   getLegacyRoomLookup,
   shouldBlockAssignedRoomInLegacyLiveQuiz,
 } from "./legacy-room-guard.ts";
+import { sanitizeLiveQuizRosterParticipant } from "../_shared/live-quiz-roster.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -539,8 +540,9 @@ let questions: GeneratedQuizQuestion[] | null = null;
         completedRooms.length > 0
           ? admin
             .from("quiz_participants")
-            .select("room_id,user_id,display_name,score")
+            .select("room_id,display_name,score")
             .in("room_id", completedRooms.map((room) => room.id))
+            .eq("is_submitted", true)
             .order("score", { ascending: false })
             .order("display_name", { ascending: true })
           : Promise.resolve({ data: [], error: null }),
@@ -557,14 +559,12 @@ let questions: GeneratedQuizQuestion[] | null = null;
       }
 
       const participantsByRoom = new Map<string, Array<{
-        user_id: string;
         display_name: string;
         score: number;
       }>>();
       for (const participant of completedParticipantsResult.data ?? []) {
         const roomParticipants = participantsByRoom.get(participant.room_id) ?? [];
         roomParticipants.push({
-          user_id: participant.user_id,
           display_name: participant.display_name,
           score: participant.score,
         });
@@ -616,15 +616,32 @@ let questions: GeneratedQuizQuestion[] | null = null;
       if (new Date(room.expires_at).getTime() <= Date.now() && room.status !== "ended") {
         return respond({ error: "This quiz session has expired." }, 410);
       }
+      const { host_id: hostId, ...safeRoom } = room;
       const { data: participants, error: participantsError } = await admin.from("quiz_participants")
         .select("id,user_id,display_name,score,is_connected,joined_at,is_submitted,submitted_at,left_at")
         .eq("room_id", room.id).order("joined_at", { ascending: true });
       if (participantsError) throw participantsError;
-      const isHost = room.host_id === user.id;
-      const isParticipant = (participants ?? []).some((p) => p.user_id === user.id);
+      const isHost = hostId === user.id;
+      const ownParticipant = (participants ?? []).find((p) => p.user_id === user.id);
+      const hasParticipantRecord = Boolean(ownParticipant);
+      const hasLeft = Boolean(ownParticipant?.left_at);
+      const isParticipant = hasParticipantRecord && (!isHost || room.host_participates);
 
       if (!isHost && !isParticipant) {
         return respond({ error: "You must join this room before viewing it." }, 403);
+      }
+
+      // Departed learners may see their departure screen, not active quiz content.
+      if (!isHost && isParticipant && hasLeft && room.status !== "ended") {
+        return respond({
+          room: { ...safeRoom, questions: [] },
+          participants: [],
+          my_answers: [],
+          my_is_submitted: Boolean(ownParticipant?.is_submitted),
+          my_has_left: true,
+          is_host: false,
+          is_participant: true,
+        });
       }
 
       let myAnswers: Array<{ question_index: number; selected_option: string | null }> = [];
@@ -651,8 +668,10 @@ let questions: GeneratedQuizQuestion[] | null = null;
       }
 
       return respond({
-        room,
-        participants: participants ?? [],
+        room: safeRoom,
+        participants: (participants ?? [])
+          .filter((participant) => !(isHost && !room.host_participates && participant.user_id === user.id))
+          .map((participant) => sanitizeLiveQuizRosterParticipant(participant, user.id, hostId)),
         my_answers: myAnswers,
         my_is_submitted: myIsSubmitted,
         my_has_left: myHasLeft,
@@ -673,38 +692,37 @@ let questions: GeneratedQuizQuestion[] | null = null;
       return respond({ room: data });
     }
 
-        if (action === "results") {
+    if (action === "results") {
       const roomId = typeof body.room_id === "string" ? body.room_id : "";
       if (!roomId) return respond({ error: "Room ID is required." }, 400);
 
       const { data: room, error: roomError } = await admin
         .from("quiz_rooms")
-        .select("id,status,host_id,questions,started_at,duration_seconds")
+        .select("id,status,host_id,host_participates,questions,started_at,duration_seconds")
         .eq("id", roomId)
         .maybeSingle();
 
       if (roomError) throw roomError;
       if (!room) return respond({ error: "ROOM_NOT_FOUND" }, 404);
 
-      if (room.status !== "ended") {
+      const isHost = room.host_id === user.id;
+      if (room.status !== "ended" && !(isHost && room.status === "live")) {
         return respond({ error: "Quiz results are not available yet." }, 403);
       }
 
       const { data: participant, error: participantError } = await admin
         .from("quiz_participants")
-        .select("user_id,submitted_at")
+        .select("user_id,submitted_at,is_submitted")
         .eq("room_id", roomId)
         .eq("user_id", user.id)
         .maybeSingle();
 
       if (participantError) throw participantError;
-      const isHost = room.host_id === user.id;
-      if (!participant && !isHost) {
+      const isParticipant = Boolean(participant) && (!isHost || room.host_participates);
+      if (!isParticipant && !isHost) {
         return respond({ error: "You are not a participant in this quiz." }, 403);
       }
 
-      // Hosts may review the final standings even when they chose not to play.
-      // Never expose another player's private answer history to a host-only viewer.
       let hostAnalytics = undefined;
       if (isHost) {
         const { data, error } = await admin.rpc("live_quiz_host_analytics_internal", {
@@ -715,8 +733,22 @@ let questions: GeneratedQuizQuestion[] | null = null;
         hostAnalytics = data;
       }
 
-      if (!participant) {
-        return respond({ answers: [], is_host: true, is_participant: false, host_analytics: hostAnalytics });
+      if (room.status === "live") {
+        return respond({
+          answers: [],
+          is_host: true,
+          is_participant: isParticipant,
+          host_analytics: hostAnalytics,
+        });
+      }
+
+      if (!isParticipant || !participant || !participant.is_submitted) {
+        return respond({
+          answers: [],
+          is_host: isHost,
+          is_participant: isParticipant,
+          host_analytics: hostAnalytics,
+        });
       }
 
       const { data: answers, error: answersError } = await admin
@@ -863,6 +895,8 @@ let questions: GeneratedQuizQuestion[] | null = null;
           ? "This account is hosting the quiz but is not registered as a player. Join with a player account or enable host participation when creating a new quiz."
           : normalizedMessage.includes("HOST_ONLY")
             ? "Only the quiz host can perform this action."
+            : normalizedMessage.includes("HOST_PARTICIPATION_DISABLED")
+              ? "Host participation was disabled when this quiz was created. You can manage the room, but cannot join as a player."
             : normalizedMessage.includes("ROOM_FULL")
               ? "This 1-vs-1 battle already has two players."
               : normalizedMessage.includes("ROOM_NOT_FOUND")

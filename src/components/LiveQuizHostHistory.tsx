@@ -4,7 +4,6 @@ import { Button } from "@/components/ui/button";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 
 export interface LiveQuizHostHistoryParticipant {
-  user_id: string;
   display_name: string;
   score: number;
 }
@@ -108,7 +107,7 @@ const LiveQuizHostHistory = ({
             </summary>
             <ol className="mt-1 divide-y divide-border/70">
               {room.participants.map((participant, index) => (
-                <li key={participant.user_id} className="flex min-w-0 items-center gap-3 py-2.5">
+                <li key={index} className="flex min-w-0 items-center gap-3 py-2.5">
                   <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-muted text-xs font-bold text-muted-foreground">
                     {index === 0 ? <Trophy aria-label="Top score" className="h-4 w-4 text-amber-600" /> : index + 1}
                   </span>

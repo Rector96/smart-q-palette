@@ -12,10 +12,29 @@ export interface LiveQuizHostParticipantStats {
   display_name: string;
   score: number;
   correct: number;
+  incorrect: number;
   total: number;
   answered: number;
+  unanswered: number;
   accuracy: number;
+  time_used_seconds: number | null;
   topics: LiveQuizTopicStats[];
+  question_review: LiveQuizHostQuestionReview[];
+}
+
+export interface LiveQuizHostQuestionReview {
+  question_index: number;
+  topic: string;
+  question_text: string;
+  passage: string | null;
+  diagram_url: string | null;
+  options: Record<string, string>;
+  selected_option: string | null;
+  correct_answer: string | null;
+  is_correct: boolean;
+  answered: boolean;
+  explanation: string | null;
+  exam_hint: string | null;
 }
 
 export interface LiveQuizHostAnalytics {

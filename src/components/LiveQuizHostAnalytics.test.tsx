@@ -36,12 +36,31 @@ const analytics = {
       display_name: "Amara Okafor",
       score: 30,
       correct: 3,
+      incorrect: 2,
       total: 5,
       answered: 5,
+      unanswered: 0,
       accuracy: 60,
+      time_used_seconds: 125,
       topics: [
         { topic: "Cell Biology", correct: 1, total: 3, answered: 3, accuracy: 33 },
         { topic: "Genetics", correct: 2, total: 2, answered: 2, accuracy: 100 },
+      ],
+      question_review: [
+        {
+          question_index: 0,
+          topic: "Cell Biology",
+          question_text: "Which organelle produces energy?",
+          passage: null,
+          diagram_url: null,
+          options: { A: "Nucleus", B: "Mitochondrion" },
+          selected_option: "B",
+          correct_answer: "B",
+          is_correct: true,
+          answered: true,
+          explanation: "Mitochondria produce ATP.",
+          exam_hint: null,
+        },
       ],
     },
   ],
@@ -74,6 +93,18 @@ describe("LiveQuizHostAnalytics PDF exports", () => {
       expect(mocks.downloadLiveQuizParticipantPdf).toHaveBeenCalledWith(report, analytics.participants[0]);
     });
     expect(mocks.toast).toHaveBeenCalledWith(expect.objectContaining({ title: "Learner report downloaded" }));
+  });
+
+  it("shows submitted performance and question review", () => {
+    render(<LiveQuizHostAnalytics analytics={analytics} report={report} />);
+
+    fireEvent.click(screen.getByText("Amara Okafor"));
+
+    expect(screen.getByText("Time used")).toBeInTheDocument();
+    expect(screen.getByText("2:05")).toBeInTheDocument();
+    fireEvent.click(screen.getByText("Review answers (1 questions)"));
+    expect(screen.getByText("Which organelle produces energy?")).toBeInTheDocument();
+    expect(screen.getByText("B. Mitochondrion · Correct answer · Selected")).toBeInTheDocument();
   });
 
   it("surfaces logo or PDF generation failures to the host", async () => {
