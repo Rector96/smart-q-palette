@@ -13,6 +13,17 @@ values
   ('10000000-0000-0000-0000-000000000004', 'authenticated', 'authenticated', 'live-player-new@example.test', '', now(), '{}'::jsonb, '{}'::jsonb, now(), now()),
   ('10000000-0000-0000-0000-000000000005', 'authenticated', 'authenticated', 'live-outsider@example.test', '', now(), '{}'::jsonb, '{}'::jsonb, now(), now());
 
+-- The active-session restrictive policy requires a profile and a matching
+-- auth.sessions row referenced by the JWT session_id claim. Profiles are
+-- created by the auth.users trigger; seed deterministic sessions for tests.
+insert into auth.sessions (id, user_id)
+values
+  ('30000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001'),
+  ('30000000-0000-0000-0000-000000000002', '10000000-0000-0000-0000-000000000002'),
+  ('30000000-0000-0000-0000-000000000003', '10000000-0000-0000-0000-000000000003'),
+  ('30000000-0000-0000-0000-000000000004', '10000000-0000-0000-0000-000000000004'),
+  ('30000000-0000-0000-0000-000000000005', '10000000-0000-0000-0000-000000000005');
+
 insert into public.quiz_rooms (
   id, host_id, subject, game_mode, num_questions, time_per_question,
   room_code, expires_at, questions, status, is_locked, allow_late_join,
@@ -646,7 +657,7 @@ select throws_ok(
 
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000002', true);
-select set_config('request.jwt.claims', '{"sub":"10000000-0000-0000-0000-000000000002","role":"authenticated","aud":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"10000000-0000-0000-0000-000000000002","role":"authenticated","aud":"authenticated","session_id":"30000000-0000-0000-0000-000000000002"}', true);
 
 select diag(format(
   'RLS debug: current_user=%s, session_user=%s, auth.uid=%s, claim.sub=%s, claims=%s',
@@ -729,7 +740,7 @@ select is(
 );
 
 select set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000003', true);
-select set_config('request.jwt.claims', '{"sub":"10000000-0000-0000-0000-000000000003","role":"authenticated","aud":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"10000000-0000-0000-0000-000000000003","role":"authenticated","aud":"authenticated","session_id":"30000000-0000-0000-0000-000000000003"}', true);
 
 select is(
   (select count(*)::bigint
@@ -740,7 +751,7 @@ select is(
 );
 
 select set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000005', true);
-select set_config('request.jwt.claims', '{"sub":"10000000-0000-0000-0000-000000000005","role":"authenticated","aud":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"10000000-0000-0000-0000-000000000005","role":"authenticated","aud":"authenticated","session_id":"30000000-0000-0000-0000-000000000005"}', true);
 
 select is(
   (select count(*)::bigint from public.quiz_rooms where id = '20000000-0000-0000-0000-000000000005'),
@@ -761,7 +772,7 @@ select is(
 );
 
 select set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000001', true);
-select set_config('request.jwt.claims', '{"sub":"10000000-0000-0000-0000-000000000001","role":"authenticated","aud":"authenticated"}', true);
+select set_config('request.jwt.claims', '{"sub":"10000000-0000-0000-0000-000000000001","role":"authenticated","aud":"authenticated","session_id":"30000000-0000-0000-0000-000000000001"}', true);
 
 select is(
   (select count(*)::bigint from public.quiz_rooms where id = '20000000-0000-0000-0000-000000000005'),
