@@ -664,6 +664,25 @@ select diag(coalesce((
     and cmd = 'SELECT'
 ), 'No SELECT policies found'));
 
+select diag(format(
+  'RLS helper debug: private schema usage=%s, room table SELECT=%s, member helper=%s, host helper=%s, member fixture rows=%s, host fixture rows=%s',
+  has_schema_privilege(current_user, 'private', 'USAGE'),
+  has_table_privilege(current_user, 'public.quiz_rooms', 'SELECT'),
+  private.is_live_quiz_member('20000000-0000-0000-0000-000000000005'::uuid, auth.uid()),
+  private.is_live_quiz_host('20000000-0000-0000-0000-000000000005'::uuid, auth.uid()),
+  (select count(*) from public.quiz_participants where room_id = '20000000-0000-0000-0000-000000000005'),
+  (select count(*) from public.quiz_rooms where id = '20000000-0000-0000-0000-000000000005')
+));
+select diag(format(
+  'RLS table flags: rooms enabled=%s forced=%s; participants enabled=%s forced=%s; answers enabled=%s forced=%s',
+  (select relrowsecurity from pg_class where oid='public.quiz_rooms'::regclass),
+  (select relforcerowsecurity from pg_class where oid='public.quiz_rooms'::regclass),
+  (select relrowsecurity from pg_class where oid='public.quiz_participants'::regclass),
+  (select relforcerowsecurity from pg_class where oid='public.quiz_participants'::regclass),
+  (select relrowsecurity from pg_class where oid='public.quiz_answers'::regclass),
+  (select relforcerowsecurity from pg_class where oid='public.quiz_answers'::regclass)
+));
+
 select is(
   (select count(*)::bigint from public.quiz_rooms where id = '20000000-0000-0000-0000-000000000005'),
   1::bigint,
