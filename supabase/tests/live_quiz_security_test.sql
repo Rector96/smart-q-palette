@@ -648,6 +648,22 @@ set local role authenticated;
 select set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000002', true);
 select set_config('request.jwt.claims', '{"sub":"10000000-0000-0000-0000-000000000002","role":"authenticated","aud":"authenticated"}', true);
 
+select diag(format(
+  'RLS debug: current_user=%s, session_user=%s, auth.uid=%s, claim.sub=%s, claims=%s',
+  current_user,
+  session_user,
+  coalesce(auth.uid()::text, 'NULL'),
+  coalesce(current_setting('request.jwt.claim.sub', true), 'NULL'),
+  coalesce(current_setting('request.jwt.claims', true), 'NULL')
+));
+select diag(coalesce((
+  select string_agg(format('%s: %s', policyname, coalesce(qual, 'NULL')), E'\\n')
+  from pg_policies
+  where schemaname = 'public'
+    and tablename in ('quiz_rooms', 'quiz_participants', 'quiz_answers')
+    and cmd = 'SELECT'
+), 'No SELECT policies found'));
+
 select is(
   (select count(*)::bigint from public.quiz_rooms where id = '20000000-0000-0000-0000-000000000005'),
   1::bigint,
