@@ -225,7 +225,7 @@ const AdminPayments = () => {
                       <TableCell className="whitespace-nowrap text-sm text-muted-foreground">{new Date(p.created_at).toLocaleDateString()}</TableCell>
                     </TableRow>)}
                     {!loading && payments.length === 0 && <TableRow><TableCell colSpan={9} className="py-10 text-center text-sm text-muted-foreground">No payment records yet.</TableCell></TableRow>}
-                    {loading && <TableRow><TableCell colSpan={6} className="py-10 text-center text-xs text-muted-foreground">Loading payment history…</TableCell></TableRow>}
+                    {loading && <TableRow><TableCell colSpan={9} className="py-10 text-center text-xs text-muted-foreground">Loading payment history…</TableCell></TableRow>}
                   </TableBody>
                 </Table>
               </div>
