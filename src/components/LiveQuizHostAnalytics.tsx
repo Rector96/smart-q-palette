@@ -200,6 +200,23 @@ const LiveQuizHostAnalytics = ({ analytics, report }: Props) => {
                       : <Download aria-hidden="true" className="mr-2 h-4 w-4" />}
                     {downloadingParticipantId === participant.user_id ? "Preparing learner PDF…" : "Download learner PDF"}
                   </Button>
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                    {[
+                      ["Answered", `${participant.answered}/${participant.total}`],
+                      ["Incorrect", String(participant.incorrect)],
+                      ["Unanswered", String(participant.unanswered)],
+                      ["Accuracy", `${participant.accuracy}%`],
+                      ["Score", `${participant.score} pts`],
+                      ["Time used", participant.time_used_seconds === null
+                        ? "Unavailable"
+                        : `${Math.floor(participant.time_used_seconds / 60)}:${String(participant.time_used_seconds % 60).padStart(2, "0")}`],
+                    ].map(([label, value]) => (
+                      <div key={label} className="rounded-xl bg-slate-50 p-3">
+                        <p className="text-[11px] font-semibold text-slate-500">{label}</p>
+                        <p className="mt-1 text-sm font-extrabold text-slate-900">{value}</p>
+                      </div>
+                    ))}
+                  </div>
                   {participant.topics.map((topic) => (
                     <div key={topic.topic}>
                       <div className="mb-1 flex items-start justify-between gap-2">
@@ -212,6 +229,49 @@ const LiveQuizHostAnalytics = ({ analytics, report }: Props) => {
                       {topic.answered < 3 && <p className="mt-1 text-[11px] text-slate-500">Early signal · {topic.answered} answered</p>}
                     </div>
                   ))}
+                  {participant.question_review.length > 0 && (
+                    <details className="rounded-xl border border-slate-200 bg-white">
+                      <summary className="cursor-pointer p-3 text-sm font-bold text-slate-800">
+                        Review answers ({participant.question_review.length} questions)
+                      </summary>
+                      <ol className="space-y-3 border-t border-slate-100 p-3">
+                        {participant.question_review.map((question) => (
+                          <li key={question.question_index} className="rounded-lg bg-slate-50 p-3">
+                            <p className="text-xs font-bold text-slate-500">
+                              Question {question.question_index + 1} · {question.topic}
+                            </p>
+                            {question.passage && <p className="mt-2 whitespace-pre-wrap text-sm text-slate-700">{question.passage}</p>}
+                            <p className="mt-2 text-sm font-semibold text-slate-900">{question.question_text}</p>
+                            {question.diagram_url && (
+                              <img
+                                src={question.diagram_url}
+                                alt={`Question ${question.question_index + 1} diagram`}
+                                className="mt-2 max-h-48 rounded-lg object-contain"
+                                loading="lazy"
+                              />
+                            )}
+                            <ul className="mt-2 space-y-1">
+                              {Object.entries(question.options).map(([key, text]) => (
+                                <li key={key} className={`text-xs ${
+                                  key === question.correct_answer
+                                    ? "font-bold text-emerald-700"
+                                    : key === question.selected_option
+                                    ? "font-bold text-rose-700"
+                                    : "text-slate-600"
+                                }`}>
+                                  {key}. {text}
+                                  {key === question.correct_answer ? " · Correct answer" : ""}
+                                  {key === question.selected_option ? " · Selected" : ""}
+                                </li>
+                              ))}
+                            </ul>
+                            {question.explanation && <p className="mt-2 text-xs text-slate-700">{question.explanation}</p>}
+                            {question.exam_hint && <p className="mt-1 text-xs text-slate-500">{question.exam_hint}</p>}
+                          </li>
+                        ))}
+                      </ol>
+                    </details>
+                  )}
                 </div>
               </details>
             ))}

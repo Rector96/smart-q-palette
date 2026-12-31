@@ -21,18 +21,10 @@ import {
   type LiveQuizHostAnalytics as HostAnalytics,
   type LiveQuizTopicStats,
 } from "../../supabase/functions/_shared/live-quiz-analytics";
+import type { LiveQuizRosterParticipant } from "../../supabase/functions/_shared/live-quiz-roster";
 import "./QuizRoom.css";
 
-interface Participant {
-  id: string;
-  user_id: string;
-  display_name: string;
-  score: number;
-  is_connected: boolean;
-  is_submitted?: boolean;
-  submitted_at?: string | null;
-  left_at?: string | null;
-}
+type Participant = LiveQuizRosterParticipant;
 
 interface QuizQuestion {
   id: string;
@@ -52,7 +44,6 @@ interface QuizQuestion {
 
 interface QuizRoomState {
   id: string;
-  host_id: string;
   room_code: string;
   subject: string;
   quiz_type: "general" | "examination";
@@ -113,6 +104,24 @@ const isLiveQuizTopicStats = (value: unknown): value is LiveQuizTopicStats => {
   return true;
 };
 
+const isLiveQuizQuestionReview = (value: unknown): value is HostAnalytics["participants"][number]["question_review"][number] => {
+  if (!isRecord(value) ||
+      typeof value.question_index !== "number" || !Number.isInteger(value.question_index) ||
+      typeof value.topic !== "string" ||
+      typeof value.question_text !== "string" ||
+      !isRecord(value.options) ||
+      !Object.values(value.options).every((option) => typeof option === "string") ||
+      (value.passage !== null && typeof value.passage !== "string") ||
+      (value.diagram_url !== null && typeof value.diagram_url !== "string") ||
+      (value.selected_option !== null && typeof value.selected_option !== "string") ||
+      (value.correct_answer !== null && typeof value.correct_answer !== "string") ||
+      typeof value.is_correct !== "boolean" ||
+      typeof value.answered !== "boolean" ||
+      (value.explanation !== null && typeof value.explanation !== "string") ||
+      (value.exam_hint !== null && typeof value.exam_hint !== "string")) return false;
+  return true;
+};
+
 const parseLiveQuizHostAnalytics = (value: unknown): HostAnalytics | null => {
   if (!isRecord(value) || !Array.isArray(value.participants) || !Array.isArray(value.topics)) return null;
   if (!value.topics.every(isLiveQuizTopicStats)) return null;
@@ -123,24 +132,39 @@ const parseLiveQuizHostAnalytics = (value: unknown): HostAnalytics | null => {
         typeof candidate.display_name !== "string" ||
         typeof candidate.score !== "number" || !Number.isInteger(candidate.score) ||
         typeof candidate.correct !== "number" || !Number.isInteger(candidate.correct) ||
+        typeof candidate.incorrect !== "number" || !Number.isInteger(candidate.incorrect) ||
         typeof candidate.total !== "number" || !Number.isInteger(candidate.total) ||
         typeof candidate.answered !== "number" || !Number.isInteger(candidate.answered) ||
+        typeof candidate.unanswered !== "number" || !Number.isInteger(candidate.unanswered) ||
         typeof candidate.accuracy !== "number" || !Number.isInteger(candidate.accuracy) ||
-        candidate.score < 0 || candidate.correct < 0 || candidate.total < 0 ||
+        (candidate.time_used_seconds !== null &&
+          (typeof candidate.time_used_seconds !== "number" ||
+            !Number.isInteger(candidate.time_used_seconds) ||
+            candidate.time_used_seconds < 0)) ||
+        candidate.score < 0 || candidate.correct < 0 || candidate.incorrect < 0 ||
+        candidate.total < 0 || candidate.unanswered < 0 ||
         candidate.answered < 0 || candidate.correct > candidate.answered ||
+        candidate.incorrect !== candidate.answered - candidate.correct ||
+        candidate.unanswered !== candidate.total - candidate.answered ||
         candidate.answered > candidate.total || candidate.accuracy < 0 ||
         candidate.accuracy > 100 ||
         !Array.isArray(candidate.topics) ||
-        !candidate.topics.every(isLiveQuizTopicStats)) return null;
+        !candidate.topics.every(isLiveQuizTopicStats) ||
+        !Array.isArray(candidate.question_review) ||
+        !candidate.question_review.every(isLiveQuizQuestionReview)) return null;
     participants.push({
       user_id: candidate.user_id,
       display_name: candidate.display_name,
       score: candidate.score,
       correct: candidate.correct,
+      incorrect: candidate.incorrect,
       total: candidate.total,
       answered: candidate.answered,
+      unanswered: candidate.unanswered,
       accuracy: candidate.accuracy,
+      time_used_seconds: candidate.time_used_seconds,
       topics: candidate.topics,
+      question_review: candidate.question_review,
     });
   }
   return { participants, topics: value.topics };
@@ -150,7 +174,6 @@ const parseQuizRoom = (value: unknown): QuizRoomState | null => {
   if (!isRecord(value) || !Array.isArray(value.questions) || !value.questions.every(isQuizQuestion)) return null;
   if (
     typeof value.id !== "string" ||
-    typeof value.host_id !== "string" ||
     typeof value.room_code !== "string" ||
     typeof value.subject !== "string" ||
     typeof value.status !== "string" ||
@@ -160,7 +183,6 @@ const parseQuizRoom = (value: unknown): QuizRoomState | null => {
   ) return null;
   return {
     id: value.id,
-    host_id: value.host_id,
     room_code: value.room_code,
     subject: value.subject,
     quiz_type: value.quiz_type === "examination" ? "examination" : "general",
@@ -226,6 +248,32 @@ const writePendingQuizAnswers = (roomId: string, userId: string, answers: Pendin
   }
 };
 
+interface RoomEndConfirmationProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onConfirm: () => void;
+  ending: boolean;
+}
+
+const RoomEndConfirmation = ({ open, onOpenChange, onConfirm, ending }: RoomEndConfirmationProps) => (
+  <AlertDialog open={open} onOpenChange={(nextOpen) => !ending && onOpenChange(nextOpen)}>
+    <AlertDialogContent className="w-[calc(100%-2rem)] max-w-md rounded-2xl">
+      <AlertDialogHeader>
+        <AlertDialogTitle>End this quiz for everyone?</AlertDialogTitle>
+        <AlertDialogDescription>
+          This ends the room now and finalizes the current scores. Players will no longer be able to answer.
+        </AlertDialogDescription>
+      </AlertDialogHeader>
+      <AlertDialogFooter>
+        <AlertDialogCancel disabled={ending}>Keep quiz live</AlertDialogCancel>
+        <AlertDialogAction disabled={ending} onClick={onConfirm} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+          {ending ? "Ending quiz..." : "End quiz now"}
+        </AlertDialogAction>
+      </AlertDialogFooter>
+    </AlertDialogContent>
+  </AlertDialog>
+);
+
 const MOTIVATIONAL = [
   "🔥 You're on fire!",
   "🎯 Keep going!",
@@ -263,15 +311,17 @@ const QuizRoom = () => {
   const [hasSubmitted, setHasSubmitted] = useState(false);
   const [hasLeft, setHasLeft] = useState(false);
   const [leavingQuiz, setLeavingQuiz] = useState(false);
+  const [endingRoom, setEndingRoom] = useState(false);
   const [submittingQuiz, setSubmittingQuiz] = useState(false);
   const [showSubmitConfirm, setShowSubmitConfirm] = useState(false);
+  const [showLeaveConfirm, setShowLeaveConfirm] = useState(false);
+  const [showEndConfirm, setShowEndConfirm] = useState(false);
   const [showParticipantPaywall, setShowParticipantPaywall] = useState(false);
   const [timeLeft, setTimeLeft] = useState(0);
   const [timerWarning, setTimerWarning] = useState<"one-minute" | "thirty-seconds" | "ten-seconds" | null>(null);
   const [passageFontSize, setPassageFontSize] = useState(16);
   const [showResult, setShowResult] = useState(false);
   const [privateAnswer, setPrivateAnswer] = useState<PrivateAnswer | null>(null);
-  const [scores, setScores] = useState<Record<string, number>>({});
   const [quizEnded, setQuizEnded] = useState(false);
   const [tabWarning, setTabWarning] = useState(false);
   const [quizResultStats, setQuizResultStats] = useState<QuizResultStats | null>(null);
@@ -283,6 +333,7 @@ const QuizRoom = () => {
   const [resultProfileName, setResultProfileName] = useState("");
   const [resultReferralCode, setResultReferralCode] = useState("");
   const loadedResultsRoom = useRef<string | null>(null);
+  const previousSubmittedCount = useRef<number | null>(null);
   const expiryHandledRoom = useRef<string | null>(null);
   const timerWarningsShown = useRef<Set<string>>(new Set());
 
@@ -312,7 +363,7 @@ const QuizRoom = () => {
     const nextRoom = parseQuizRoom(data?.room);
     if (!nextRoom) throw new Error("Quiz room not found.");
     setRoom(nextRoom);
-    setIsHost(nextRoom.host_id === user.id);
+    setIsHost(Boolean(data.is_host));
     setIsParticipant(Boolean(data.is_participant));
     setParticipants(data.participants || []);
     const savedAnswers = Array.isArray(data.my_answers)
@@ -356,65 +407,103 @@ const QuizRoom = () => {
       toast({ title: "Unable to load quiz", description: errorMessage(err, "Please try again."), variant: "destructive" });
       navigate("/live-quiz");
     });
-  }, [roomCode, user, refreshRoom]);
-  // Load participants
+  }, [roomCode, user, refreshRoom, navigate, toast]);
+  const loadHostAnalytics = useCallback(async () => {
+    const roomId = room?.id;
+    if (!roomId || !isHost) return;
+    const { data, error } = await supabase.functions.invoke("live-quiz", {
+      body: { action: "results", room_id: roomId },
+    });
+    if (error) throw new Error(await getFunctionErrorMessage(error, "The host report could not be loaded."));
+    if (data?.error) throw new Error(data.error);
+    const report = parseLiveQuizHostAnalytics(data?.host_analytics);
+    if (!report) throw new Error("The host performance report is unavailable. Please refresh to try again.");
+    setHostAnalytics(report);
+    setHostAnalyticsError("");
+  }, [room?.id, isHost]);
+
   useEffect(() => {
-    if (!room) return;
-   const loadParticipants = async () => {
-  const { data, error } = await supabase
-    .from("quiz_participants")
-    .select("*")
-    .eq("room_id", room.id);
+    if (!isHost || room?.status !== "live") return;
+    let active = true;
+    setResultStatsLoading(true);
+    loadHostAnalytics()
+      .catch((error: unknown) => {
+        if (active) setHostAnalyticsError(errorMessage(error, "The host report could not be loaded."));
+      })
+      .finally(() => {
+        if (active) setResultStatsLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [isHost, room?.id, room?.status, loadHostAnalytics]);
 
-  if (error) {
-    console.error("[Live Quiz] Participant refresh failed:", error);
-    return;
-  }
+  // Load participant data through the trusted endpoint, which masks unsubmitted scores.
+  const participantRoomId = room?.id;
+  const participantRoomCode = room?.room_code;
+  const participantRoomStatus = room?.status;
+  useEffect(() => {
+    if (!participantRoomId || !participantRoomCode || participantRoomStatus === "ended") return;
+    let active = true;
+    let loadingParticipants = false;
+    previousSubmittedCount.current = null;
 
-  if (data) setParticipants(data);
-};
+    const loadParticipants = async () => {
+      if (loadingParticipants) return;
+      loadingParticipants = true;
+      try {
+        const { data, error } = await supabase.functions.invoke("live-quiz", {
+          body: { action: "get", room_code: participantRoomCode },
+        });
+        if (error) {
+          console.error("[Live Quiz] Participant refresh failed:", error);
+          return;
+        }
+        if (data?.error) {
+          console.error("[Live Quiz] Participant refresh failed:", data.error);
+          return;
+        }
+        if (!Array.isArray(data?.participants) || !active) return;
+
+        const nextParticipants = data.participants as Participant[];
+        const submittedCount = nextParticipants.filter((participant) => participant.is_submitted).length;
+        const previousCount = previousSubmittedCount.current;
+        previousSubmittedCount.current = submittedCount;
+        if (previousCount !== null && submittedCount > previousCount) {
+          toast({ title: "A player submitted", description: "Their private report is now available." });
+          if (isHost) {
+            void loadHostAnalytics().catch((error: unknown) => {
+              setHostAnalyticsError(errorMessage(error, "The host report could not be refreshed."));
+            });
+          }
+        }
+        setParticipants(nextParticipants);
+      } catch (error) {
+        console.error("[Live Quiz] Participant refresh failed:", error);
+      } finally {
+        loadingParticipants = false;
+      }
+    };
     loadParticipants();
 
-    // Real-time participants
-    const channel = supabase.channel(`room-${room.id}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "quiz_participants", filter: `room_id=eq.${room.id}` }, (payload) => {
-        console.info("[Live Quiz] Participant change received:", payload.eventType);
-        if (payload.eventType === "UPDATE" && payload.new?.is_submitted === true && payload.old?.is_submitted !== true) {
-          const name = typeof payload.new?.display_name === "string" ? payload.new.display_name : "A player";
-          const score = typeof payload.new?.score === "number" ? payload.new.score : 0;
-          toast({ title: `${name} submitted`, description: `Final score: ${score} points.` });
-        }
-        void loadParticipants();
-      })
-      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "quiz_rooms", filter: `id=eq.${room.id}` }, () => {
+    // The get rate limit allows 60 requests per minute; polling every 5 seconds stays below it.
+    const participantPoll = setInterval(() => void loadParticipants(), 5000);
+    const channel = supabase.channel(`room-${participantRoomId}`)
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "quiz_rooms", filter: `id=eq.${participantRoomId}` }, () => {
         refreshRoom().catch((error: unknown) => {
           console.error("Could not refresh live quiz room:", error);
         });
       })
-      .on("postgres_changes", { event: "*", schema: "public", table: "quiz_answers", filter: `room_id=eq.${room.id}` }, () => {
-        // Reload scores
-        loadScores();
-      })
       .subscribe((status, error) => {
         console.info("[Live Quiz] Realtime channel status:", status, error ?? null);
-        if (status === "SUBSCRIBED") {
-          void loadParticipants();
-        }
       });
 
-    return () => { supabase.removeChannel(channel); };
-  }, [room?.id, refreshRoom]);
-
-  const loadScores = async () => {
-    if (!room) return;
-    const { data } = await supabase.from("quiz_participants").select("user_id, score, display_name").eq("room_id", room.id);
-    if (data) {
-      const s: Record<string, number> = {};
-      data.forEach(p => { s[p.user_id] = p.score; });
-      setScores(s);
-      setParticipants(prev => prev.map(p => ({ ...p, score: data.find(d => d.user_id === p.user_id)?.score || p.score })));
-    }
-  };
+    return () => {
+      active = false;
+      clearInterval(participantPoll);
+      supabase.removeChannel(channel);
+    };
+  }, [participantRoomId, participantRoomCode, participantRoomStatus, refreshRoom, isHost, loadHostAnalytics, toast]);
 
   useEffect(() => {
     if (!quizEnded || !room || !user || loadedResultsRoom.current === room.id) return;
@@ -627,7 +716,7 @@ const QuizRoom = () => {
     };
     document.addEventListener("visibilitychange", handleVisibility);
     return () => document.removeEventListener("visibilitychange", handleVisibility);
-  }, [room?.status]);
+  }, [room?.status, toast]);
 
   const questions: QuizQuestion[] = room?.questions || [];
   const currentQuestionBase = questions[currentQ];
@@ -793,9 +882,15 @@ const QuizRoom = () => {
   };
 
   const leaveQuiz = async () => {
-    if (!room || !user || !isParticipant || isHost || !hasSubmitted || leavingQuiz) return;
+    if (!room || !user || !isParticipant || isHost || hasLeft || leavingQuiz) return;
     setLeavingQuiz(true);
     try {
+      if (!hasSubmitted) {
+        await syncPendingQuizAnswers();
+        if (Object.keys(readPendingQuizAnswers(room.id, user.id)).length > 0) {
+          throw new Error("Your unsynced answers could not be saved. Reconnect and try leaving again.");
+        }
+      }
       const { data, error } = await supabase.functions.invoke("live-quiz", {
         body: { action: "leave", room_id: room.id },
       });
@@ -804,7 +899,9 @@ const QuizRoom = () => {
       setHasLeft(true);
       toast({
         title: "You left the quiz",
-        description: "Your submitted score and answers remain saved in the room results.",
+        description: hasSubmitted
+          ? "Your submitted score and answers remain saved in the room results."
+          : "Your saved answers remain in the room, and your participation is marked as left.",
       });
       navigate("/dashboard");
     } catch (error: unknown) {
@@ -817,6 +914,30 @@ const QuizRoom = () => {
       setLeavingQuiz(false);
     }
   };
+
+  const endRoom = async () => {
+    if (!room || !isHost || room.status !== "live" || endingRoom) return;
+    setEndingRoom(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("live-quiz", {
+        body: { action: "end_now", room_id: room.id },
+      });
+      if (error) throw new Error(await getFunctionErrorMessage(error, "The quiz could not be ended."));
+      if (data?.error) throw new Error(data.error);
+      setShowEndConfirm(false);
+      await refreshRoom();
+      toast({ title: "Quiz ended", description: "Final scores and reports are ready." });
+    } catch (error: unknown) {
+      toast({
+        title: "Could not end quiz",
+        description: errorMessage(error, "Please try again."),
+        variant: "destructive",
+      });
+    } finally {
+      setEndingRoom(false);
+    }
+  };
+
   const handleStart = async () => {
     if (!room || !isHost) return;
     const { data, error } = await supabase.functions.invoke("live-quiz", {
@@ -898,11 +1019,11 @@ const QuizRoom = () => {
 
   // ENDED
   if (quizEnded) {
-    const sorted = [...participants].sort((a, b) => b.score - a.score);
+    const sorted = [...participants].sort((a, b) => (b.score ?? -1) - (a.score ?? -1));
     const winner = sorted[0];
-    const myRank = sorted.findIndex((p) => p.user_id === user?.id) + 1;
-    const myScore = sorted.find((p) => p.user_id === user?.id)?.score ?? 0;
-    const isChampion = Boolean(winner && winner.user_id === user?.id);
+    const myRank = sorted.findIndex((p) => p.is_self) + 1;
+    const myScore = sorted.find((p) => p.is_self)?.score ?? 0;
+    const isChampion = Boolean(winner?.is_self);
     const resultSubject = room.quiz_type === "examination" && room.examination
       ? `${room.examination}${room.exam_year ? ` ${room.exam_year}` : ""} · ${room.subject}`
       : `General quiz · ${room.subject}`;
@@ -939,7 +1060,7 @@ const QuizRoom = () => {
                     <p className="truncate text-lg font-extrabold">{winner.display_name}{isChampion ? " · You" : ""}</p>
                   </div>
                 </div>
-                <p className="shrink-0 text-xl font-extrabold text-primary">{winner.score}<span className="ml-1 text-xs font-semibold">pts</span></p>
+                <p className="shrink-0 text-xl font-extrabold text-primary">{winner.score ?? "—"}<span className="ml-1 text-xs font-semibold">pts</span></p>
               </div>
             )}
 
@@ -961,17 +1082,17 @@ const QuizRoom = () => {
             </div>
             <div className="quiz-results-player-list space-y-2">
               {sorted.map((p, i) => (
-                <Card key={p.id} className={cn("quiz-results-player overflow-hidden rounded-2xl border-border/60 shadow-none", i === 0 && "quiz-results-player-winner", p.user_id === user?.id && "quiz-results-player-self")}>
+                <Card key={`${p.display_name}-${i}`} className={cn("quiz-results-player overflow-hidden rounded-2xl border-border/60 shadow-none", i === 0 && "quiz-results-player-winner", p.is_self && "quiz-results-player-self")}>
                   <CardContent className="flex min-w-0 items-center gap-3 p-3 sm:p-4">
                     <div className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-sm font-extrabold", i === 0 ? "bg-primary text-primary-foreground" : "bg-secondary text-foreground")}>
                       {i === 0 ? <Crown className="h-5 w-5" /> : i + 1}
                     </div>
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-bold">{p.display_name} {p.user_id === user?.id && "(You)"}</p>
+                      <p className="truncate text-sm font-bold">{p.display_name} {p.is_self && "(You)"}</p>
                       {i === 0 && <span className="mt-0.5 inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-primary"><Crown className="h-3 w-3" /> Champion</span>}
-                      {p.user_id === user?.id && <span className="mt-0.5 block text-[10px] font-semibold text-primary">Your result</span>}
+                      {p.is_self && <span className="mt-0.5 block text-[10px] font-semibold text-primary">Your result</span>}
                     </div>
-                    <p className="shrink-0 text-sm font-extrabold tabular-nums text-primary">{p.score} pts</p>
+                    <p className="shrink-0 text-sm font-extrabold tabular-nums text-primary">{p.score === null ? "—" : `${p.score} pts`}</p>
                   </CardContent>
                 </Card>
               ))}
@@ -1028,11 +1149,11 @@ const QuizRoom = () => {
               </Card>
               <div className="space-y-2">
                 {sorted.map((participant, index) => (
-                  <Card key={participant.id} className="rounded-2xl border-border/60 shadow-none">
+                  <Card key={`${participant.display_name}-${index}`} className="rounded-2xl border-border/60 shadow-none">
                     <CardContent className="flex items-center gap-3 p-4">
                       <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/10 font-extrabold text-primary">{index + 1}</span>
                       <span className="min-w-0 flex-1 truncate font-semibold">{participant.display_name}</span>
-                      <span className="font-extrabold tabular-nums text-primary">{participant.score} pts</span>
+                      <span className="font-extrabold tabular-nums text-primary">{participant.score === null ? "—" : `${participant.score} pts`}</span>
                     </CardContent>
                   </Card>
                 ))}
@@ -1055,7 +1176,7 @@ const QuizRoom = () => {
                 isSolo={false}
                 subject={resultSubject}
                 userId={user?.id || ""}
-                profileName={resultProfileName || participants.find((p) => p.user_id === user?.id)?.display_name || ""}
+                profileName={resultProfileName || participants.find((p) => p.is_self)?.display_name || ""}
                 referralCode={resultReferralCode}
                 correct={quizResultStats.correct}
                 total={quizResultStats.total}
@@ -1082,11 +1203,11 @@ const QuizRoom = () => {
                 </div>
                 <h3 className="text-sm font-extrabold">Final leaderboard</h3>
                 {sorted.map((participant, index) => (
-                  <Card key={participant.id} className="rounded-2xl border-border/60 shadow-none">
+                  <Card key={`${participant.display_name}-${index}`} className="rounded-2xl border-border/60 shadow-none">
                     <CardContent className="flex items-center gap-3 p-3">
                       <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-xs font-extrabold text-primary">{index + 1}</span>
-                      <span className="min-w-0 flex-1 truncate text-sm font-semibold">{participant.display_name}{participant.user_id === user?.id ? " · You" : ""}</span>
-                      <span className="text-sm font-extrabold tabular-nums text-primary">{participant.score} pts</span>
+                      <span className="min-w-0 flex-1 truncate text-sm font-semibold">{participant.display_name}{participant.is_self ? " · You" : ""}</span>
+                      <span className="text-sm font-extrabold tabular-nums text-primary">{participant.score === null ? "—" : `${participant.score} pts`}</span>
                     </CardContent>
                   </Card>
                 ))}
@@ -1154,13 +1275,13 @@ const QuizRoom = () => {
               </div>
               <div className="quiz-waiting-player-list space-y-2">
                 {participants.map((p, index) => (
-                  <Card key={p.id} className="rounded-2xl border-border/60 shadow-none">
+                  <Card key={`${p.display_name}-${index}`} className="rounded-2xl border-border/60 shadow-none">
                     <CardContent className="flex min-w-0 items-center gap-3 p-3">
-                      <div className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-sm font-extrabold", p.user_id === room.host_id ? "bg-primary/10 text-primary" : "bg-secondary text-foreground")}>
+                      <div className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-sm font-extrabold", p.is_host ? "bg-primary/10 text-primary" : "bg-secondary text-foreground")}>
                         {p.display_name[0]?.toUpperCase() || "?"}
                       </div>
                       <p className="min-w-0 flex-1 truncate text-sm font-semibold">{p.display_name}</p>
-                      {p.user_id === room.host_id ? <span className="rounded-full bg-primary/10 px-2.5 py-1 text-[10px] font-bold text-primary">HOST</span> : <span className="text-xs text-muted-foreground">Player {index + 1}</span>}
+                      {p.is_host ? <span className="rounded-full bg-primary/10 px-2.5 py-1 text-[10px] font-bold text-primary">HOST</span> : <span className="text-xs text-muted-foreground">Player {index + 1}</span>}
                     </CardContent>
                   </Card>
                 ))}
@@ -1184,8 +1305,15 @@ const QuizRoom = () => {
   }
 
   // A host who did not opt into participation manages the room but never answers as a player.
-  if (isHost && (!isParticipant || hasSubmitted) && room.status === "live") {
-    const hostSorted = [...participants].sort((a, b) => b.score - a.score);
+  if (isHost && !isParticipant && room.status === "live") {
+    const hostSorted = [...participants].sort((a, b) => (b.score ?? -1) - (a.score ?? -1));
+    const reportMetadata = {
+      title: `${room.subject} live quiz`,
+      subject: room.subject,
+      roomCode: room.room_code,
+      questionCount: questions.length,
+      completedAt: room.ended_at,
+    };
     return (
       <main className="min-h-screen bg-background px-4 py-8">
         <section className="mx-auto max-w-3xl space-y-5">
@@ -1193,19 +1321,30 @@ const QuizRoom = () => {
             <p className="text-xs font-bold uppercase tracking-widest text-primary">Quiz host dashboard</p>
             <h1 className="text-2xl font-extrabold">Your quiz is live</h1>
             <p className="text-sm text-muted-foreground">{isParticipant ? "You have submitted your answers. Your host dashboard is ready while the remaining players finish." : "You created this quiz as host-only. Players answer on their own devices; your host account is not a player, so it cannot submit answers."}</p>
-            <div className="rounded-2xl bg-muted p-4"><p className="text-xs text-muted-foreground">Room code</p><p className="text-3xl font-black tracking-widest">{room.room_code}</p><p className="mt-2 text-sm">{currentQ + 1} of {questions.length} questions · {Math.floor(timeLeft / 60)}:{String(timeLeft % 60).padStart(2, "0")} remaining</p></div>
-            <div className="flex flex-wrap gap-2"><Button onClick={shareLink} className="flex-1"><Share2 className="mr-2 h-4 w-4"/>Share quiz link</Button><Button variant="outline" onClick={copyRoomCode}><Copy className="mr-2 h-4 w-4"/>Copy room code</Button><Button variant="outline" onClick={() => void refreshRoom()}>Refresh status</Button></div>
+            <div className="rounded-2xl bg-muted p-4"><p className="text-xs text-muted-foreground">Room code</p><p className="text-3xl font-black tracking-widest">{room.room_code}</p><p className="mt-2 text-sm">Room timer · {Math.floor(timeLeft / 60)}:{String(timeLeft % 60).padStart(2, "0")} remaining</p></div>
+            <div className="flex flex-wrap gap-2"><Button onClick={shareLink} className="flex-1"><Share2 className="mr-2 h-4 w-4"/>Share quiz link</Button><Button variant="outline" onClick={copyRoomCode}><Copy className="mr-2 h-4 w-4"/>Copy room code</Button><Button variant="outline" onClick={() => void refreshRoom()}>Refresh status</Button><Button variant="destructive" disabled={endingRoom} onClick={() => setShowEndConfirm(true)}>End quiz now</Button></div>
           </CardContent></Card>
-          <Card className="rounded-3xl"><CardContent className="space-y-3 p-5"><h2 className="font-extrabold">Players and scores</h2>{hostSorted.length ? hostSorted.map((player, index) => <div key={player.id} className="flex items-center justify-between rounded-xl bg-muted/60 p-3"><span className="font-semibold">{index + 1}. {player.display_name}{player.left_at ? " · Left" : player.is_submitted ? " · Submitted" : " · Playing"}</span><span className="font-bold">{player.score} pts</span></div>) : <p className="text-sm text-muted-foreground">Waiting for players to join…</p>}</CardContent></Card>
+          <Card className="rounded-3xl"><CardContent className="space-y-3 p-5"><h2 className="font-extrabold">Players and scores</h2>{hostSorted.length ? hostSorted.map((player, index) => <div key={`${player.display_name}-${index}`} className="flex items-center justify-between rounded-xl bg-muted/60 p-3"><span className="font-semibold">{index + 1}. {player.display_name}{player.has_left ? " · Left" : player.is_submitted ? " · Submitted" : " · Playing"}</span><span className="font-bold">{player.is_submitted ? `${player.score ?? 0} pts` : "Not submitted"}</span></div>) : <p className="text-sm text-muted-foreground">Waiting for players to join…</p>}</CardContent></Card>
+          {isHost && hostAnalytics && <LiveQuizHostAnalytics analytics={hostAnalytics} report={reportMetadata} />}
+          {isHost && resultStatsLoading && !hostAnalytics && !hostAnalyticsError && <p className="rounded-xl border bg-white p-4 text-sm text-slate-600" role="status">Preparing submitted participant reports…</p>}
+          {isHost && hostAnalyticsError && <div className="rounded-xl border border-destructive/20 bg-destructive/5 p-4 text-sm text-destructive" role="alert">{hostAnalyticsError}</div>}
+          <RoomEndConfirmation open={showEndConfirm} onOpenChange={setShowEndConfirm} onConfirm={() => void endRoom()} ending={endingRoom} />
         </section>
       </main>
     );
   }
 
   // A submitted participant waits here while the remaining players finish.
-  if (isParticipant && !isHost && hasSubmitted && !hasLeft && room.status === "live") {
-    const waitingSorted = [...participants].sort((a, b) => b.score - a.score);
-    const myParticipant = participants.find((player) => player.user_id === user?.id);
+  if (isParticipant && hasSubmitted && !hasLeft && room.status === "live") {
+    const waitingSorted = [...participants].sort((a, b) => (b.score ?? -1) - (a.score ?? -1));
+    const myParticipant = participants.find((player) => player.is_self);
+    const reportMetadata = {
+      title: `${room.subject} live quiz`,
+      subject: room.subject,
+      roomCode: room.room_code,
+      questionCount: questions.length,
+      completedAt: room.ended_at,
+    };
 
     return (
       <main className="min-h-screen bg-background px-4 py-8">
@@ -1228,19 +1367,23 @@ const QuizRoom = () => {
                 <Button className="flex-1" variant="outline" onClick={() => void refreshRoom()}>
                   <Trophy className="mr-2 h-4 w-4" /> Refresh leaderboard
                 </Button>
-                <Button className="flex-1" variant="destructive" disabled={leavingQuiz} onClick={() => void leaveQuiz()}>
-                  {leavingQuiz ? "Leaving..." : "Leave Quiz"}
-                </Button>
+                {isHost
+                  ? <><Button className="flex-1" variant="outline" onClick={() => void refreshRoom()}>Refresh room</Button><Button className="flex-1" variant="destructive" disabled={endingRoom} onClick={() => setShowEndConfirm(true)}>End quiz now</Button></>
+                  : <Button className="flex-1" variant="destructive" disabled={leavingQuiz} onClick={() => void leaveQuiz()}>{leavingQuiz ? "Leaving..." : "Leave Quiz"}</Button>}
               </div>
             </CardContent>
           </Card>
+          {isHost && hostAnalytics && <LiveQuizHostAnalytics analytics={hostAnalytics} report={reportMetadata} />}
+          {isHost && resultStatsLoading && !hostAnalytics && !hostAnalyticsError && <p className="rounded-xl border bg-white p-4 text-sm text-slate-600" role="status">Preparing submitted participant reports…</p>}
+          {isHost && hostAnalyticsError && <div className="rounded-xl border border-destructive/20 bg-destructive/5 p-4 text-sm text-destructive" role="alert">{hostAnalyticsError}</div>}
+          {isHost && <RoomEndConfirmation open={showEndConfirm} onOpenChange={setShowEndConfirm} onConfirm={() => void endRoom()} ending={endingRoom} />}
           <Card className="rounded-3xl">
             <CardContent className="space-y-3 p-5">
               <h2 className="font-extrabold">Live leaderboard</h2>
               {waitingSorted.length ? waitingSorted.map((player, index) => (
-                <div key={player.id} className="flex items-center justify-between rounded-xl bg-muted/60 p-3">
-                  <span className="font-semibold">{index + 1}. {player.display_name}{player.left_at ? " · Left" : player.is_submitted ? " · Submitted" : " · Still playing"}</span>
-                  <span className="font-bold">{player.score} pts</span>
+                <div key={`${player.display_name}-${index}`} className="flex items-center justify-between rounded-xl bg-muted/60 p-3">
+                  <span className="font-semibold">{index + 1}. {player.display_name}{player.has_left ? " · Left" : player.is_submitted ? " · Submitted" : " · Still playing"}</span>
+                  <span className="font-bold">{player.score === null ? "—" : `${player.score} pts`}</span>
                 </div>
               )) : <p className="text-sm text-muted-foreground">Waiting for players…</p>}
             </CardContent>
@@ -1270,7 +1413,7 @@ const QuizRoom = () => {
   if (!currentQuestion) return null;
   const progress = ((currentQ + 1) / questions.length) * 100;
   const timerPercent = room.duration_seconds > 0 ? (timeLeft / room.duration_seconds) * 100 : 0;
-  const sorted = [...participants].sort((a, b) => b.score - a.score);
+  const sorted = [...participants].sort((a, b) => (b.score ?? -1) - (a.score ?? -1));
 
   return (
     <>
@@ -1346,12 +1489,12 @@ const QuizRoom = () => {
 
       {/* Compact live participant strip */}
       <div className="mx-auto flex w-full max-w-5xl items-center gap-2 overflow-x-auto px-4 pt-3" aria-label="Quiz participants">
-        {participants.map((participant) => (
-          <div key={participant.id} className="flex shrink-0 items-center gap-1.5 rounded-full border bg-card px-2 py-1">
+        {participants.map((participant, index) => (
+          <div key={`${participant.display_name}-${index}`} className="flex shrink-0 items-center gap-1.5 rounded-full border bg-card px-2 py-1">
             <span className={cn("flex h-7 w-7 items-center justify-center rounded-full text-[10px] font-extrabold", participant.is_submitted ? "bg-[hsl(var(--success))]/15 text-[hsl(var(--success))]" : "bg-primary/10 text-primary")}>
               {participant.display_name.trim().split(/\\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase()}
             </span>
-            <span className="max-w-[92px] truncate text-[11px] font-semibold">{participant.display_name}{participant.user_id === user?.id ? " · You" : ""}</span>
+            <span className="max-w-[92px] truncate text-[11px] font-semibold">{participant.display_name}{participant.is_self ? " · You" : ""}</span>
             {participant.is_submitted && <CheckCircle2 className="h-3 w-3 text-[hsl(var(--success))]" aria-label="Submitted" />}
           </div>
         ))}
@@ -1424,10 +1567,10 @@ const QuizRoom = () => {
             </div>
             <div className="quiz-live-leaderboard-list space-y-2">
               {sorted.map((participant, index) => (
-                <div key={participant.id} className={cn("flex items-center gap-2 rounded-xl px-2.5 py-2", participant.user_id === user?.id ? "bg-primary/10 ring-1 ring-primary/20" : "bg-secondary/50")}>
+                <div key={`${participant.display_name}-${index}`} className={cn("flex items-center gap-2 rounded-xl px-2.5 py-2", participant.is_self ? "bg-primary/10 ring-1 ring-primary/20" : "bg-secondary/50")}>
                   <span className={cn("flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-xs font-extrabold", index === 0 ? "bg-primary text-primary-foreground" : "bg-background text-muted-foreground")}>{index + 1}</span>
-                  <span className="min-w-0 flex-1 truncate text-xs font-semibold">{participant.display_name}{participant.user_id === user?.id ? " · You" : ""}</span>
-                  <span className="shrink-0 text-xs font-extrabold tabular-nums text-primary">{participant.score} pts</span>
+                  <span className="min-w-0 flex-1 truncate text-xs font-semibold">{participant.display_name}{participant.is_self ? " · You" : ""}</span>
+                  <span className="shrink-0 text-xs font-extrabold tabular-nums text-primary">{participant.score === null ? "—" : `${participant.score} pts`}</span>
                 </div>
               ))}
               {participants.length === 0 && <p className="text-xs text-muted-foreground">Waiting for players…</p>}
@@ -1444,11 +1587,36 @@ const QuizRoom = () => {
             <Button variant="outline" className="w-full gap-2 rounded-xl" onClick={copyRoomCode}>
               <Copy className="h-4 w-4" /> {copied ? "Copied!" : "Copy room code"}
             </Button>
+            {!isHost && !hasSubmitted && (
+              <Button variant="destructive" className="w-full rounded-xl" disabled={leavingQuiz} onClick={() => setShowLeaveConfirm(true)}>
+                Leave Quiz
+              </Button>
+            )}
+            {isHost && (
+              <Button variant="destructive" className="w-full rounded-xl" disabled={endingRoom} onClick={() => setShowEndConfirm(true)}>
+                End quiz now
+              </Button>
+            )}
           </CardContent>
         </Card>
       </aside>
     </main>
+    {isHost && !hasSubmitted && hostAnalytics && (
+      <div className="px-4 pb-8">
+        <LiveQuizHostAnalytics
+          analytics={hostAnalytics}
+          report={{
+            title: `${room.subject} live quiz`,
+            subject: room.subject,
+            roomCode: room.room_code,
+            questionCount: questions.length,
+            completedAt: room.ended_at,
+          }}
+        />
+      </div>
+    )}
     </div>
+    {isHost && <RoomEndConfirmation open={showEndConfirm} onOpenChange={setShowEndConfirm} onConfirm={() => void endRoom()} ending={endingRoom} />}
     {typeof document !== "undefined" && createPortal(
       <div className="quiz-live-advance-bar">
         <div className="quiz-live-advance-inner">
@@ -1472,6 +1640,31 @@ const QuizRoom = () => {
       </div>,
       document.body
     )}
+    <AlertDialog open={showLeaveConfirm} onOpenChange={(open) => !leavingQuiz && setShowLeaveConfirm(open)}>
+      <AlertDialogContent className="w-[calc(100%-2rem)] max-w-md rounded-2xl border-border/70 bg-card p-5 shadow-2xl sm:p-6">
+        <AlertDialogHeader className="space-y-2 text-left">
+          <AlertDialogTitle className="text-lg font-extrabold">Leave this quiz?</AlertDialogTitle>
+          <AlertDialogDescription className="text-sm leading-relaxed">
+            {hasSubmitted
+              ? "Your submitted answers and score will remain saved for the room."
+              : "Your saved answers will remain in the room, but you will not be able to rejoin and continue answering."}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter className="mt-2 gap-2 sm:gap-2">
+          <AlertDialogCancel disabled={leavingQuiz} className="mt-0 rounded-xl">Stay in quiz</AlertDialogCancel>
+          <AlertDialogAction
+            disabled={leavingQuiz}
+            onClick={(event) => {
+              event.preventDefault();
+              void leaveQuiz();
+            }}
+            className="rounded-xl bg-destructive px-5 text-destructive-foreground hover:bg-destructive/90"
+          >
+            {leavingQuiz ? "Leaving..." : "Leave quiz"}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
     <AlertDialog open={showSubmitConfirm} onOpenChange={(open) => !submittingQuiz && setShowSubmitConfirm(open)}>
       <AlertDialogContent className="w-[calc(100%-2rem)] max-w-md rounded-2xl border-border/70 bg-card p-5 shadow-2xl sm:p-6">
         <AlertDialogHeader className="space-y-2 text-left">

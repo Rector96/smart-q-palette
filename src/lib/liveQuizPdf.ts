@@ -145,13 +145,38 @@ const addSectionHeading = (doc: jsPDF, text: string, y: number, title: string) =
 };
 
 const addParagraph = (doc: jsPDF, text: string, y: number, title: string) => {
-  const lines = doc.splitTextToSize(text, contentWidth(doc));
-  const nextY = ensureSpace(doc, y, lines.length * 13 + 8, title);
+  const lines = doc.splitTextToSize(text, contentWidth(doc)) as string[];
+  const lineHeight = 13;
+  const bottom = contentBottom(doc);
+  let currentY = y;
+  let lineIndex = 0;
+
   doc.setFont("helvetica", "normal");
   doc.setFontSize(9);
   doc.setTextColor(...COLORS.ink);
-  doc.text(lines, PAGE_MARGIN, nextY);
-  return nextY + lines.length * 13 + 10;
+
+  while (lineIndex < lines.length) {
+    const availableLines = Math.floor((bottom - currentY - 8) / lineHeight);
+
+    if (availableLines < 1) {
+      doc.addPage();
+      currentY = addContinuationHeader(doc, title);
+      continue;
+    }
+
+    const chunk = lines.slice(lineIndex, lineIndex + availableLines);
+    doc.text(chunk, PAGE_MARGIN, currentY);
+
+    currentY += chunk.length * lineHeight + 10;
+    lineIndex += chunk.length;
+
+    if (lineIndex < lines.length) {
+      doc.addPage();
+      currentY = addContinuationHeader(doc, title);
+    }
+  }
+
+  return currentY;
 };
 
 const addMetadata = (doc: jsPDF, metadata: LiveQuizPdfMetadata, initialY: number) => {
@@ -203,6 +228,7 @@ const drawTable = (
   title: string,
 ) => {
   let y = initialY;
+
   const drawHeader = () => {
     y = ensureSpace(doc, y, 30, title);
     doc.setFillColor(...COLORS.pale);
@@ -218,40 +244,84 @@ const drawTable = (
     });
     y += 30;
   };
+
+  const startContinuationPage = () => {
+    doc.addPage();
+    y = addContinuationHeader(doc, title);
+    drawHeader();
+  };
+
   drawHeader();
 
   rows.forEach((row, rowIndex) => {
-    const cells = row.map((value, index) =>
-      doc.splitTextToSize(value || "—", Math.max(12, columns[index].width - 16))
-    );
-    const height = Math.max(25, ...cells.map((lines) => lines.length * 10 + 12));
-    if (y + height > contentBottom(doc)) {
-      doc.addPage();
-      y = addContinuationHeader(doc, title);
-      drawHeader();
-    }
-    if (rowIndex % 2 === 1) {
-      doc.setFillColor(249, 251, 254);
-      doc.rect(PAGE_MARGIN, y - 3, contentWidth(doc), height, "F");
-    }
-    let x = PAGE_MARGIN + 8;
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(8);
-    doc.setTextColor(...COLORS.ink);
-    cells.forEach((lines, index) => {
-      const column = columns[index];
-      if (column.align === "right") {
-        doc.text(lines, x + column.width - 14, y + 10, { align: "right" });
-      } else {
-        doc.text(lines, x, y + 10);
-      }
-      x += column.width;
+    const cells = columns.map((column, index) => {
+      const value = row[index] || "—";
+      return doc.splitTextToSize(value, Math.max(12, column.width - 16)) as string[];
     });
-    doc.setDrawColor(...COLORS.line);
-    doc.setLineWidth(0.35);
-    doc.line(PAGE_MARGIN, y + height - 3, pageWidth(doc) - PAGE_MARGIN, y + height - 3);
-    y += height;
+
+    const totalLines = Math.max(1, ...cells.map((lines) => lines.length));
+    let lineOffset = 0;
+
+    while (lineOffset < totalLines) {
+      let availableHeight = contentBottom(doc) - y - 5;
+      let availableLines = Math.floor((availableHeight - 12) / 10);
+
+      if (availableLines < 1 || availableHeight < 25) {
+        startContinuationPage();
+        availableHeight = contentBottom(doc) - y - 5;
+        availableLines = Math.floor((availableHeight - 12) / 10);
+      }
+
+      if (availableLines < 1) {
+        throw new Error("PDF page has insufficient space for a table row.");
+      }
+
+      const chunkLines = Math.min(totalLines - lineOffset, availableLines);
+      const height = Math.max(25, chunkLines * 10 + 12);
+
+      if (height > availableHeight) {
+        startContinuationPage();
+        continue;
+      }
+
+      if (rowIndex % 2 === 1) {
+        doc.setFillColor(249, 251, 254);
+        doc.rect(PAGE_MARGIN, y - 3, contentWidth(doc), height, "F");
+      }
+
+      let x = PAGE_MARGIN + 8;
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(8);
+      doc.setTextColor(...COLORS.ink);
+
+      cells.forEach((lines, index) => {
+        const column = columns[index];
+        const chunk = lines.slice(lineOffset, lineOffset + chunkLines);
+
+        if (chunk.length > 0) {
+          if (column.align === "right") {
+            doc.text(chunk, x + column.width - 14, y + 10, { align: "right" });
+          } else {
+            doc.text(chunk, x, y + 10);
+          }
+        }
+
+        x += column.width;
+      });
+
+      doc.setDrawColor(...COLORS.line);
+      doc.setLineWidth(0.35);
+      doc.line(PAGE_MARGIN, y + height - 3, pageWidth(doc) - PAGE_MARGIN, y + height - 3);
+
+      y += height;
+      lineOffset += chunkLines;
+
+      if (lineOffset < totalLines) {
+        startContinuationPage();
+      }
+    }
   });
+
   return y + 12;
 };
 
@@ -351,6 +421,19 @@ export async function downloadLiveQuizParticipantPdf(
     { label: "Score", value: `${participant.score} points` },
     { label: "Accuracy", value: percentageLabel(participant.accuracy) },
   ], y, "Individual learner report");
+  y = addMetricCards(doc, [
+    { label: "Questions", value: String(participant.total) },
+    { label: "Answered", value: String(participant.answered) },
+    { label: "Correct", value: String(participant.correct) },
+    { label: "Incorrect", value: String(participant.incorrect) },
+    { label: "Unanswered", value: String(participant.unanswered) },
+    {
+      label: "Time used",
+      value: participant.time_used_seconds === null
+        ? "Unavailable"
+        : `${Math.floor(participant.time_used_seconds / 60)}:${String(participant.time_used_seconds % 60).padStart(2, "0")}`,
+    },
+  ], y, "Individual learner report");
 
   const weaknesses = topicWeaknesses(participant.topics);
   const strengths = topicStrengths(participant.topics);
@@ -394,6 +477,37 @@ export async function downloadLiveQuizParticipantPdf(
       percentageLabel(topic.accuracy),
       topic.answered < 3 ? "Early signal" : topic.accuracy < 60 ? "Practice focus" : topic.accuracy >= 75 ? "Strength" : "Developing",
     ]), y, "Individual learner report");
+
+  if (participant.question_review.length > 0) {
+    y = addSectionHeading(doc, "Question review", y, "Individual learner report");
+    y = drawTable(doc, [
+      { label: "#", width: 25 },
+      { label: "Question", width: contentWidth(doc) - 25 - 70 - 75 - 65 },
+      { label: "Selected", width: 70 },
+      { label: "Correct", width: 75 },
+      { label: "Result", width: 65 },
+    ], participant.question_review.map((question) => [
+      String(question.question_index + 1),
+      `${question.topic}: ${question.question_text}`,
+      question.selected_option ?? "Unanswered",
+      question.correct_answer ?? "Unavailable",
+      question.is_correct ? "Correct" : question.answered ? "Incorrect" : "Unanswered",
+    ]), y, "Individual learner report");
+
+    for (const question of participant.question_review) {
+      const options = Object.entries(question.options)
+        .map(([key, text]) => `${key}. ${text}`)
+        .join("  ");
+      y = addParagraph(
+        doc,
+        `Question ${question.question_index + 1} options: ${options || "Unavailable"}. ${
+          question.explanation ? `Explanation: ${question.explanation}` : ""
+        } ${question.exam_hint ? `Hint: ${question.exam_hint}` : ""}`,
+        y,
+        "Individual learner report",
+      );
+    }
+  }
 
   addFooter(doc);
   doc.save(makeReportName(metadata, `student-${safeFilePart(participant.display_name)}`));
