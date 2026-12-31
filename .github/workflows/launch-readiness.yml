@@ -85,7 +85,7 @@ jobs:
 
       - name: Start isolated local Supabase stack
         id: start
-        run: supabase start
+        run: supabase start --exclude inbucket
 
       - name: Apply all migrations to the isolated local database
         run: supabase db reset --local
